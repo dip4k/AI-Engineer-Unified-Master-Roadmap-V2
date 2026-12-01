@@ -81,13 +81,20 @@ Effective evaluation starts with **qualitative error analysis** on `30`–`100` 
 Anthropic's *Demystifying evals for AI agents* defines five core primitives and two lifecycle stages (`SRC-022`):
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    T["Task<br/>(slice, prompt, expected)"] --> TR["Trial 1..n"]
-    TR --> TS["Transcript<br/>(steps, tools, tokens)"]
-    TS --> G["Graders<br/>(Code | Model | Human)"]
-    G --> O["Outcome<br/>(passed, score)"]
-    O --> C["Capability Eval<br/>(Can it do it?)"]
-    C -->|"Saturated >= 95%"| R["CI Regression Eval<br/>(Does it still do it?)"]
+    T["Task\n(slice, prompt, expected)"] --> TR["Trial 1..n"]
+    TR --> TS["Transcript\n(steps, tools, tokens)"]
+    TS --> G["Graders\n(Code | Model | Human)"]
+    G --> O["Outcome\n(passed, score)"]
+    O --> C["Capability Eval\n(Can it do it?)"]
+    C -->|"Saturated >= 95%"| R["CI Regression Eval\n(Does it still do it?)"]
 ```
 
 - **Task:** A single test case with an input prompt, slice label, category (`capability` or `regression`), and `expected_outcome`.
@@ -167,12 +174,19 @@ A production CI release gate enforces four invariants on a **versioned eval data
 Offline golden suites catch known regressions before merge, but production traffic shifts over time. Pair offline CI gates with three online loops and explicit promotion thresholds (`SRC-022`):
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    CI["PR & Nightly CI Gate<br/>(Golden Suite)"] -->|"All checks pass"| SH["Shadow Testing<br/>(5%-10% Mirror)"]
-    SH -->|"Schema err < 0.1%<br/>p95 <= +15%"| CA["Canary Rollout<br/>(1% -> 5% -> 25%)"]
-    CA -->|"Burn < 2x<br/>Override <= +2%"| PR["Full Production Traffic"]
-    PR -->|"100% Escalations<br/>+ 1%-2% Random"| GS["Human-Reviewed<br/>Golden Set"]
-    GS -->|"Versioned<br/>dataset_version"| CI
+    CI["PR & Nightly CI Gate\n(Golden Suite)"] -->|"All checks pass"| SH["Shadow Testing\n(5%-10% Mirror)"]
+    SH -->|"Schema err < 0.1%\np95 <= +15%"| CA["Canary Rollout\n(1% -> 5% -> 25%)"]
+    CA -->|"Burn < 2x\nOverride <= +2%"| PR["Full Production Traffic"]
+    PR -->|"100% Escalations\n+ 1%-2% Random"| GS["Human-Reviewed\nGolden Set"]
+    GS -->|"Versioned\ndataset_version"| CI
 ```
 
 - **Shadow testing:** Mirror `5%–10%` of live requests to the candidate prompt or model asynchronously without affecting user-visible responses; require schema-error rate `< 0.1%`, p95 latency delta `<= +15%`, and critical-slice agreement `>= 98%` against production before promoting.

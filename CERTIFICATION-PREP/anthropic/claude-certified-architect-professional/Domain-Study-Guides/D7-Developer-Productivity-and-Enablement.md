@@ -39,10 +39,17 @@ Instead, an architect splits the ecosystem into two cleanly bounded layers:
 2. **Versioned Plugin Distribution + Team Customization:** Reusable Skills, hooks, subagents, slash commands, and `MCP` configurations ship as versioned **plugins** via an internal **marketplace**, while each product team keeps repo-specific `CLAUDE.md` conventions and local test commands.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    Org["Central Platform Team<br/>(Managed Settings + Store)"] --> Enforced["Centrally Enforced:<br/>MCP allowlist, blocked<br/>commands, audit hooks"]
-    Org --> Plugin["Versioned Plugin:<br/>Skills, Subagents, Cmds"]
-    Plugin --> Team["Product Team Repo:<br/>Local CLAUDE.md + CI"]
+    Org["Central Platform Team\n(Managed Settings + Store)"] --> Enforced["Centrally Enforced:\nMCP allowlist, blocked\ncommands, audit hooks"]
+    Org --> Plugin["Versioned Plugin:\nSkills, Subagents, Cmds"]
+    Plugin --> Team["Product Team Repo:\nLocal CLAUDE.md + CI"]
     Enforced --> Team
 ```
 

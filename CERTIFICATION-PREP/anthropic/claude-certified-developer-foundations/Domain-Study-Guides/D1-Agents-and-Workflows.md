@@ -33,15 +33,22 @@ Before writing a single line of agent code, ask one question: **who should contr
 In a **workflow**, your application code defines the exact sequence of steps in advance, and Claude is called at specific nodes to classify, extract, or summarize. Because the execution path is fixed at design time, you get predictable latency, bounded token cost, and a clean audit trail. In an **autonomous agent**, you hand the steering wheel to Claude: the model inspects tool outputs, decides which tool to call next, and decides when the job is finished inside a bounded loop. That flexibility is essential for open-ended investigation, but it introduces token variance and requires deterministic guardrails outside the prompt.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    REQ["New Task Requirement"] --> Q1{"Are steps known & fixed<br/>at design time?"}
-    Q1 -->|Yes| WF["Canonical Workflow<br/>(Code-Driven Control)"]
-    Q1 -->|No| Q2{"Are side effects reversible<br/>or approval-guarded?"}
+    REQ["New Task Requirement"] --> Q1{"Are steps known & fixed\nat design time?"}
+    Q1 -->|Yes| WF["Canonical Workflow\n(Code-Driven Control)"]
+    Q1 -->|No| Q2{"Are side effects reversible\nor approval-guarded?"}
     Q2 -->|Yes| AGT["Use Bounded Agent Loop"]
-    Q2 -->|No| HITL["Insert HITL Gate<br/>Before Side Effect"]
-    AGT --> ENV{"Self-hosted infra or<br/>zero-ops sandbox?"}
-    ENV -->|"Custom VPC or<br/>Bedrock/Vertex/Foundry"| SELF["Self-Hosted Harness<br/>(claude-agent-sdk)"]
-    ENV -->|"First-party Anthropic<br/>managed sandbox"| CMA["Claude Managed Agents<br/>(2026-04-01)"]
+    Q2 -->|No| HITL["Insert HITL Gate\nBefore Side Effect"]
+    AGT --> ENV{"Self-hosted infra or\nzero-ops sandbox?"}
+    ENV -->|"Custom VPC or\nBedrock/Vertex/Foundry"| SELF["Self-Hosted Harness\n(claude-agent-sdk)"]
+    ENV -->|"First-party Anthropic\nmanaged sandbox"| CMA["Claude Managed Agents\n(2026-04-01)"]
 ```
 
 Notice the second fork in the diagram: **even when an autonomous agent is justified, you still have to choose where its loop runs.** If you need custom Virtual Private Cloud (`VPC`) networking, local filesystem access, or cloud-hosted inference on Bedrock, Vertex AI, or Microsoft Foundry, you run a self-hosted harness with `claude-agent-sdk`. If you are on the first-party Anthropic API and want zero-ops container sandboxing and session state, Claude Managed Agents (`managed-agents-2026-04-01`) handles that infrastructure for you.

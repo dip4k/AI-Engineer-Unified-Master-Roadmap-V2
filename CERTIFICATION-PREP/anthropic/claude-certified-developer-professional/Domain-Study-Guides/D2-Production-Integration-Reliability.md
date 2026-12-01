@@ -35,16 +35,23 @@ Before studying Domain 2 at the Professional level, ensure you know:
 A resilient Claude integration treats every response and error as a **typed signal** rather than a generic "failed" boolean. Before retrying, tripping a circuit breaker, or failing over to another region or cloud provider, inspect three things in order: the HTTP status code, the structured error code, and `stop_reason`.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    R["Claude API<br/>Response / Error"] --> C1{"HTTP 429 + enforced<br/>spend_limit_reached?"}
-    C1 -->|"Yes"| A1["Trip Circuit Breaker &<br/>Page Billing (No Retry)"]
-    C1 -->|"No"| C2{"HTTP 429 / 529<br/>Transient?"}
-    C2 -->|"Yes"| A2["Exp. Backoff + Jitter /<br/>Cross-Region Fallback"]
-    C2 -->|"No"| C3{"stop_reason ==<br/>max_tokens?"}
-    C3 -->|"Yes"| A3["Raise Output Budget or<br/>Chunk (No Identical Retry)"]
-    C3 -->|"No"| C4{"stop_reason ==<br/>refusal?"}
-    C4 -->|"Yes"| A4["Route to Safety Path<br/>(No Retry)"]
-    C4 -->|"No"| A5["Normal Completion<br/>(end_turn / tool_use)"]
+    R["Claude API\nResponse / Error"] --> C1{"HTTP 429 + enforced\nspend_limit_reached?"}
+    C1 -->|"Yes"| A1["Trip Circuit Breaker &\nPage Billing (No Retry)"]
+    C1 -->|"No"| C2{"HTTP 429 / 529\nTransient?"}
+    C2 -->|"Yes"| A2["Exp. Backoff + Jitter /\nCross-Region Fallback"]
+    C2 -->|"No"| C3{"stop_reason ==\nmax_tokens?"}
+    C3 -->|"Yes"| A3["Raise Output Budget or\nChunk (No Identical Retry)"]
+    C3 -->|"No"| C4{"stop_reason ==\nrefusal?"}
+    C4 -->|"Yes"| A4["Route to Safety Path\n(No Retry)"]
+    C4 -->|"No"| A5["Normal Completion\n(end_turn / tool_use)"]
 ```
 
 Why does this branching model matter? Because in production, **only transient capacity errors (`429 rate_limit_error`, `529 overloaded_error`) should be retried identically**. Every other non-`end_turn` outcome requires a deterministic change—raising `max_tokens`, compacting context, alerting billing, or routing a refusal to a safe fallback.

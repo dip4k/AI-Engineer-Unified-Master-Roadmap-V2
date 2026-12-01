@@ -99,6 +99,10 @@ Here is a worked settings-precedence trace showing how conflicting layers resolv
 - **`Shift+Tab` interactive cycling:** Cycles `default -> acceptEdits -> plan -> auto` and wraps back to `default`. It intentionally **excludes** `dontAsk` and `bypassPermissions`.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
 stateDiagram-v2
   [*] --> default
   default --> acceptEdits: "Shift+Tab"
@@ -122,6 +126,10 @@ Hooks execute deterministic shell commands or scripts at six key lifecycle point
 - **`Stop` / `SubagentStop` loop guard:** Always inspect `stop_hook_active` (or track consecutive stop blocks) and exit `0` once the guard triggers so a failing test suite cannot trap the agent in an infinite `Stop` loop.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
 sequenceDiagram
   participant Agent as "Coding Agent"
   participant Pre as "PreToolUse Hook"

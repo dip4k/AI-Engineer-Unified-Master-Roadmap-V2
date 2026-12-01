@@ -33,13 +33,20 @@ A tool-using agent that reads untrusted external content (support tickets, web p
 Assume prompt injection *will* eventually succeed at the model layer—and enforce **deterministic**, defense-in-depth controls in the agent harness, tool gateway, and sandbox around the model.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    In["Untrusted Input<br/>(Ticket / Web / Doc)"] --> P1["Layer 1: Input Filter<br/>& PII Redactor"]
-    P1 --> Model["Claude Model<br/>(Least-Privilege)"]
-    Model -->|"Tool Call Request"| Hook["Layer 2: Policy Hook<br/>& Tenant Scope"]
-    Hook -->|"Cross-Tenant or<br/>Unallowlisted Domain"| Block["BLOCK + Audit Log"]
-    Hook -->|"Triad Active +<br/>External Send"| Gate["Layer 3: Human<br/>Approval Gate"]
-    Gate -->|"Approved"| Exec["Layer 4: Sandboxed<br/>Tool Execution"]
+    In["Untrusted Input\n(Ticket / Web / Doc)"] --> P1["Layer 1: Input Filter\n& PII Redactor"]
+    P1 --> Model["Claude Model\n(Least-Privilege)"]
+    Model -->|"Tool Call Request"| Hook["Layer 2: Policy Hook\n& Tenant Scope"]
+    Hook -->|"Cross-Tenant or\nUnallowlisted Domain"| Block["BLOCK + Audit Log"]
+    Hook -->|"Triad Active +\nExternal Send"| Gate["Layer 3: Human\nApproval Gate"]
+    Gate -->|"Approved"| Exec["Layer 4: Sandboxed\nTool Execution"]
 ```
 
 ---

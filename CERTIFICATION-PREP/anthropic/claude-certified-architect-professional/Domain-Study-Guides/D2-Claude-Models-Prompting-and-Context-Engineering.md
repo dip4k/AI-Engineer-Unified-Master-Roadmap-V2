@@ -43,12 +43,19 @@ Before working through Domain 2, ensure you understand:
 Think of Claude's context window as a **strictly ordered, finite attention budget** rather than a free scratchpad. Every token from index `0` onward affects both **cacheability** (whether the prefix can be reused at `0.05x`–`0.1x` cost) and **attention quality** (whether stale tool outputs or sprawling instructions cause context rot).
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    T0["Token 0:<br/>System Prompt + Policy"] --> T1["Tool Schemas<br/>+ Static Skills"]
-    T1 --> BP["Cache Breakpoint 1<br/>(cache_control: ephemeral)"]
-    BP --> T2["Static Corpus /<br/>Few-Shot Examples"]
+    T0["Token 0:\nSystem Prompt + Policy"] --> T1["Tool Schemas\n+ Static Skills"]
+    T1 --> BP["Cache Breakpoint 1\n(cache_control: ephemeral)"]
+    BP --> T2["Static Corpus /\nFew-Shot Examples"]
     T2 --> BP2["Cache Breakpoint 2"]
-    BP2 --> Dyn["Dynamic User Query<br/>+ Session Turns"]
+    BP2 --> Dyn["Dynamic User Query\n+ Session Turns"]
 ```
 
 Notice the ordering invariant: **Tools -> System -> Messages**, with **static content strictly preceding dynamic content**. Put a single dynamic timestamp or user ID at Token `0`, and every downstream cache breakpoint misses silently.

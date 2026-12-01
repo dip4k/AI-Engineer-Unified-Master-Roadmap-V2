@@ -30,9 +30,16 @@ Before studying Domain 8, you should be comfortable with:
 Tools and Model Context Protocol (`MCP`) servers turn Claude from a text generator into an actionable system. Good tool engineering follows one principle: **make the right call obvious and cheap, and make failures recoverable**. Ambiguous parameter descriptions cause wrong arguments, unshaped 40-KB database dumps bloat context, and marking an empty search as an error traps Claude in retry loops.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    LOCAL["Claude Code /<br/>Local IDE"] -->|"stdio<br/>(Local Subprocess)"| MCPL["MCPServer (Local)"]
-    REMOTE["Shared Enterprise<br/>Claude App"] -->|"Streamable HTTP<br/>(streamable_http_client)"| AUTH["OAuth 2.1 (RFC 8707<br/>/ 9207) + Origin Check"]
+    LOCAL["Claude Code /\nLocal IDE"] -->|"stdio\n(Local Subprocess)"| MCPL["MCPServer (Local)"]
+    REMOTE["Shared Enterprise\nClaude App"] -->|"Streamable HTTP\n(streamable_http_client)"| AUTH["OAuth 2.1 (RFC 8707\n/ 9207) + Origin Check"]
     AUTH --> MCPR["MCPServer (Remote)"]
 ```
 
@@ -84,14 +91,21 @@ In the official MCP Python SDK (`mcp>=2.0.0` / `2.3.0`, aligning with MCP spec `
 ### 4.3 Capability Mechanism Selection
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    NEED["New Agent Capability<br/>Needed"] --> Q1{"Portable playbook with<br/>no external I/O?"}
-    Q1 -->|Yes| SKILL["Use a Skill<br/>(SKILL.md)"]
-    Q1 -->|No| Q2{"Standard Anthropic-<br/>hosted capability?"}
+    NEED["New Agent Capability\nNeeded"] --> Q1{"Portable playbook with\nno external I/O?"}
+    Q1 -->|Yes| SKILL["Use a Skill\n(SKILL.md)"]
+    Q1 -->|No| Q2{"Standard Anthropic-\nhosted capability?"}
     Q2 -->|Yes| BUILTIN["Use Built-In Tool"]
-    Q2 -->|No| Q3{"Shared across apps or<br/>maintained separately?"}
-    Q3 -->|Yes| MCP["Build an MCP Server<br/>(MCPServer)"]
-    Q3 -->|No| CUSTOM["Define a Custom<br/>App Tool"]
+    Q2 -->|No| Q3{"Shared across apps or\nmaintained separately?"}
+    Q3 -->|Yes| MCP["Build an MCP Server\n(MCPServer)"]
+    Q3 -->|No| CUSTOM["Define a Custom\nApp Tool"]
 ```
 
 | Mechanism | Where It Lives | Who Maintains It | How Claude Discovers / Invokes It |

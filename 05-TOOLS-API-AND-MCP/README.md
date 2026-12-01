@@ -67,15 +67,22 @@ With that mental model in mind, let us walk through the four core mechanics of a
 Anthropic's Messages streaming API uses Server-Sent Events (SSE) over HTTP:
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
     OK["HTTP 200 OK"] --> MS["message_start"]
     MS --> CBS["content_block_start"]
-    CBS --> CBD["content_block_delta<br/>(text or input_json)"]
+    CBS --> CBD["content_block_delta\n(text or input_json)"]
     CBD -->|"More chunks"| CBD
     CBD -->|"Normal end"| CBSTOP["content_block_stop"]
-    CBSTOP --> MD["message_delta<br/>(stop_reason + usage)"]
+    CBSTOP --> MD["message_delta\n(stop_reason + usage)"]
     MD --> MSTOP["message_stop"]
-    CBD -->|"Transient error"| ERR["event: error<br/>(overloaded_error)"]
+    CBD -->|"Transient error"| ERR["event: error\n(overloaded_error)"]
 ```
 
 - **Ordered lifecycle:** `message_start` establishes `message.id`, `model`, and initial `usage`. Each content block opens with `content_block_start` (carrying `index` and `type`: `text` or `tool_use`), streams increments via `content_block_delta` (`text_delta` or `input_json_delta` partial JSON fragments), and closes with `content_block_stop` (when accumulated `input_json_delta` strings can be parsed as JSON). `message_delta` delivers the final `stop_reason` and cumulative `usage`, and `message_stop` closes the stream.
@@ -122,6 +129,10 @@ The **Model Context Protocol (`2026-07-28` Final)** modernizes MCP for stateless
 - **Official Python SDK `mcp` (`2.3.0`):** SDK v2 renamed `FastMCP` -> `MCPServer` (`from mcp.server import MCPServer`), `streamablehttp_client` -> `streamable_http_client` (`from mcp.client.streamable_http import streamable_http_client`), and introduced a high-level `from mcp import Client` supporting in-process `MCPServer` testing.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
 sequenceDiagram
     participant Client
     participant Gateway as "Gateway<br/>(Origin + Idemp. + 202)"

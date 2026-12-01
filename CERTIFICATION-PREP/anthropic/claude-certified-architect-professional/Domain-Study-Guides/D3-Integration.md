@@ -47,18 +47,25 @@ Before tackling Domain 3, make sure you understand:
 Every integration sits on three competing axes: **Capability & Context Cost**, **Trust & Authorization**, and **Latency & Reliability**. Expanding tool access naively hurts all three at once—more tools consume more input tokens, widen the privilege blast radius, and confuse tool selection.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    Req["Integration Request"] --> Ret{"Need External<br/>Knowledge?"}
-    Ret -- "Small Static Corpus<br/><=60% Window" --> Full["Full-Corpus Context<br/>+ Prompt Cache"]
-    Ret -- "Large Corpus or<br/>Tight SLA" --> RAG["Pre-Built Hybrid RAG<br/>+ Contextual Retrieval"]
-    Ret -- "Dynamic Multi-Hop" --> Ag["Agentic Search<br/>with max_steps"]
-    Full --> Conn{"Who Consumes<br/>the Tools?"}
+    Req["Integration Request"] --> Ret{"Need External\nKnowledge?"}
+    Ret -- "Small Static Corpus\n<=60% Window" --> Full["Full-Corpus Context\n+ Prompt Cache"]
+    Ret -- "Large Corpus or\nTight SLA" --> RAG["Pre-Built Hybrid RAG\n+ Contextual Retrieval"]
+    Ret -- "Dynamic Multi-Hop" --> Ag["Agentic Search\nwith max_steps"]
+    Full --> Conn{"Who Consumes\nthe Tools?"}
     RAG --> Conn
     Ag --> Conn
     Conn -- "Single Internal App" --> Direct["Direct API / CLI"]
-    Conn -- "Shared Multi-Client<br/>Tools" --> MCP["MCPServer (OAuth 2.1<br/>+ Progressive Disc.)"]
-    Conn -- "Autonomous<br/>Remote Agent" --> A2A["Agent-to-Agent<br/>(A2A) Handoff"]
-    Direct --> Rel["Enforce Least Privilege<br/>+ Idempotency + OTel"]
+    Conn -- "Shared Multi-Client\nTools" --> MCP["MCPServer (OAuth 2.1\n+ Progressive Disc.)"]
+    Conn -- "Autonomous\nRemote Agent" --> A2A["Agent-to-Agent\n(A2A) Handoff"]
+    Direct --> Rel["Enforce Least Privilege\n+ Idempotency + OTel"]
     MCP --> Rel
     A2A --> Rel
 ```
@@ -162,6 +169,10 @@ Notice how each decision narrows the surface area: choose the lightest retrieval
 **What it is & why it exists:** External tools and APIs experience `429` rate-limit bursts, `529` overload errors, and mid-stream gateway timeouts. Without proper reliability controls, retries either amplify outages or cause **duplicate side effects**.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
 sequenceDiagram
     participant C as "Agent Client<br/>Wrapper"
     participant T as "Payments Tool<br/>(Idempotent)"

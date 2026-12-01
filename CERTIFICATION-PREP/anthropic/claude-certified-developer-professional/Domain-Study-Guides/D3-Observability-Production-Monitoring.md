@@ -34,11 +34,18 @@ Before studying Domain 3 at the Professional level, ensure you know:
 Observability in Claude systems balances **debuggability** against **data minimization**. Under OpenTelemetry (`OTel`) Generative AI (`GenAI`) Semantic Conventions (`semantic-conventions-genai` `v0.1.0`, tagged `2026-11-21`), prompt and completion bodies default to **`NO_CONTENT`** so Personally Identifiable Information (`PII`) is never exported by accident. Instead of logging raw text, you emit rich structural metadata—request IDs, token and cache counters, `stop_reason`, and tool-call timing—and feed those signals into multi-window burn-rate alerts and failure-cohort sampling.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    App["Python Service<br/>(anthropic>=2.14.0)"] -->|"Built-in OTel Span<br/>(Single Source)"| Col["OTel Collector"]
-    Col -->|"ZDR=True: NO_CONTENT<br/>(Tokens, Latency, ID)"| TS["Trace & Metrics Store"]
-    TS -->|"14.4x / 6x<br/>Burn-Rate Alerts"| Pager["On-Call Pager"]
-    TS -->|"Stratified Failure-<br/>Cohort Sampling"| QA["Offline Eval &<br/>Regression Suite"]
+    App["Python Service\n(anthropic>=2.14.0)"] -->|"Built-in OTel Span\n(Single Source)"| Col["OTel Collector"]
+    Col -->|"ZDR=True: NO_CONTENT\n(Tokens, Latency, ID)"| TS["Trace & Metrics Store"]
+    TS -->|"14.4x / 6x\nBurn-Rate Alerts"| Pager["On-Call Pager"]
+    TS -->|"Stratified Failure-\nCohort Sampling"| QA["Offline Eval &\nRegression Suite"]
 ```
 
 ---

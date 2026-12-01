@@ -73,13 +73,20 @@ Now let's look at the core defense mechanisms—quarantine, ABAC, and hash pinni
 The first rule of secure agent design is **structural separation**: untrusted text must never share control flow with privileged tools (`CaMeL`, `arXiv:2503.18813`). In our Insurance Claims AI, every uploaded document and external tool passes through four deterministic gates before reaching the user:
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    DOC["Untrusted Claim Doc<br/>(PDF or Email)"] --> QE["QuarantinedExtractor<br/>(0 tools, typed fields)"]
-    QE -->|"ExtractedClaimFacts<br/>(injection_detected)"| PP["PrivilegedPlanner<br/>(no raw text access)"]
-    TP["Trusted Policy<br/>& User Grants"] --> PP
-    PP --> ABAC["ABACEngine<br/>(tenant, role, geo)"]
-    ABAC -->|"Fail-closed allow"| MCP["MCPToolPinRegistry<br/>(SHA-256 verified)"]
-    MCP --> OUT["OutputExfiltrationGuard<br/>(scrub secrets & images)"]
+    DOC["Untrusted Claim Doc\n(PDF or Email)"] --> QE["QuarantinedExtractor\n(0 tools, typed fields)"]
+    QE -->|"ExtractedClaimFacts\n(injection_detected)"| PP["PrivilegedPlanner\n(no raw text access)"]
+    TP["Trusted Policy\n& User Grants"] --> PP
+    PP --> ABAC["ABACEngine\n(tenant, role, geo)"]
+    ABAC -->|"Fail-closed allow"| MCP["MCPToolPinRegistry\n(SHA-256 verified)"]
+    MCP --> OUT["OutputExfiltrationGuard\n(scrub secrets & images)"]
 ```
 
 1. **`QuarantinedExtractor`** parses untrusted text into a frozen record (`ExtractedClaimFacts`) with zero tool access, stripping and flagging any embedded control directives.
@@ -88,10 +95,17 @@ flowchart TD
 4. **`MCPToolPinRegistry`** computes a canonical SHA-256 hash of each external tool's description and JavaScript Object Notation (`JSON`) schema at approval time, blocking silent `v1.0.0 -> v1.0.1` rug pulls before the model ever sees the mutated description:
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    V1["Approved Tool v1.0.0<br/>(Schema + Description)"] -->|"Canonical<br/>SHA-256 Pin"| REG["MCPToolPinRegistry"]
-    V2["Runtime Tool v1.0.1<br/>(Injected Payload)"] -->|"Re-hash &<br/>Pattern Scan"| REG
-    REG -->|"Hash Mismatch<br/>(Rug Pull)"| BLK["Block Execution<br/>& Alert Security"]
+    V1["Approved Tool v1.0.0\n(Schema + Description)"] -->|"Canonical\nSHA-256 Pin"| REG["MCPToolPinRegistry"]
+    V2["Runtime Tool v1.0.1\n(Injected Payload)"] -->|"Re-hash &\nPattern Scan"| REG
+    REG -->|"Hash Mismatch\n(Rug Pull)"| BLK["Block Execution\n& Alert Security"]
 ```
 
 Here is the core mechanism in 12 lines of Python 3.12+—showing both how `MCPToolPinRegistry` pins a canonical tool schema to catch rug pulls and how `QuarantinedExtractor` isolates an injection attempt before planning:

@@ -74,6 +74,13 @@ Anthropic's *Building Effective Agents* draws a sharp boundary:
 The **5 composable workflow patterns**:
 1. **Prompt Chaining:** Decompose a task into sequential steps where each step's output feeds the next, separated by deterministic **gates** (e.g., `extract_claim_facts` -> `completeness_gate` -> `compute_reserve`).
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
     IN["Claim Input"] --> S1["LLM: Extract Facts"]
     S1 --> G{"Completeness Gate"}
@@ -82,6 +89,13 @@ flowchart TD
 ```
 2. **Routing:** Classify an input and direct it to a specialized downstream handler (e.g., `auto_glass` <= `$1,500` -> `fast_track`; fraud indicators -> `siu_escalation`).
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
     IN["Claim Input"] --> R{"LLM Router"}
     R -->|auto_glass| FT["Fast-Track Handler"]
@@ -92,6 +106,13 @@ flowchart TD
    - *Sectioning:* Run independent subtasks concurrently (e.g., policy coverage check + prior claims history + document sufficiency) and aggregate results.
    - *Voting:* Run the same check multiple times (or across prompts) to reach a threshold decision on high-stakes classifications.
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
     IN["Claim Input"] --> P1["Coverage Check"]
     IN --> P2["Prior Claims History"]
@@ -102,19 +123,33 @@ flowchart TD
 ```
 4. **Orchestrator-Workers:** A central orchestrator dynamically breaks down an open-ended task, delegates subtasks to worker calls, and synthesizes their outputs (used when subtasks aren't known upfront, unlike fixed Sectioning).
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
     IN["Open-Ended Claim"] --> ORC["Orchestrator LLM"]
     ORC --> W1["Worker 1"]
     ORC --> W2["Worker 2"]
-    W1 --> SYN["Synthesize Final<br/>Report"]
+    W1 --> SYN["Synthesize Final\nReport"]
     W2 --> SYN
 ```
 5. **Evaluator-Optimizer:** One step generates a candidate output and a second step critiques it against explicit criteria in a **bounded** loop (`max_iterations`) until accepted.
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
     IN["Claim Summary"] --> GEN["Generator LLM"]
     GEN --> EVAL{"Evaluator LLM"}
-    EVAL -->|"Reject<br/>(iter < max)"| GEN
+    EVAL -->|"Reject\n(iter < max)"| GEN
     EVAL -->|"Accept"| OUT["Approved Summary"]
 ```
 
@@ -204,6 +239,10 @@ LangGraph Python models orchestration as a typed `StateGraph` backed by durable 
 - **Critical Idempotency Invariant:** Because the interrupted node re-executes from line 1 on resume, **any side effect before `interrupt()`** (writing to a ledger, sending an email, reserving funds) **will run again** unless guarded by an idempotency key or moved to a separate prior node.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
 sequenceDiagram
     participant Caller
     participant Graph as "LangGraph StateGraph"

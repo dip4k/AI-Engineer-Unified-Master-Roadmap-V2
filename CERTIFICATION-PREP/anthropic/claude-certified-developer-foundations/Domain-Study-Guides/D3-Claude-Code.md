@@ -29,14 +29,66 @@ Before studying Domain 3, make sure you are comfortable with:
 
 Claude Code is Anthropic's agentic coding harness operating across **five surfaces**: **Command Line Interface (`CLI`)**, **desktop app**, **Integrated Development Environment (`IDE`) extensions** (VS Code and JetBrains), **web**, and **mobile**.
 
-Because multiple developers, local preferences, and corporate security teams share the same repository, configuration conflicts are inevitable. Claude Code resolves them through a **strict four-tier precedence hierarchy** (Enterprise Managed Policy at the top, User Global Config at the bottom) combined with a **deny-wins** rule: an explicit `deny` in a higher tier can never be weakened by an `allow` in a lower tier.
+Because multiple developers, local preferences, and corporate security teams share the same repository, configuration conflicts are inevitable. Claude Code separates **advisory memory** (`CLAUDE.md` and `.claude/rules/*.md`, which are loaded into the model's context window) from **machine-enforced configuration** (`settings.json`, which the harness enforces deterministically in code).
+
+For **enforced settings**, Claude Code resolves conflicts through a **strict precedence hierarchy** (Enterprise Managed Policy at the top, User Global Config at the bottom, with single-session `CLI` flags sitting between Managed Policy and Local Project Overrides) combined with a **deny-wins** rule: an explicit `deny` in a higher tier can never be weakened by an `allow` in a lower tier. For **advisory memory**, `CLAUDE.md` files from broader scopes to narrower scopes are concatenated together into context, with more specific instructions taking practical priority when guidance conflicts.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    ENT["1. Enterprise Policy<br/>(Highest - Org Enforced)"] --> LOCAL["2. Local Project Overrides<br/>(.claude/settings.local.json<br/>& CLAUDE.local.md - Gitignored)"]
-    LOCAL --> PROJ["3. Shared Project Config<br/>(.claude/settings.json &<br/>./CLAUDE.md - Committed)"]
-    PROJ --> USER["4. User Global Config<br/>(~/.claude/settings.json &<br/>~/.claude/CLAUDE.md - Lowest)"]
+    ENT["1. Enterprise Policy\n(managed-settings.json &\nManaged CLAUDE.md - Highest)"] --> CLI["2. CLI Session Flags\n(--settings, --permission-mode\nSingle-Session Override)"]
+    CLI --> LOCAL["3. Local Project Overrides\n(.claude/settings.local.json\n& CLAUDE.local.md - Gitignored)"]
+    LOCAL --> PROJ["4. Shared Project Config\n(.claude/settings.json,\n./CLAUDE.md, .claude/CLAUDE.md)"]
+    PROJ --> USER["5. User Global Config\n(~/.claude/settings.json &\n~/.claude/CLAUDE.md - Lowest)"]
 ```
+
+### Configuration Files & Paths Inventory
+
+In total, Claude Code uses **four configuration scopes** across **five file families**: (1) `CLAUDE.md` memory files, (2) `.claude/rules/*.md` modular rules, (3) `settings.json` / `managed-settings.json` enforced settings, (4) `MCP` configuration (`.mcp.json` / `~/.claude.json`), and (5) extension directories (`skills/`, `agents/`, `commands/`, and `.claude-plugin/plugin.json`).
+
+| File / Directory | Scope | Exact Path(s) | Git Status | Purpose |
+|---|---|---|---|---|
+| **Managed `CLAUDE.md`** | Organization | **macOS:** `/Library/Application Support/ClaudeCode/CLAUDE.md`<br/>**Linux / WSL:** `/etc/claude-code/CLAUDE.md`<br/>**Windows:** `C:\Program Files\ClaudeCode\CLAUDE.md` | System-managed | Org-wide engineering standards and compliance instructions. |
+| **Managed Settings** | Organization | **macOS:** `/Library/Application Support/ClaudeCode/managed-settings.json`<br/>**Linux / WSL:** `/etc/claude-code/managed-settings.json`<br/>**Windows:** `C:\Program Files\ClaudeCode\managed-settings.json`<br/>*(Also supports `managed-settings.d/*.json` drop-ins and OS MDM/Registry)* | System-managed | Non-overridable security `deny` rules, allowed `MCP` servers, and org policies. |
+| **Local Project Settings** | Repo (Personal) | `./.claude/settings.local.json` | Gitignored | Your private per-repo permissions, local paths, and experimental hooks. |
+| **Local Project Memory** | Repo (Personal) | `./CLAUDE.local.md` | Gitignored | Your personal per-repo notes (local DB URLs, personal sandbox workflows). |
+| **Shared Project Settings** | Repo (Team) | `./.claude/settings.json` | Committed | Team-shared `allow`/`deny` permissions, hooks, and project environment variables. |
+| **Shared Project Memory** | Repo (Team) | `./CLAUDE.md` **or** `./.claude/CLAUDE.md`<br/>*(plus subdirectory `CLAUDE.md` files loaded on demand)* | Committed | Repo-wide build/test commands, architecture invariants, and conventions. |
+| **Project `MCP` Config** | Repo (Team) | `./.mcp.json` | Committed | Project-shared `MCP` server definitions for all developers and `CI` runners. |
+| **User Global Settings** | User (All Repos) | `~/.claude/settings.json` *(Windows: `%USERPROFILE%\.claude\settings.json`)* | Local to user | Personal defaults across all projects (model, theme, personal hooks/permissions). |
+| **User Global Memory** | User (All Repos) | `~/.claude/CLAUDE.md` *(Windows: `%USERPROFILE%\.claude\CLAUDE.md`)* | Local to user | Personal coding preferences applied across every repo you open. |
+| **User State & Personal `MCP`** | User (All Repos) | `~/.claude.json` *(directly in home directory, not inside `~/.claude/`)* | Auto-managed | Account auth, trusted folder state, and user/local-scoped `MCP` servers. |
+| **Modular Rules** | Repo or User | `./.claude/rules/*.md` (team) or `~/.claude/rules/*.md` (personal) | Committed (repo) | Topic- or path-scoped instructions (`paths:` YAML glob filter). |
+| **Skills, Agents, Commands** | Repo or User | `./.claude/{skills,agents,commands}/` or `~/.claude/{skills,agents,commands}/` | Committed (repo) | Reusable workflows (`SKILL.md`), isolated subagents, and `/slash` shortcuts. |
+| **Plugin Manifest** | Multi-Repo | `.claude-plugin/plugin.json` | Distributed package | Versioned bundle of skills, hooks, commands, agents, and `.mcp.json`. |
+
+### When to Use What, Why, and Which to Prefer
+
+Knowing all the paths is only half the battle; on the exam and in production, you must pick the **narrowest, cleanest file** for each job:
+
+1. **`./CLAUDE.md` vs. `./.claude/CLAUDE.md` vs. `./CLAUDE.local.md` vs. `~/.claude/CLAUDE.md`:**
+   - **Prefer `./CLAUDE.md` at the repo root** for team-shared repository invariants (build/test commands, architectural rules) because it is immediately visible to every developer and tool. Use **`./.claude/CLAUDE.md`** instead only when your team prefers keeping all Claude-specific files tucked inside `.claude/` to keep the root directory minimal.
+   - **Prefer `./CLAUDE.local.md`** (gitignored) for personal, repo-specific quirks—such as your local Docker port or personal test database seed command—so you never pollute the team's shared `CLAUDE.md`.
+   - **Prefer `~/.claude/CLAUDE.md`** for personal preferences that follow you across *every* repository (for example, *"Always explain trade-offs concisely before editing"*).
+   - **Prefer `./.claude/rules/*.md` with `paths:`** over putting language- or directory-specific guidelines in root `CLAUDE.md`, because root `CLAUDE.md` loads unconditionally on every turn while path-scoped rules load only when matching files are touched.
+2. **`.claude/settings.json` vs. `.claude/settings.local.json` vs. `~/.claude/settings.json` vs. `managed-settings.json`:**
+   - **Prefer `.claude/settings.json`** (committed) for team-wide safe `allow` rules (like `Bash(python -m unittest *)`), shared `deny` rules, and mandatory repository hooks.
+   - **Prefer `.claude/settings.local.json`** (gitignored) when testing a new hook locally or granting yourself a temporary per-repo tool permission without forcing it on teammates.
+   - **Prefer `~/.claude/settings.json`** for your personal global defaults (preferred model, editor integration, personal fallback permissions) across all projects.
+   - **Use `managed-settings.json`** only when IT/Security must enforce non-overridable organization-wide guardrails (like blocking `curl | bash` or restricting approved `MCP` servers).
+3. **`.mcp.json` vs. `~/.claude.json` vs. `~/.claude/settings.json`:**
+   - **Prefer `./.mcp.json`** whenever an `MCP` server is part of the repository's shared developer or `CI` workflow.
+   - **Use `~/.claude.json`** (managed via `claude mcp add --scope user` or `--scope local`) for personal or machine-specific `MCP` servers. Do **not** confuse `~/.claude.json` (internal state, auth, and user/local `MCP` servers) with `~/.claude/settings.json` (your global preferences, permissions, and hooks).
+4. **Project (`.claude/...`) vs. User (`~/.claude/...`) vs. Plugin (`.claude-plugin/plugin.json`):**
+   - **Prefer `.claude/{skills,agents,commands,rules}/`** when the capability belongs to one repository and should be versioned alongside its code.
+   - **Prefer `~/.claude/{skills,agents,commands,rules}/`** for personal productivity shortcuts you want in every repo.
+   - **Prefer a Plugin (`.claude-plugin/plugin.json`)** as soon as you need to distribute and version-sync skills, hooks, commands, agents, and `.mcp.json` across multiple repositories.
 
 ---
 
@@ -276,6 +328,8 @@ Bundle skills, hooks, commands, subagents, and `.mcp.json` into a single install
 | **`dontAsk`** | **`bypassPermissions`** | `dontAsk` auto-denies anything not in `allow` (safe allowlist); `bypassPermissions` approves everything with zero prompts. | Look for *"only pre-approved tools in CI"* (`dontAsk`) vs. *"ephemeral sandboxed container"* (`bypassPermissions`). | **`dontAsk` = allowlist-only; `bypass` = sandbox-only.** |
 | **Skill (`SKILL.md`)** | **Rules (`.claude/rules/*.md`)** | Skills are lazy-loaded domain workflows; Rules auto-load based on `paths:` file globs. | Look for *"multi-step runbook/scripts"* (Skill) vs. *"conventions when editing `src/api/**`"* (Rules). | **Skill = workflow on demand; Rules = path-scoped style.** |
 | **`CLAUDE.md`** | **Hook (`.claude/settings.json`)** | `CLAUDE.md` is advisory prompt context; Hooks are deterministic code/commands (exit code `2` blocks). | Look for *"must never execute"* or *"mandatory enforcement"* (Hook). | **`CLAUDE.md` advises; Hooks enforce.** |
+| **`~/.claude/settings.json`** | **`~/.claude.json`** | `~/.claude/settings.json` holds user global preferences, permissions, and hooks; `~/.claude.json` holds internal CLI state, auth, and user/local `MCP` servers. | Look for *"global permissions/hooks"* (`settings.json`) vs. *"user-scoped `MCP` server or auth state"* (`~/.claude.json`). | **`settings.json` = preferences; `.claude.json` = state & user `MCP`.** |
+| **`./CLAUDE.md`** | **`./CLAUDE.local.md`** | `./CLAUDE.md` is committed and shared with the team; `./CLAUDE.local.md` is gitignored for personal repo-specific notes. | Look for *"team build/test conventions"* (`CLAUDE.md`) vs. *"personal local ports or private notes"* (`CLAUDE.local.md`). | **`CLAUDE.md` = team; `CLAUDE.local.md` = personal.** |
 | **Slash Command** | **Plugin** | Slash Command (`.claude/commands/*.md`) is a single repo-local `/shortcut`; Plugin (`.claude-plugin/plugin.json`) packages skills, hooks, commands, and `.mcp.json` across repos. | Look for *"distribute across 12 team repos"* (Plugin). | **Command = one shortcut; Plugin = versioned bundle.** |
 
 ---

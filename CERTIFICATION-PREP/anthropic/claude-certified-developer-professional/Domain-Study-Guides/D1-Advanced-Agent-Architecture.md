@@ -35,13 +35,20 @@ Before tackling Domain 1 at the Professional level, make sure you are comfortabl
 Think of a production multi-agent system like an **operating system kernel managing worker processes**. The supervisor agent acts as the kernel scheduler and policy enforcer; each worker subagent runs in its own isolated context window (its own virtual address space) so one worker's noisy tool outputs never pollute another worker's reasoning. Workers communicate with the supervisor through **typed contracts** (structured schemas and explicit citations) rather than raw transcript dumps, and the harness writes a **durable checkpoint** to persistent storage before and after every irreversible side effect.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    U["User Request"] --> S["Supervisor Agent<br/>(Router + Policy)"]
-    S -->|"Isolated Sub-task A"| W1["Worker 1<br/>(Read-Only Research)"]
-    S -->|"Isolated Sub-task B"| W2["Worker 2<br/>(Code / Tool Exec)"]
-    W1 -->|"Typed Result +<br/>Citations"| S
+    U["User Request"] --> S["Supervisor Agent\n(Router + Policy)"]
+    S -->|"Isolated Sub-task A"| W1["Worker 1\n(Read-Only Research)"]
+    S -->|"Isolated Sub-task B"| W2["Worker 2\n(Code / Tool Exec)"]
+    W1 -->|"Typed Result +\nCitations"| S
     W2 -->|"Typed Result + Diff"| S
-    S -->|"Checkpointed State"| DB["Durable Store<br/>(WAL / PG / Temporal)"]
+    S -->|"Checkpointed State"| DB["Durable Store\n(WAL / PG / Temporal)"]
     S -->|"Irreversible Action"| H["HITL Approval Gate"]
 ```
 

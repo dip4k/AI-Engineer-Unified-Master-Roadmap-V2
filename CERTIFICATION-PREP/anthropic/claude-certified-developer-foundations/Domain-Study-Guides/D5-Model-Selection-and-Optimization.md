@@ -30,14 +30,21 @@ Before studying Domain 5, you should be comfortable with:
 Every Claude API call is governed by three coupled levers: **how many tokens enter the window**, **how deeply the model reasons per token**, and **which tier prices those tokens**. Optimizing one lever in isolation often backfires—for example, switching to a cheaper model tier (`claude-haiku-5-5`) while sending `140K` input tokens triggers a `5x` pricing cliff, and turning on adaptive thinking without bounding `effort` or `max_tokens` inflates latency and output spend.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    REQ["Incoming Request"] --> PREFIX["1. Prefix Assembly:<br/>Tools -> System -> Messages"]
-    PREFIX --> CACHE{"Exact Byte Match<br/>>= Model Floor?"}
-    CACHE -->|"Yes<br/>(0.05x or 0.1x)"| TIER["2. Model Tier &<br/>Window Check"]
-    CACHE -->|"No<br/>(1.0x or 1.25x)"| TIER
-    TIER -->|"Haiku 5.5 > 100K?"| CLIFF["5x Input Price Cliff<br/>-> Trim or Sonnet 5.5"]
-    TIER -->|"Within Budget"| THINK["3. Adaptive Thinking<br/>+ Effort Level"]
-    THINK --> OUT["4. Bounded Output<br/>(max_tokens + format)"]
+    REQ["Incoming Request"] --> PREFIX["1. Prefix Assembly:\nTools -> System -> Messages"]
+    PREFIX --> CACHE{"Exact Byte Match\n>= Model Floor?"}
+    CACHE -->|"Yes\n(0.05x or 0.1x)"| TIER["2. Model Tier &\nWindow Check"]
+    CACHE -->|"No\n(1.0x or 1.25x)"| TIER
+    TIER -->|"Haiku 5.5 > 100K?"| CLIFF["5x Input Price Cliff\n-> Trim or Sonnet 5.5"]
+    TIER -->|"Within Budget"| THINK["3. Adaptive Thinking\n+ Effort Level"]
+    THINK --> OUT["4. Bounded Output\n(max_tokens + format)"]
 ```
 
 The central habit to build for the exam is **prefix-first thinking**: Claude's prompt cache hashes bytes from the start of `tools`, then `system`, then `messages`. Any byte that changes early in that chain invalidates everything after it.
@@ -79,13 +86,20 @@ Instead, enable **`thinking={"type": "adaptive"}`** and steer reasoning depth wi
 Model tier selection matches a workload's accuracy, latency, and budget constraints to the right Claude family (`Haiku`, `Sonnet`, `Opus`, or `Fable`), while release planning ensures model upgrades and deprecations never break production behavior silently.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    TASK["Incoming Workload"] --> Q1{"High-volume routing,<br/>classification, or low<br/>latency UI?"}
-    Q1 -->|Yes| Q2{"Is total prompt<br/><= 100K tokens?"}
-    Q2 -->|Yes| HAIKU["Use claude-haiku-5-5<br/>(Fast, Lowest Cost)"]
-    Q2 -->|No| SONNET["Use claude-sonnet-5-5<br/>(Avoid >100K Price Cliff)"]
-    Q1 -->|No| Q3{"Complex multi-step<br/>synthesis or edge cases?"}
-    Q3 -->|Yes| OPUS["Use claude-opus-5-5<br/>(Highest Reasoning)"]
+    TASK["Incoming Workload"] --> Q1{"High-volume routing,\nclassification, or low\nlatency UI?"}
+    Q1 -->|Yes| Q2{"Is total prompt\n<= 100K tokens?"}
+    Q2 -->|Yes| HAIKU["Use claude-haiku-5-5\n(Fast, Lowest Cost)"]
+    Q2 -->|No| SONNET["Use claude-sonnet-5-5\n(Avoid >100K Price Cliff)"]
+    Q1 -->|No| Q3{"Complex multi-step\nsynthesis or edge cases?"}
+    Q3 -->|Yes| OPUS["Use claude-opus-5-5\n(Highest Reasoning)"]
     Q3 -->|No| SONNET
 ```
 
@@ -111,10 +125,17 @@ flowchart TD
 Prompt caching hashes an **exact byte-for-byte prefix** in the fixed order **`Tools -> System -> Messages`** up to each `cache_control` breakpoint. When a subsequent request within the cache Time To Live (`TTL`, 5 minutes by default or 1 hour optional) matches that prefix byte-for-byte, Claude skips recomputing the Key-Value (`KV`) cache and bills cached input tokens at `0.05x` (Sonnet 5.5 / Opus 5.5) or `0.1x` (Haiku 5.5 / 4.x).
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    T["1. Tools (Static)"] --> S["2. System Prompt (Static)<br/>+ Breakpoint 1"]
-    S --> M1["3. Shared Policy / Few-Shot<br/>(Periodic) + Breakpoint 2"]
-    M1 --> M2["4. User Query<br/>(Per-Request - NO Breakpoint)"]
+    T["1. Tools (Static)"] --> S["2. System Prompt (Static)\n+ Breakpoint 1"]
+    S --> M1["3. Shared Policy / Few-Shot\n(Periodic) + Breakpoint 2"]
+    M1 --> M2["4. User Query\n(Per-Request - NO Breakpoint)"]
 ```
 
 #### Exact Minimum Cacheable Token Floors and Multipliers (`v1.1` Reference)

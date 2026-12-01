@@ -30,14 +30,21 @@ Before studying Domain 4, make sure you are comfortable with:
 Shipping a Claude application without systematic evaluations means guessing whether a prompt edit, tool-schema tweak, or model snapshot upgrade broke production. An effective Quality Assurance (`QA`) pipeline is a **three-tier funnel** that runs from fastest and cheapest to richest, followed by a **layer-isolation step** whenever a gate fails:
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    GS["Golden Dataset<br/>(Human-Labeled)"] --> RUN["Run Candidate<br/>Prompt or Model"]
-    RUN --> DET["1. Deterministic Checks<br/>(unittest, Schema, Args)"]
-    DET --> JDG["2. Calibrated LLM Judge<br/>(Pinned + Human Kappa)"]
-    JDG --> MET["3. Compute pass@k<br/>or pass^k"]
-    MET --> GATE{"CI Release Gate<br/>Passed?"}
+    GS["Golden Dataset\n(Human-Labeled)"] --> RUN["Run Candidate\nPrompt or Model"]
+    RUN --> DET["1. Deterministic Checks\n(unittest, Schema, Args)"]
+    DET --> JDG["2. Calibrated LLM Judge\n(Pinned + Human Kappa)"]
+    JDG --> MET["3. Compute pass@k\nor pass^k"]
+    MET --> GATE{"CI Release Gate\nPassed?"}
     GATE -->|Yes| SHIP["Promote Change"]
-    GATE -->|No| DIAG["Isolate Integration Layer<br/>vs. Model Output"]
+    GATE -->|No| DIAG["Isolate Integration Layer\nvs. Model Output"]
 ```
 
 Notice the golden rule at the end of the funnel: **never rewrite a prompt until you have verified the integration layer is healthy.** Fixing a broken Retrieval-Augmented Generation (`RAG`) filter by adding `"NEVER HALLUCINATE"` to the system prompt only masks the underlying bug.

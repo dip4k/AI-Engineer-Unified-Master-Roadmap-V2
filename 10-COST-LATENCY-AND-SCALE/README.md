@@ -131,11 +131,18 @@ Verified Claude 5.5 per-1M-token USD pricing:
   - **Disaggregated Prefill & Speculative Decoding:** Separates prefill (compute-heavy) and decode (bandwidth-heavy) worker pools, and uses a small draft model to propose multiple tokens verified in one target forward pass.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-  Req["Incoming Prompt<br/>(Prefix + Query)"] --> Router["Prefix-Aware Router<br/>(Hash Prefix)"]
-  Router -->|"Warm Prefix Match"| Prefill["Disaggregated Prefill<br/>Pool (Compute-Bound)"]
-  Prefill -->|"Transfer KV Blocks<br/>(FP8/INT4)"| Decode["Disaggregated Decode<br/>Pool (HBM BW-Bound)"]
-  Decode -->|"Chunked / Continuous<br/>Stream"| Out["Token Stream<br/>(Low TTFT + Stable TPOT)"]
+  Req["Incoming Prompt\n(Prefix + Query)"] --> Router["Prefix-Aware Router\n(Hash Prefix)"]
+  Router -->|"Warm Prefix Match"| Prefill["Disaggregated Prefill\nPool (Compute-Bound)"]
+  Prefill -->|"Transfer KV Blocks\n(FP8/INT4)"| Decode["Disaggregated Decode\nPool (HBM BW-Bound)"]
+  Decode -->|"Chunked / Continuous\nStream"| Out["Token Stream\n(Low TTFT + Stable TPOT)"]
 ```
 
 With the serving physics and pricing mechanics clear, let's turn them into deterministic Python 3.12+ contracts that you can run and verify offline.

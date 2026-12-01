@@ -357,28 +357,59 @@ def validate_curriculum(root: Path) -> tuple[list[str], dict[str, int]]:
             mermaid_checked += 1
             block = m.group(1)
             block_line = raw_text[: m.start()].count("\n") + 1
-            block_lines = block.strip().splitlines()
+            if re.search(r"%%\{init:", block, re.IGNORECASE):
+                errors.append(
+                    f"{rel_posix}:{block_line}: Mermaid block uses deprecated %%{{init:...}}%%; use YAML frontmatter config:"
+                )
+            fm_match = re.match(r"\A---\r?\n(.*?)\r?\n---\r?\n(.*)$", block, re.DOTALL)
+            if not fm_match:
+                errors.append(
+                    f"{rel_posix}:{block_line}: Mermaid block missing YAML frontmatter config (fontFamily: \"Arial, sans-serif\")"
+                )
+                fm_text = ""
+                diagram_body = block
+            else:
+                fm_text = fm_match.group(1)
+                diagram_body = fm_match.group(2)
+                if 'fontFamily: "Arial, sans-serif"' not in fm_text:
+                    errors.append(
+                        f"{rel_posix}:{block_line}: Mermaid frontmatter must set fontFamily: \"Arial, sans-serif\""
+                    )
+                if re.search(r"^\s*theme\s*:", fm_text, re.MULTILINE):
+                    errors.append(
+                        f"{rel_posix}:{block_line}: Mermaid frontmatter must not hardcode theme (preserves GitHub Light/Dark mode)"
+                    )
+
+            block_lines = diagram_body.strip().splitlines()
             header = block_lines[0].strip() if block_lines else ""
+            if header.startswith(("flowchart", "graph")):
+                if "htmlLabels: false" not in fm_text:
+                    errors.append(
+                        f"{rel_posix}:{block_line}: Flowchart Mermaid block must set flowchart.htmlLabels: false in frontmatter"
+                    )
+                if re.search(r"<br\s*/?>", diagram_body, re.IGNORECASE):
+                    errors.append(
+                        f"{rel_posix}:{block_line}: Flowchart with htmlLabels: false must use \\n instead of <br/>"
+                    )
             if header in ("flowchart LR", "graph LR"):
-                arrows = len(re.findall(r"-->|-.->|==>", block))
+                arrows = len(re.findall(r"-->|-.->|==>", diagram_body))
                 if arrows >= 4:
                     errors.append(
                         f"{rel_posix}:{block_line}: Mermaid '{header}' has {arrows} edges; use 'flowchart TD' for GitHub rendering"
                     )
-            if re.search(r"%%\{init:.*theme", block, re.IGNORECASE | re.DOTALL):
+            if re.search(r"<(div|span|b|i|font|p|strong|em)\b", diagram_body, re.IGNORECASE):
                 errors.append(
-                    f"{rel_posix}:{block_line}: Mermaid block must not hardcode theme in %%{{init:...}}%%"
+                    f"{rel_posix}:{block_line}: Mermaid block contains forbidden HTML formatting tags"
                 )
-            if re.search(r"<(div|span|b|i|font|p|strong|em)\b", block, re.IGNORECASE):
-                errors.append(
-                    f"{rel_posix}:{block_line}: Mermaid block contains forbidden HTML formatting tags (only <br/> is allowed)"
+            max_seg_limit = 45 if header == "sequenceDiagram" else 36
+            for qm in re.finditer(r'"([^"]+)"', diagram_body):
+                max_seg = max(
+                    len(seg)
+                    for seg in re.split(r"<br\s*/?>|\\n", qm.group(1))
                 )
-            max_seg_limit = 45 if header == "sequenceDiagram" else 34
-            for qm in re.finditer(r'"([^"]+)"', block):
-                max_seg = max(len(seg) for seg in re.split(r"<br\s*/?>", qm.group(1)))
                 if max_seg > max_seg_limit:
                     errors.append(
-                        f"{rel_posix}:{block_line}: Mermaid label line too long ({max_seg} > {max_seg_limit} chars) without <br/>: {qm.group(1)[:40]!r}"
+                        f"{rel_posix}:{block_line}: Mermaid label line too long ({max_seg} > {max_seg_limit} chars): {qm.group(1)[:40]!r}"
                     )
 
     stats = {

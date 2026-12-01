@@ -93,6 +93,10 @@ Every hosted AI call is an HTTP request over TLS. Three mechanics trip up experi
 Python `asyncio` runs cooperative coroutines on a single-threaded event loop—ideal for I/O-bound workloads like parallel LLM, embedding, or database calls. The classic production mistake is launching an unbounded `asyncio.gather(*(call(x) for x in items))` over 1,000 items.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
 sequenceDiagram
     participant C as "Worker Batch<br/>(1,000 Tasks)"
     participant S as "asyncio.Semaphore<br/>(max=8)"

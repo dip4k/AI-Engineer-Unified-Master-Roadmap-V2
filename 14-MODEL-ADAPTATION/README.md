@@ -68,18 +68,25 @@ With that mental model established, let's walk through the exact decision tree, 
 Always climb the complexity ladder from lowest operational tax to highest:
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    START["Start: Task Fails<br/>Baseline Eval"] --> Q1{"Prompting + Caching<br/>Meets SLA?"}
-    Q1 -->|"Yes"| P["Use Prompting +<br/>Caching (M02/M03)"]
-    Q1 -->|"No"| Q2{"Needs Live, Private,<br/>or ACL Facts?"}
-    Q2 -->|"Yes, format OK"| RAG["Use RAG +<br/>Citations (M04)"]
-    Q2 -->|"Yes, format or<br/>latency fails"| HYB["Hybrid: RAG +<br/>Fine-Tuned Adapter"]
-    Q2 -->|"No (Behavior,<br/>Format, Distill)"| Q3{"Single-Turn or<br/>Multi-Turn Agent?"}
-    Q3 -->|"Multi-Turn Tool<br/>Trajectory"| RFT["Managed Trajectory RFT<br/>(Bedrock / Foundry / RLVR)"]
-    Q3 -->|"Single-Turn"| Q4{"Have Verifiable Reward<br/>or Preference Pairs?"}
-    Q4 -->|"Demonstrations Only<br/>(>=100)"| SFT["SFT / LoRA / QLoRA<br/>(SFTTrainer)"]
-    Q4 -->|"Chosen/Rejected<br/>Pairs"| DPO["DPO (DPOTrainer,<br/>beta KL penalty)"]
-    Q4 -->|"Deterministic<br/>Verifier"| GRPO["GRPO / AsyncGRPO<br/>(Group-Normalized RL)"]
+    START["Start: Task Fails\nBaseline Eval"] --> Q1{"Prompting + Caching\nMeets SLA?"}
+    Q1 -->|"Yes"| P["Use Prompting +\nCaching (M02/M03)"]
+    Q1 -->|"No"| Q2{"Needs Live, Private,\nor ACL Facts?"}
+    Q2 -->|"Yes, format OK"| RAG["Use RAG +\nCitations (M04)"]
+    Q2 -->|"Yes, format or\nlatency fails"| HYB["Hybrid: RAG +\nFine-Tuned Adapter"]
+    Q2 -->|"No (Behavior,\nFormat, Distill)"| Q3{"Single-Turn or\nMulti-Turn Agent?"}
+    Q3 -->|"Multi-Turn Tool\nTrajectory"| RFT["Managed Trajectory RFT\n(Bedrock / Foundry / RLVR)"]
+    Q3 -->|"Single-Turn"| Q4{"Have Verifiable Reward\nor Preference Pairs?"}
+    Q4 -->|"Demonstrations Only\n(>=100)"| SFT["SFT / LoRA / QLoRA\n(SFTTrainer)"]
+    Q4 -->|"Chosen/Rejected\nPairs"| DPO["DPO (DPOTrainer,\nbeta KL penalty)"]
+    Q4 -->|"Deterministic\nVerifier"| GRPO["GRPO / AsyncGRPO\n(Group-Normalized RL)"]
 ```
 
 1. **Prompting + Prompt Caching (`M02`/`M03`):** Start with few-shot examples and structured outputs. If your eval suite (`M07`) already clears `target_pass_rate`, do **not** fine-tune.
@@ -126,14 +133,21 @@ Before training or deploying open-weight models commercially, verify the exact l
 Instead of dedicating one GPU deployment per fine-tuned adapter, `vLLM` loads a single shared base model into GPU HBM and dynamically multiplexes LoRA adapters per request:
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    REQ1["Tenant A Request<br/>(LoRA: auto_v2)"] --> ROUTER["vLLM Router<br/>(--enable-lora)"]
-    REQ2["Tenant B Request<br/>(LoRA: dental_v1)"] --> ROUTER
-    CPU["CPU RAM Adapter Cache<br/>(--max-cpu-loras 10)"] -->|"Hot-Swap<br/>(/v1/load_lora_adapter)"| GPU_A["GPU HBM Active LoRA<br/>(--max-loras 10)"]
-    ROUTER --> BASE["Shared 8B Base Model<br/>in GPU HBM (1x)"]
-    GPU_A --> SGMV["Batched SGMV / Punica<br/>(~5-15% overhead)"]
+    REQ1["Tenant A Request\n(LoRA: auto_v2)"] --> ROUTER["vLLM Router\n(--enable-lora)"]
+    REQ2["Tenant B Request\n(LoRA: dental_v1)"] --> ROUTER
+    CPU["CPU RAM Adapter Cache\n(--max-cpu-loras 10)"] -->|"Hot-Swap\n(/v1/load_lora_adapter)"| GPU_A["GPU HBM Active LoRA\n(--max-loras 10)"]
+    ROUTER --> BASE["Shared 8B Base Model\nin GPU HBM (1x)"]
+    GPU_A --> SGMV["Batched SGMV / Punica\n(~5-15% overhead)"]
     BASE --> SGMV
-    SGMV --> OUT["Per-Tenant Responses<br/>(~5x-10x GPU savings)"]
+    SGMV --> OUT["Per-Tenant Responses\n(~5x-10x GPU savings)"]
 ```
 
 - **Launch flags:** `--enable-lora --max-loras 10 --max-lora-rank 16 --max-cpu-loras 10`

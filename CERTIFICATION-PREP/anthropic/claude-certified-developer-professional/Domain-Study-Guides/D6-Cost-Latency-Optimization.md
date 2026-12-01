@@ -31,13 +31,20 @@ An agent prototype that costs `$0.12` per run in staging can burn tens of thousa
 Cost and latency at scale are governed by three levers: **routing** (send simple work to smaller models), **prefix reuse** (cache static `Tools -> System -> Messages` blocks), and **parallelism** (overlap independent tool calls and stream tokens early).
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
     Req["Incoming Request"] --> Budget{"Tenant Budget OK?"}
-    Budget -->|"Exceeded"| Reject["Degrade / Rate-Limit<br/>Tenant"]
+    Budget -->|"Exceeded"| Reject["Degrade / Rate-Limit\nTenant"]
     Budget -->|"OK"| Route{"Complexity / SLA?"}
-    Route -->|"Simple /<br/>High Volume"| Haiku["Haiku 5.5 (<=100K)<br/>+ Prompt Cache"]
-    Route -->|"Complex Reasoning"| Sonnet["Sonnet 5.5 / Opus 5.5<br/>(effort='medium')"]
-    Route -->|"Async /<br/>Non-Interactive"| Batch["Message Batches API<br/>(50% Off + Cache Stack)"]
+    Route -->|"Simple /\nHigh Volume"| Haiku["Haiku 5.5 (<=100K)\n+ Prompt Cache"]
+    Route -->|"Complex Reasoning"| Sonnet["Sonnet 5.5 / Opus 5.5\n(effort='medium')"]
+    Route -->|"Async /\nNon-Interactive"| Batch["Message Batches API\n(50% Off + Cache Stack)"]
 ```
 
 ---

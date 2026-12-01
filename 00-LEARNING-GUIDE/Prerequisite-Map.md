@@ -24,46 +24,53 @@ Before starting `M01` ([01-LLM-FOUNDATIONS/](../01-LLM-FOUNDATIONS/README.md)), 
 Dependencies below match [CURRICULUM-MANIFEST.yaml](../CURRICULUM-MANIFEST.yaml) and [ROADMAP.md](../ROADMAP.md) §2 verbatim.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    M00["M00: Prerequisite<br/>Bridge (Diagnostic)"] --> M01["M01: AI/ML Literacy<br/>& LLM Foundations"]
-    M01 --> M02["M02: Prompt Eng. &<br/>Structured Outputs"]
-    M01 --> M03["M03: Context Eng.,<br/>State & Memory"]
+    M00["M00: Prerequisite\nBridge (Diagnostic)"] --> M01["M01: AI/ML Literacy\n& LLM Foundations"]
+    M01 --> M02["M02: Prompt Eng. &\nStructured Outputs"]
+    M01 --> M03["M03: Context Eng.,\nState & Memory"]
     M02 --> M03
-    M01 --> M04["M04: Data Eng.,<br/>Search & RAG"]
+    M01 --> M04["M04: Data Eng.,\nSearch & RAG"]
     M03 --> M04
-    M02 --> M05["M05: App Arch.,<br/>APIs, Tools & MCP"]
+    M02 --> M05["M05: App Arch.,\nAPIs, Tools & MCP"]
     M03 --> M05
-    M03 --> M06["M06: Workflows,<br/>Agents & Orch."]
+    M03 --> M06["M06: Workflows,\nAgents & Orch."]
     M04 --> M06
     M05 --> M06
-    M02 --> M07["M07: Evaluation &<br/>Quality Engineering"]
+    M02 --> M07["M07: Evaluation &\nQuality Engineering"]
     M04 --> M07
     M06 --> M07
-    M04 --> M08["M08: Security, Safety,<br/>Privacy & Governance"]
+    M04 --> M08["M08: Security, Safety,\nPrivacy & Governance"]
     M05 --> M08
     M06 --> M08
-    M05 --> M09["M09: Observability,<br/>Reliability & SRE"]
+    M05 --> M09["M09: Observability,\nReliability & SRE"]
     M06 --> M09
     M07 --> M09
     M08 --> M09
-    M01 --> M10["M10: Cost, Latency,<br/>Serving & Scaling"]
+    M01 --> M10["M10: Cost, Latency,\nServing & Scaling"]
     M04 --> M10
     M06 --> M10
     M09 --> M10
-    M06 --> M11["M11: Advanced Agents<br/>& Durable Execution"]
+    M06 --> M11["M11: Advanced Agents\n& Durable Execution"]
     M08 --> M11
     M09 --> M11
     M10 --> M11
-    M05 --> M12["M12: Coding Agents &<br/>AI-Assisted SDLC"]
+    M05 --> M12["M12: Coding Agents &\nAI-Assisted SDLC"]
     M06 --> M12
     M07 --> M12
     M08 --> M12
-    M01 --> M13["M13: Multimodal AI<br/>Applications"]
+    M01 --> M13["M13: Multimodal AI\nApplications"]
     M02 --> M13
     M04 --> M13
     M05 --> M13
     M07 --> M13
-    M01 --> M14["M14: Model Adaptation<br/>& Fine-Tuning (Opt.)"]
+    M01 --> M14["M14: Model Adaptation\n& Fine-Tuning (Opt.)"]
     M04 --> M14
     M07 --> M14
     M10 --> M14

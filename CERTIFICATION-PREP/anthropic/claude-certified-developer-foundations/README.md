@@ -28,12 +28,19 @@ This directory is your complete, Python-first preparation suite for the **Claude
 Work through the highest-weight domains first (`Domain 2: 20%`, `Domain 1: 17%`, `Domain 6: 15%`, `Domain 5: 12%`—together **64%** of the scored exam), then complete the remaining four domains (`4`, `8`, `3`, `7`), practice diagnostics, and sit the timed mock.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    BP["1. Exam-Blueprint.md &<br/>Coverage-Matrix.md"] --> HIGH["2. High-Weight Guides<br/>(D2 20%, D1 17%,<br/>D6 15%, D5 12%)"]
-    HIGH --> CORE["3. Remaining Guides<br/>(D4 10%, D8 10%,<br/>D3 8%, D7 8%)"]
-    CORE --> LABS["4. Scenarios.md, Labs &<br/>cert_diagnostics.py"]
-    LABS --> QB["5. Questions.md (32)<br/>+ Error-Notebook.md"]
-    QB --> MOCK["6. Mock-Exam-1..6.md<br/>+ Pre-Exam-Refresher.md"]
+    BP["1. Exam-Blueprint.md &\nCoverage-Matrix.md"] --> HIGH["2. High-Weight Guides\n(D2 20%, D1 17%,\nD6 15%, D5 12%)"]
+    HIGH --> CORE["3. Remaining Guides\n(D4 10%, D8 10%,\nD3 8%, D7 8%)"]
+    CORE --> LABS["4. Scenarios.md, Labs &\ncert_diagnostics.py"]
+    LABS --> QB["5. Questions.md (32)\n+ Error-Notebook.md"]
+    QB --> MOCK["6. Mock-Exam-1..6.md\n+ Pre-Exam-Refresher.md"]
 ```
 
 ---

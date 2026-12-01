@@ -34,6 +34,10 @@ Every Messages API integration is a **stateless request/response state machine**
 When streaming is enabled (`stream=True`), the response arrives as a sequence of typed `SSE` events across one or more content blocks (for example, `thinking` at `index=0`, `text` at `index=1`, and `tool_use` at `index=2`). Your application must never stop at `content_block_stop`; it must accumulate every block until `message_stop` and read `stop_reason` from `message_delta`.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
 sequenceDiagram
     participant App as "Python Application"
     participant API as "Anthropic<br/>Messages API"

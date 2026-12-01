@@ -30,13 +30,20 @@ Before studying Domain 7, you should be comfortable with:
 Any agent that reads emails, web pages, Portable Document Format (`PDF`) files, tool outputs, or database rows processes **untrusted input**. Because language models process instructions and data in the same token stream, **no prompt alone is a security boundary**. Safe systems stack independent controls so that even if an attacker hijacks the model's reasoning, deterministic code gates stop unauthorized actions and protect secrets.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    EXT["Untrusted Input<br/>(Web / PDF / DB)"] --> SEP["1. XML Delimiters<br/>+ Escaping"]
-    SEP --> QUAR["2. Tool-Less Quarantine<br/>(Summarize / Extract Only)"]
-    QUAR --> PRIV["3. Privileged Agent<br/>(Least-Privilege Tools)"]
-    PRIV --> HOOK["4. PreToolUse Hook +<br/>Backend Auth Gate"]
-    HOOK -->|"Policy Passed"| OUT["5. Output Filter /<br/>PII Redaction -> User"]
-    HOOK -->|"Blocked (on_failure=block<br/>/ Exit 2)"| DENY["Reject Action +<br/>Require Approval"]
+    EXT["Untrusted Input\n(Web / PDF / DB)"] --> SEP["1. XML Delimiters\n+ Escaping"]
+    SEP --> QUAR["2. Tool-Less Quarantine\n(Summarize / Extract Only)"]
+    QUAR --> PRIV["3. Privileged Agent\n(Least-Privilege Tools)"]
+    PRIV --> HOOK["4. PreToolUse Hook +\nBackend Auth Gate"]
+    HOOK -->|"Policy Passed"| OUT["5. Output Filter /\nPII Redaction -> User"]
+    HOOK -->|"Blocked (on_failure=block\n/ Exit 2)"| DENY["Reject Action +\nRequire Approval"]
 ```
 
 ---

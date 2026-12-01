@@ -104,18 +104,25 @@ With that triage mental model in mind, let's examine the exact token math, cloud
 The following routing flow shows how an insurance claims intake gateway classifies mixed image, PDF, and audio payloads across Vision, Deepgram (`Flux` vs. `Nova-3`), Gemini, and human review before any model call executes:
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    IN["Mixed FNOL Payload<br/>(Image, PDF, Audio)"] --> TYPE{"Modality &<br/>Surface Check"}
-    TYPE -->|"Image<br/>(<=2576px, <=30/128MB)"| VIS["Claude 4.7+ Vision<br/>(28x28 patches, <=4784 tok)"]
-    TYPE -->|"PDF Document"| SAN["sanitize_pdf_spans<br/>(Contrast, Font, Bounds)"]
+    IN["Mixed FNOL Payload\n(Image, PDF, Audio)"] --> TYPE{"Modality &\nSurface Check"}
+    TYPE -->|"Image\n(<=2576px, <=30/128MB)"| VIS["Claude 4.7+ Vision\n(28x28 patches, <=4784 tok)"]
+    TYPE -->|"PDF Document"| SAN["sanitize_pdf_spans\n(Contrast, Font, Bounds)"]
     SAN -->|"Injection Detected"| HSEC["HUMAN_SECURITY_REVIEW"]
-    SAN -->|"Clean, <=100p<br/>/ <=30MB"| VIS
-    SAN -->|"Clean, 101-600p<br/>/ >30MB"| DIR["Anthropic Direct<br/>(128MB, 600p) or<br/>Gemini (1000p)"]
-    TYPE -->|"Live Voice Bot"| FLUX["Deepgram Flux<br/>(/v2/listen, ~260ms)"]
-    TYPE -->|"Recorded Call<br/>(Diarized)"| BIPA{"BIPA / GDPR<br/>Art. 9 Consent?"}
-    BIPA -->|"No Persistent<br/>Voiceprint"| NOVA["Deepgram Nova-3<br/>or Gemini (<=25m)"]
+    SAN -->|"Clean, <=100p\n/ <=30MB"| VIS
+    SAN -->|"Clean, 101-600p\n/ >30MB"| DIR["Anthropic Direct\n(128MB, 600p) or\nGemini (1000p)"]
+    TYPE -->|"Live Voice Bot"| FLUX["Deepgram Flux\n(/v2/listen, ~260ms)"]
+    TYPE -->|"Recorded Call\n(Diarized)"| BIPA{"BIPA / GDPR\nArt. 9 Consent?"}
+    BIPA -->|"No Persistent\nVoiceprint"| NOVA["Deepgram Nova-3\nor Gemini (<=25m)"]
     BIPA -->|"Voiceprint Denied"| HREV["HUMAN_ADJUSTER_REVIEW"]
-    VIS --> GATE{"Confidence >= 0.85<br/>& Claim < $10k?"}
+    VIS --> GATE{"Confidence >= 0.85\n& Claim < $10k?"}
     DIR --> GATE
     NOVA --> GATE
     GATE -->|"Yes"| AUTO["AUTO_TRIAGE"]

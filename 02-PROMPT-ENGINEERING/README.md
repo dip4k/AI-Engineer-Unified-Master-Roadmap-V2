@@ -67,9 +67,16 @@ Now let us examine the exact API rules, schema constraints, and repair-loop mech
 Wallace et al. (*The Instruction Hierarchy*) formalize why models must prioritize instructions by origin:
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    S["Highest Trust:<br/>System / Developer Rules<br/>(App policy, task rules)"] --> U["Medium Trust:<br/>User Messages<br/>(End-user request)"]
-    U --> T["Lowest Trust:<br/>Tool Outputs & Docs<br/>(Escaped XML data)"]
+    S["Highest Trust:\nSystem / Developer Rules\n(App policy, task rules)"] --> U["Medium Trust:\nUser Messages\n(End-user request)"]
+    U --> T["Lowest Trust:\nTool Outputs & Docs\n(Escaped XML data)"]
 ```
 
 Provider APIs map this hierarchy differently:
@@ -114,6 +121,10 @@ When application-side Pydantic validation catches an unenforced constraint or cr
 2. If validation still fails, run a **bounded repair loop** (`max_repairs=2`) that appends the assistant's invalid output followed by a targeted `role: "user"` message listing the exact validation errors. Never loop indefinitely, and never use a trailing assistant prefill.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
 stateDiagram-v2
     [*] --> Generate
     Generate --> PydanticValidate: "Structured JSON<br/>emitted"

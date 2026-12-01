@@ -71,6 +71,10 @@ Production documents (PDFs, DOCX, HTML) contain multi-column layouts, nested hea
 - **GDPR Deletion & Tombstone Compaction:** Deleting a vector/chunk asynchronously in an HNSW graph is slow and error-prone. Production pipelines mark deleted `(tenant_id, doc_id)` chunks with an immediate **tombstone** (`tombstoned=True`) filtered out at query time, log an auditable `TombstoneRecord`, and physically purge tombstoned rows during scheduled **compaction** (`compact_tombstones()`).
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
 stateDiagram-v2
     [*] --> Active : "Ingest or CDC upsert"
     Active --> Active : "CDC version > current<br/>(supersede old chunks)"
@@ -91,19 +95,26 @@ When a chunk is isolated from its parent document (e.g., *"The deductible is $25
    - **Trade-off:** Zero per-chunk LLM calls (fast, cheap), but requires a long-context embedding model that fits the whole document and does not enrich lexical BM25 terms the way Contextual Retrieval's text prefix does.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
     subgraph CR["Contextual Retrieval (LLM Prefix)"]
         D1["Full Policy Document"] --> C1["Split into Chunks"]
         D1 --> PC["Cached Parent Prefix"]
-        PC --> LLM["LLM Generates Prefix<br/>(50-100 tokens)"]
-        C1 --> MERGE["Prepend Prefix<br/>to Chunk Text"]
+        PC --> LLM["LLM Generates Prefix\n(50-100 tokens)"]
+        C1 --> MERGE["Prepend Prefix\nto Chunk Text"]
         LLM --> MERGE
-        MERGE --> IDX1["Index in BM25 +<br/>Dense Vectors"]
+        MERGE --> IDX1["Index in BM25 +\nDense Vectors"]
     end
     subgraph LC["Late Chunking (Full-Doc Attention)"]
-        D2["Full Policy Document"] --> ENC["Long-Context Embedder<br/>(Token Embeddings)"]
-        ENC --> POOL["Mean Pool per<br/>Chunk Token Span"]
-        POOL --> IDX2["Index in Dense<br/>Vectors Only"]
+        D2["Full Policy Document"] --> ENC["Long-Context Embedder\n(Token Embeddings)"]
+        ENC --> POOL["Mean Pool per\nChunk Token Span"]
+        POOL --> IDX2["Index in Dense\nVectors Only"]
     end
 ```
 

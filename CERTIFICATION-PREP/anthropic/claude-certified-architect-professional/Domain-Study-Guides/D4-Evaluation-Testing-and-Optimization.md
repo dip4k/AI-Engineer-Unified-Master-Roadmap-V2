@@ -45,14 +45,21 @@ Before tackling Domain 4, make sure you are comfortable with:
 When a Claude system fails in production, **never guess at prompt edits first**. Follow a strict diagnostic funnel: verify that the retriever delivered the right evidence, verify that tools executed cleanly, verify whether the model hallucinated despite valid context, and only then evaluate model-tier or reasoning-effort changes.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    F["Production Failure<br/>in Trace"] --> Q1{"Did retriever return<br/>right source chunk?"}
-    Q1 -- "No" --> RF["Retrieval Failure:<br/>Tune chunking / CR / top-k"]
-    Q1 -- "Yes" --> Q2{"Did tool return error<br/>or bad schema?"}
-    Q2 -- "Yes" --> TE["Tool / Subagent Error:<br/>Fix integration or contract"]
-    Q2 -- "No" --> Q3{"Is answer ungrounded<br/>despite right context?"}
-    Q3 -- "Yes" --> HAL["Hallucination / Prompt:<br/>Tighten grounding & schema"]
-    Q3 -- "No" --> MM["Model Mismatch:<br/>Adjust effort / model tier"]
+    F["Production Failure\nin Trace"] --> Q1{"Did retriever return\nright source chunk?"}
+    Q1 -- "No" --> RF["Retrieval Failure:\nTune chunking / CR / top-k"]
+    Q1 -- "Yes" --> Q2{"Did tool return error\nor bad schema?"}
+    Q2 -- "Yes" --> TE["Tool / Subagent Error:\nFix integration or contract"]
+    Q2 -- "No" --> Q3{"Is answer ungrounded\ndespite right context?"}
+    Q3 -- "Yes" --> HAL["Hallucination / Prompt:\nTighten grounding & schema"]
+    Q3 -- "No" --> MM["Model Mismatch:\nAdjust effort / model tier"]
 ```
 
 Notice why this sequence saves weeks of wasted engineering: tuning generation prompts cannot invent missing evidence that the retriever never fetched, and upgrading from Sonnet to Opus cannot fix a broken tool contract.

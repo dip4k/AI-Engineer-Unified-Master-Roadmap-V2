@@ -78,10 +78,17 @@ In transformer self-attention, every token attends to every preceding token (`O(
 Anthropic prompt caching (`GA`) caches the `KV` prefix up to explicit `cache_control` breakpoints and evaluates the request in **strict prefix order**:
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    T["1. Static Tools<br/>(ttl: 1h)"] --> S["2. System Policy<br/>(ttl: 1h or 5m)"]
-    S --> C["Compacted Summary<br/>+ Safe Cut"]
-    C --> M["3. Active Turns:<br/>tool_use + tool_result<br/>(ttl: 5m)"]
+    T["1. Static Tools\n(ttl: 1h)"] --> S["2. System Policy\n(ttl: 1h or 5m)"]
+    S --> C["Compacted Summary\n+ Safe Cut"]
+    C --> M["3. Active Turns:\ntool_use + tool_result\n(ttl: 5m)"]
 ```
 
 Key mechanics and hard API rules:

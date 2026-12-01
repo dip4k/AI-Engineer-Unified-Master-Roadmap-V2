@@ -92,12 +92,19 @@ To understand why input tokens and output tokens are priced and timed so differe
 During **prefill**, the GPU processes hundreds or thousands of input tokens in a single parallel matrix multiply, so every byte hauled from HBM fuels thousands of floating-point operations (compute-bound). During **decode**, the GPU generates only **one** new token per sequence per step, yet it must still stream the entire model's weights and the full KV cache from HBM into SRAM for that single step—leaving the math cores mostly idle waiting on memory bandwidth (memory-bandwidth-bound).
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    In["Input Tokens (N)"] --> Pre["Prefill: Parallel MatMul<br/>(Compute-Bound)"]
-    Pre --> TTFT["Emit First Token<br/>(TTFT)"]
+    In["Input Tokens (N)"] --> Pre["Prefill: Parallel MatMul\n(Compute-Bound)"]
+    Pre --> TTFT["Emit First Token\n(TTFT)"]
     Pre -->|"Write K, V tensors"| KV["KV Cache in GPU HBM"]
-    KV --> Dec["Decode Loop: 1 Token/Step<br/>(Memory-BW-Bound)"]
-    Dec --> TPOT["Emit Next Token<br/>(TPOT)"]
+    KV --> Dec["Decode Loop: 1 Token/Step\n(Memory-BW-Bound)"]
+    Dec --> TPOT["Emit Next Token\n(TPOT)"]
     Dec -->|"Append new K, V"| KV
 ```
 
@@ -135,14 +142,21 @@ In standard **MHA**, every query head has its own K/V head ($H_{kv} = H_q$, e.g.
 - **GQA (`H_kv = 8`):** `2 * 80 * 8 * 128 * 32,768 * 8 * 2 = 80.0 GiB` (**8x memory and HBM-bandwidth reduction** per decode step).
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
     subgraph MHA["Multi-Head Attention (MHA)"]
         Q1["64 Query Heads"] -->|"1:1 mapping"| KV1["64 K/V Heads"]
-        KV1 --> M1["640 GiB KV Cache<br/>(Exceeds 8x80GB H100)"]
+        KV1 --> M1["640 GiB KV Cache\n(Exceeds 8x80GB H100)"]
     end
     subgraph GQA["Grouped-Query Attention (GQA)"]
-        Q2["64 Query Heads<br/>(8 Groups of 8)"] -->|"8:1 shared mapping"| KV2["8 Shared K/V Heads"]
-        KV2 --> M2["80 GiB KV Cache<br/>(8x Memory & BW Reduction)"]
+        Q2["64 Query Heads\n(8 Groups of 8)"] -->|"8:1 shared mapping"| KV2["8 Shared K/V Heads"]
+        KV2 --> M2["80 GiB KV Cache\n(8x Memory & BW Reduction)"]
     end
 ```
 

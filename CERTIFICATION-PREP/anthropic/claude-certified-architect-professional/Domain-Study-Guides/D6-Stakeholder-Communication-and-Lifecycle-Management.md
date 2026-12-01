@@ -41,10 +41,17 @@ Your mental model for Domain 6 follows a three-stage lifecycle chain:
 3. **Operational Handoff:** Transfer the system to Site Reliability Engineering (`SRE`) or platform operations with every model ID, deprecation date, runbook, quota tier, and regression gate documented so the receiving team is never blindsided at 2:00 AM.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    C["Stakeholder Constraint<br/>(e.g., EU Residency)"] --> D["Architectural Decision<br/>(Vertex EU + Self-Hosted)"]
-    D --> T["Explicit Trade-Offs<br/>(Feature lag + ops owned)"]
-    D --> R["Residual Risk & Mitigation<br/>(Deterministic tool checks)"]
+    C["Stakeholder Constraint\n(e.g., EU Residency)"] --> D["Architectural Decision\n(Vertex EU + Self-Hosted)"]
+    D --> T["Explicit Trade-Offs\n(Feature lag + ops owned)"]
+    D --> R["Residual Risk & Mitigation\n(Deterministic tool checks)"]
 ```
 
 ---

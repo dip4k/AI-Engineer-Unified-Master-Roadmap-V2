@@ -97,30 +97,37 @@ This schedule reconciles V2's 24–32 week timeline to explicitly include `M00`,
 ### Visual Progression: Modules to Projects & Claims AI Capstone
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    M00["M00: Diagnostic Gate"] --> M12["M01-M02:<br/>Foundations & Prompts"]
+    M00["M00: Diagnostic Gate"] --> M12["M01-M02:\nFoundations & Prompts"]
     M12 --> P0["P0: API Playground"]
     M12 --> M03["M03: Context & Memory"]
     M03 --> P1["P1: Structured Assistant"]
-    M03 --> M04["M04: Data,<br/>Search & RAG"]
+    M03 --> M04["M04: Data,\nSearch & RAG"]
     M04 --> P2["P2: Tenant-Aware RAG"]
-    M04 --> M56["M05-M06:<br/>Tools, MCP & Agents"]
-    M56 --> P3["P3: Tool-Using<br/>Workflow"]
-    M56 --> M78["M07-M08:<br/>Evals & AI Security"]
-    M78 --> P4["P4: Quality &<br/>Security Gate"]
-    M78 --> M910["M09-M10:<br/>SRE & Cost/Scale"]
-    M910 --> P5["P5: Production<br/>AI Service"]
-    M910 --> M1112["M11-M12: Durability<br/>& Coding Fleets"]
-    M1112 --> P6["P6: Durable &<br/>Coding Agents"]
-    M1112 --> M13["M13: Multimodal<br/>Claims Intake"]
-    M13 --> CAP["Capstone: Enterprise<br/>Insurance Claims AI"]
-    M910 -.->|"Optional<br/>(+2-3 wks)"| M14["M14: Model Adaptation<br/>& Fine-Tuning"]
+    M04 --> M56["M05-M06:\nTools, MCP & Agents"]
+    M56 --> P3["P3: Tool-Using\nWorkflow"]
+    M56 --> M78["M07-M08:\nEvals & AI Security"]
+    M78 --> P4["P4: Quality &\nSecurity Gate"]
+    M78 --> M910["M09-M10:\nSRE & Cost/Scale"]
+    M910 --> P5["P5: Production\nAI Service"]
+    M910 --> M1112["M11-M12: Durability\n& Coding Fleets"]
+    M1112 --> P6["P6: Durable &\nCoding Agents"]
+    M1112 --> M13["M13: Multimodal\nClaims Intake"]
+    M13 --> CAP["Capstone: Enterprise\nInsurance Claims AI"]
+    M910 -.->|"Optional\n(+2-3 wks)"| M14["M14: Model Adaptation\n& Fine-Tuning"]
 
     P0 -.->|"Gateway & Schemas"| CAP
     P2 -.->|"Policy RAG & ACLs"| CAP
     P3 -.->|"MCP & HITL Triage"| CAP
-    P4 -.->|"Eval & Security<br/>Gates"| CAP
-    P5 -.->|"OTel, SLOs &<br/>Budgets"| CAP
+    P4 -.->|"Eval & Security\nGates"| CAP
+    P5 -.->|"OTel, SLOs &\nBudgets"| CAP
     P6 -.->|"WAL Replay & SDLC"| CAP
 ```
 

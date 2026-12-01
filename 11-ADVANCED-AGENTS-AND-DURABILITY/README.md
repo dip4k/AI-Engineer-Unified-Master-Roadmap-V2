@@ -96,6 +96,10 @@ In Temporal's Python SDK, durable workflows separate decision logic from externa
 - **`@activity.defn` (Non-Deterministic I/O):** All Large Language Model (LLM) calls, database writes, HTTP requests, and file I/O live here, invoked via `workflow.execute_activity(..., start_to_close_timeout=...)`.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
 sequenceDiagram
   participant Worker as "Recovered Worker<br/>(@workflow.defn)"
   participant History as "Temporal Event<br/>History"
@@ -125,12 +129,19 @@ Distributed workflows cannot hold multi-service **Atomicity, Consistency, Isolat
 3. Guard **every compensation** with its own WAL `idempotency_key` (`"{step_key}:compensate"`) so a crash during rollback never double-reverses a step.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-  S1["Step 1:<br/>update_claim_status"] -->|"Push compensate_1"| S2["Step 2:<br/>reserve_funds"]
-  S2 -->|"Push compensate_2"| S3["Step 3:<br/>disburse_ach"]
-  S3 -->|"Failure"| C2["Undo Step 2:<br/>release_hold (WAL-keyed)"]
-  C2 --> C1["Undo Step 1:<br/>revert_status (WAL-keyed)"]
-  C1 --> Done["Saga Status:<br/>COMPENSATED"]
+  S1["Step 1:\nupdate_claim_status"] -->|"Push compensate_1"| S2["Step 2:\nreserve_funds"]
+  S2 -->|"Push compensate_2"| S3["Step 3:\ndisburse_ach"]
+  S3 -->|"Failure"| C2["Undo Step 2:\nrelease_hold (WAL-keyed)"]
+  C2 --> C1["Undo Step 1:\nrevert_status (WAL-keyed)"]
+  C1 --> Done["Saga Status:\nCOMPENSATED"]
 ```
 
 ### 4.4 Multi-Agent Context Isolation, Conflict Synthesis & Cross-Boundary A2A

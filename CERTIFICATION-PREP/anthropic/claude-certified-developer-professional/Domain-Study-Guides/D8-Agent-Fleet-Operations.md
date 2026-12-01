@@ -34,14 +34,21 @@ Operating a single coding assistant interactively is straightforward; operating 
 Treat a coding-agent fleet like a **distributed build farm**: every agent works in an isolated `git worktree`, passes deterministic tests and file-overlap checks before touching `main`, earns automated review authority only after shadow-mode calibration against human reviewers, and obeys organization-wide managed policies that local developer configs cannot override.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    Task["Decomposed<br/>Engineering Epic"] --> W1["Agent 1<br/>(--worktree wt-auth)"]
-    Task --> W2["Agent 2<br/>(--worktree wt-billing)"]
-    W1 --> Gate["Merge Gate: Tests +<br/>Lint + File-Overlap"]
+    Task["Decomposed\nEngineering Epic"] --> W1["Agent 1\n(--worktree wt-auth)"]
+    Task --> W2["Agent 2\n(--worktree wt-billing)"]
+    W1 --> Gate["Merge Gate: Tests +\nLint + File-Overlap"]
     W2 --> Gate
-    Gate -->|"Conflict or<br/>Test Fail"| Block["Block Merge & Reassign"]
-    Gate -->|"Clean & Passing"| Rev["AI Code Review<br/>(Shadow -> Gate)"]
-    Rev -->|"Human Oversight<br/>Approved"| Main["Merge to Main"]
+    Gate -->|"Conflict or\nTest Fail"| Block["Block Merge & Reassign"]
+    Gate -->|"Clean & Passing"| Rev["AI Code Review\n(Shadow -> Gate)"]
+    Rev -->|"Human Oversight\nApproved"| Main["Merge to Main"]
 ```
 
 ---

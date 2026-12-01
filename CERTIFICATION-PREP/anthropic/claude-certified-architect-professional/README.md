@@ -39,20 +39,27 @@ This study suite prepares senior engineers, technical leads, and solution archit
 In `CCAR-P`, most scenario questions test whether you can identify the **binding constraint** (such as cloud data residency, irreversible financial side effects, or tight latency Service Level Agreements (`SLAs`)) and accept the resulting architectural trade-off without pretending you can have everything for free.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    Req["Enterprise Requirement<br/>& SLA"] --> Res{"Hard Cloud Boundary<br/>Residency?"}
-    Res -- "Yes (Bedrock /<br/>Vertex / Foundry)" --> Cloud["Cloud Marketplace:<br/>Feature lag + own runtime"]
-    Res -- "No (ZDR /<br/>First-Party OK)" --> API["Anthropic API:<br/>Full parity + Managed Agents"]
-    Cloud --> Ret{"Corpus Size &<br/>Latency Budget"}
+    Req["Enterprise Requirement\n& SLA"] --> Res{"Hard Cloud Boundary\nResidency?"}
+    Res -- "Yes (Bedrock /\nVertex / Foundry)" --> Cloud["Cloud Marketplace:\nFeature lag + own runtime"]
+    Res -- "No (ZDR /\nFirst-Party OK)" --> API["Anthropic API:\nFull parity + Managed Agents"]
+    Cloud --> Ret{"Corpus Size &\nLatency Budget"}
     API --> Ret
-    Ret -- "<=60% Window &<br/>Static Corpus" --> Full["Full-Corpus Context<br/>+ Prompt Caching"]
-    Ret -- "Large Corpus or<br/>Tight SLA" --> RAG["Pre-Built Hybrid RAG<br/>+ Contextual Retrieval"]
-    Ret -- "Dynamic Multi-Hop<br/>& Relaxed SLA" --> Agentic["Agentic Search<br/>with Tools"]
-    Full --> Gate{"Step<br/>Reversibility?"}
+    Ret -- "<=60% Window &\nStatic Corpus" --> Full["Full-Corpus Context\n+ Prompt Caching"]
+    Ret -- "Large Corpus or\nTight SLA" --> RAG["Pre-Built Hybrid RAG\n+ Contextual Retrieval"]
+    Ret -- "Dynamic Multi-Hop\n& Relaxed SLA" --> Agentic["Agentic Search\nwith Tools"]
+    Full --> Gate{"Step\nReversibility?"}
     RAG --> Gate
     Agentic --> Gate
-    Gate -- "Irreversible /<br/>High Stakes" --> HITL["Pre-Execution Human<br/>Approval Gate"]
-    Gate -- "Reversible or<br/>Constrainable" --> Auto["Deterministic Constraint<br/>+ Audit Log"]
+    Gate -- "Irreversible /\nHigh Stakes" --> HITL["Pre-Execution Human\nApproval Gate"]
+    Gate -- "Reversible or\nConstrainable" --> Auto["Deterministic Constraint\n+ Audit Log"]
 ```
 
 ---

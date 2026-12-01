@@ -31,15 +31,22 @@ Before studying Domain 6, you should be comfortable with:
 Even with a `1M`-token context window, stuffing stale tool outputs and ungrounded instructions into every turn causes **context rot**—slower responses, higher token spend, and forgotten rules. Think of the context window as **working memory, not a database**: every token competing for attention must earn its place, untrusted data must sit inside clear structural boundaries, and downstream code must validate outputs through strict contracts rather than trusting raw text.
 
 ```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    htmlLabels: false
+    padding: 16
+---
 flowchart TD
-    IN["User Input + Retrieved<br/>Docs + History"] --> CTX{"Healthy Context?"}
-    CTX -->|"Tool Bloat"| PRUNE["Tool-Output Pruning<br/>(clear_tool_uses_20250919)"]
-    CTX -->|"Goal Drift / Noise"| ISOLATE["Subagent Isolation<br/>or Fresh Session"]
-    CTX -->|"Long Continuity<br/>Needed"| COMP["Compaction<br/>(compact-2026-01-12 / 09-04)"]
-    CTX -->|"Clean"| PROMPT["Structured Prompt<br/>(Rules + Escaped XML)"]
-    PROMPT --> OUT{"Needs Citations<br/>+ Strict JSON?"}
-    OUT -->|"Strict JSON Only"| STRUCT["output_config.format /<br/>.parse(output_format=...)"]
-    OUT -->|"Both Citations<br/>& JSON"| PIPE["2-Step Pipeline:<br/>Cite First -> Extract JSON"]
+    IN["User Input + Retrieved\nDocs + History"] --> CTX{"Healthy Context?"}
+    CTX -->|"Tool Bloat"| PRUNE["Tool-Output Pruning\n(clear_tool_uses_20250919)"]
+    CTX -->|"Goal Drift / Noise"| ISOLATE["Subagent Isolation\nor Fresh Session"]
+    CTX -->|"Long Continuity\nNeeded"| COMP["Compaction\n(compact-2026-01-12 / 09-04)"]
+    CTX -->|"Clean"| PROMPT["Structured Prompt\n(Rules + Escaped XML)"]
+    PROMPT --> OUT{"Needs Citations\n+ Strict JSON?"}
+    OUT -->|"Strict JSON Only"| STRUCT["output_config.format /\n.parse(output_format=...)"]
+    OUT -->|"Both Citations\n& JSON"| PIPE["2-Step Pipeline:\nCite First -> Extract JSON"]
 ```
 
 ---
