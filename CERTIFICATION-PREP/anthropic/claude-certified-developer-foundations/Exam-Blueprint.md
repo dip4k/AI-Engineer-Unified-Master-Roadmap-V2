@@ -1,8 +1,8 @@
-# `CCDV-F` Exam Blueprint (`v1.1`, Effective December 7, 2026)
+# 🗺️ `CCDV-F` Exam Blueprint (`v1.1`, Effective December 7, 2026)
 
 This blueprint records the exact domain weights and all 24 named skill objectives from the official [Claude Certified Developer – Foundations Exam Guide v1.1](../official-guides/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf) (effective **December 7, 2026**).
 
-> **Version Note:** `Version 1.0` (53 items, effective July 2026 through December 6, 2026) was superseded on **December 7, 2026** by `Version 1.1` (70 items: 60 scored, 10 unscored). All study guides, scenarios, diagnostics, and practice items in this folder target **`v1.1`** exclusively.
+> 📌 **Version Note:** `Version 1.0` (53 items, effective July 2026 through December 6, 2026) was superseded on **December 7, 2026** by `Version 1.1` (70 items: 60 scored, 10 unscored). All study guides, scenarios, diagnostics, and practice items in this folder target **`v1.1`** exclusively.
 
 ---
 
@@ -10,14 +10,14 @@ This blueprint records the exact domain weights and all 24 named skill objective
 
 | Domain | Content Domain | Weight | Approx. Scored Items (of 60) | Study Guide |
 |---|---|---:|---:|---|
-| **1** | Agents and Workflows | **17%** | ~10 | [D1-Agents-and-Workflows.md](./Domain-Study-Guides/D1-Agents-and-Workflows.md) |
-| **2** | Applications and Integration | **20%** | ~12 | [D2-Applications-and-Integration.md](./Domain-Study-Guides/D2-Applications-and-Integration.md) |
-| **3** | Claude Code | **8%** | ~5 | [D3-Claude-Code.md](./Domain-Study-Guides/D3-Claude-Code.md) |
-| **4** | Eval, Testing, and Debugging | **10%** | ~6 | [D4-Eval-Testing-and-Debugging.md](./Domain-Study-Guides/D4-Eval-Testing-and-Debugging.md) |
-| **5** | Model Selection and Optimization | **12%** | ~7 | [D5-Model-Selection-and-Optimization.md](./Domain-Study-Guides/D5-Model-Selection-and-Optimization.md) |
-| **6** | Prompt and Context Engineering | **15%** | ~9 | [D6-Prompt-and-Context-Engineering.md](./Domain-Study-Guides/D6-Prompt-and-Context-Engineering.md) |
-| **7** | Security and Safety | **8%** | ~5 | [D7-Security-and-Safety.md](./Domain-Study-Guides/D7-Security-and-Safety.md) |
-| **8** | Tools and MCP | **10%** | ~6 | [D8-Tools-and-MCP.md](./Domain-Study-Guides/D8-Tools-and-MCP.md) |
+| 🤖 **1** | **Agents and Workflows** | **17%** | ~10 | [D1-Agents-and-Workflows.md](./Domain-Study-Guides/D1-Agents-and-Workflows.md) |
+| 🌐 **2** | **Applications and Integration** | **20%** | ~12 | [D2-Applications-and-Integration.md](./Domain-Study-Guides/D2-Applications-and-Integration.md) |
+| 💻 **3** | **Claude Code** | **8%** | ~5 | [D3-Claude-Code.md](./Domain-Study-Guides/D3-Claude-Code.md) |
+| 🧪 **4** | **Eval, Testing, and Debugging** | **10%** | ~6 | [D4-Eval-Testing-and-Debugging.md](./Domain-Study-Guides/D4-Eval-Testing-and-Debugging.md) |
+| 💰 **5** | **Model Selection and Optimization** | **12%** | ~7 | [D5-Model-Selection-and-Optimization.md](./Domain-Study-Guides/D5-Model-Selection-and-Optimization.md) |
+| ✍️ **6** | **Prompt and Context Engineering** | **15%** | ~9 | [D6-Prompt-and-Context-Engineering.md](./Domain-Study-Guides/D6-Prompt-and-Context-Engineering.md) |
+| 🔒 **7** | **Security and Safety** | **8%** | ~5 | [D7-Security-and-Safety.md](./Domain-Study-Guides/D7-Security-and-Safety.md) |
+| 🛠️ **8** | **Tools and MCP** | **10%** | ~6 | [D8-Tools-and-MCP.md](./Domain-Study-Guides/D8-Tools-and-MCP.md) |
 | **Total** | **8 Domains, 24 Named Skills** | **100%** | **60 scored (+10 unscored)** | |
 
 ---

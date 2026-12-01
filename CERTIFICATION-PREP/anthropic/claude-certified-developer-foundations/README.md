@@ -1,4 +1,4 @@
-# Claude Certified Developer – Foundations (`CCDV-F`) Study Hub
+# 🎓 Claude Certified Developer – Foundations (`CCDV-F`) Study Hub
 
 **Active Blueprint:** `Version 1.1` (Effective December 7, 2026) · **Exam Code:** `CCDV-F` · **Authoritative Archive:** [Foundations Exam Guide v1.1 (PDF)](../official-guides/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf)
 
@@ -48,28 +48,29 @@ flowchart TD
 ## 3. Complete Suite Navigation
 
 ### Blueprint, Mapping & Tracking
-- [Exam-Blueprint.md](./Exam-Blueprint.md) — All 8 domains, exact weights, and all 24 named skills from the `v1.1` official guide.
-- [Coverage-Matrix.md](./Coverage-Matrix.md) — Skill-by-skill mapping to core modules (`M00`–`M14`), domain guides, scenarios, diagnostics, and questions.
-- [Error-Notebook.md](./Error-Notebook.md) — Mistake-tracking template plus 8 pre-populated high-yield `CCDV-F` traps.
+- 🗺️ [Exam-Blueprint.md](./Exam-Blueprint.md) — All 8 domains, exact weights, and all 24 named skills from the `v1.1` official guide.
+- 📊 [Coverage-Matrix.md](./Coverage-Matrix.md) — Skill-by-skill mapping to core modules (`M00`–`M14`), domain guides, scenarios, diagnostics, and questions.
+- 📓 [Error-Notebook.md](./Error-Notebook.md) — Mistake-tracking template plus 8 pre-populated high-yield `CCDV-F` traps.
 
 ### Domain Study Guides (`100%` Blueprint Coverage)
-1. [D1: Agents and Workflows (17%)](./Domain-Study-Guides/D1-Agents-and-Workflows.md)
-2. [D2: Applications and Integration (20%)](./Domain-Study-Guides/D2-Applications-and-Integration.md)
-3. [D3: Claude Code (8%)](./Domain-Study-Guides/D3-Claude-Code.md)
-4. [D4: Eval, Testing, and Debugging (10%)](./Domain-Study-Guides/D4-Eval-Testing-and-Debugging.md)
-5. [D5: Model Selection and Optimization (12%)](./Domain-Study-Guides/D5-Model-Selection-and-Optimization.md)
-6. [D6: Prompt and Context Engineering (15%)](./Domain-Study-Guides/D6-Prompt-and-Context-Engineering.md)
-7. [D7: Security and Safety (8%)](./Domain-Study-Guides/D7-Security-and-Safety.md)
-8. [D8: Tools and MCP (10%)](./Domain-Study-Guides/D8-Tools-and-MCP.md)
+1. 🤖 [D1: Agents and Workflows (17%)](./Domain-Study-Guides/D1-Agents-and-Workflows.md)
+2. 🌐 [D2: Applications and Integration (20%)](./Domain-Study-Guides/D2-Applications-and-Integration.md)
+3. 💻 [D3: Claude Code (8%)](./Domain-Study-Guides/D3-Claude-Code.md)
+4. 🧪 [D4: Eval, Testing, and Debugging (10%)](./Domain-Study-Guides/D4-Eval-Testing-and-Debugging.md)
+5. 💰 [D5: Model Selection and Optimization (12%)](./Domain-Study-Guides/D5-Model-Selection-and-Optimization.md)
+6. ✍️ [D6: Prompt and Context Engineering (15%)](./Domain-Study-Guides/D6-Prompt-and-Context-Engineering.md)
+7. 🔒 [D7: Security and Safety (8%)](./Domain-Study-Guides/D7-Security-and-Safety.md)
+8. 🛠️ [D8: Tools and MCP (10%)](./Domain-Study-Guides/D8-Tools-and-MCP.md)
 
 ### Practice, Diagnostics & Timed Simulation
-- [Scenario-Bank/Scenarios.md](./Scenario-Bank/Scenarios.md) — 22 realistic Foundations engineering scenarios with constraints, trade-offs, and model solutions.
-- [Artifact-Diagnostics/Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) — 12 log, trace, config, and Python-code debugging cases with root causes and rejected alternatives.
-- [Cheat-Sheets/Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) — Printable 1-page reference for Messages API, streaming, caching floors, `MCPServer`, and Claude Code.
-- [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) — 15–30 minute final review checklist and rapid-fire flashcards.
-- [Question-Bank/Questions.md](./Question-Bank/Questions.md) — 32 weighted, scenario-driven items with full A/B/C/D rationales.
+- 🎬 [Scenario-Bank/Scenarios.md](./Scenario-Bank/Scenarios.md) — 22 realistic Foundations engineering scenarios with constraints, trade-offs, and model solutions.
+- 🔬 [Artifact-Diagnostics/Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) — 12 log, trace, config, and Python-code debugging cases with root causes and rejected alternatives.
+- ⚡ [Cheat-Sheets/Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) — Printable 1-page reference for Messages API, streaming, caching floors, `MCPServer`, and Claude Code.
+- 🚀 [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) — 15–30 minute final review checklist and rapid-fire flashcards.
+- ❓ [Question-Bank/Questions.md](./Question-Bank/Questions.md) — 32 weighted, scenario-driven items with full A/B/C/D rationales.
 - **Mock Exams (`6` Full 35-Item Timed Simulations):** [Mock Exam 1](./Mock-Exams/Mock-Exam-1.md) · [Mock Exam 2](./Mock-Exams/Mock-Exam-2.md) · [Mock Exam 3](./Mock-Exams/Mock-Exam-3.md) · [Mock Exam 4](./Mock-Exams/Mock-Exam-4.md) · [Mock Exam 5](./Mock-Exams/Mock-Exam-5.md) · [Mock Exam 6](./Mock-Exams/Mock-Exam-6.md) — Each 60-minute weighted simulation includes `score_mock_exam()` scoring and full A/B/C/D rationales.
 
-### Runnable Python 3.12+ Diagnostics
-- [cert_diagnostics.py](./cert_diagnostics.py) — Stdlib diagnostic tools for SSE stream parsing, layered cache-breakpoint validation, capability mechanism selection, adaptive thinking/prefill guards, and mock exam scoring.
-- [tests/test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) — 13 `unittest` verification cases (`python -m unittest discover -s tests -t . -v`).
+### Runnable Python 3.12+ Diagnostics & Practice Notebooks
+- 📓 [Notebooks/README.md](./Notebooks/README.md) — 8 domain-aligned Jupyter practice notebooks (`D1`–`D8`) with GitHub rendering, exam-term highlights, Offline Simulation Mode, and reloadable `.env` Live API Mode.
+- 🧩 [cert_diagnostics.py](./cert_diagnostics.py) — Stdlib diagnostic tools for SSE stream parsing, layered cache-breakpoint validation, capability mechanism selection, adaptive thinking/prefill guards, and mock exam scoring.
+- 🧪 [tests/test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) — 13 `unittest` verification cases (`python -m unittest discover -s tests -t . -v`).

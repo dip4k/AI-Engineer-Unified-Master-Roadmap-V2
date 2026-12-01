@@ -1,6 +1,6 @@
-# Domain 5: Model Selection and Optimization (`12%`)
+# 💰 Domain 5: Model Selection and Optimization (`12%`)
 
-**Blueprint Target:** ~7 of 60 scored items (`CCDV-F` `v1.1`) · **Named Skills (`v1.1`):** `Generation Mechanics and Model Options`, `Model Tier Selection and Release Planning`, `Cost Diagnosis and Optimization` · **Core Modules:** [M01](../../../../01-LLM-FOUNDATIONS/README.md), [M03](../../../../03-CONTEXT-ENGINEERING/README.md), [M07](../../../../07-EVALUATION-ENGINEERING/README.md), [M10](../../../../10-COST-LATENCY-AND-SCALE/README.md)
+🎯 **Blueprint Target:** ~7 of 60 scored items (`CCDV-F` `v1.1`) · 🔑 **Named Skills (`v1.1`):** `Generation Mechanics and Model Options`, `Model Tier Selection and Release Planning`, `Cost Diagnosis and Optimization` · 📚 **Core Modules:** [M01](../../../../01-LLM-FOUNDATIONS/README.md), [M03](../../../../03-CONTEXT-ENGINEERING/README.md), [M07](../../../../07-EVALUATION-ENGINEERING/README.md), [M10](../../../../10-COST-LATENCY-AND-SCALE/README.md)
 
 ---
 
@@ -47,7 +47,7 @@ flowchart TD
     THINK --> OUT["4. Bounded Output\n(max_tokens + format)"]
 ```
 
-The central habit to build for the exam is **prefix-first thinking**: Claude's prompt cache hashes bytes from the start of `tools`, then `system`, then `messages`. Any byte that changes early in that chain invalidates everything after it.
+The central habit to build for the exam is **prefix-first thinking**: think of Claude's prompt cache like reading a book from page 1—Claude hashes bytes from the start of `tools`, then `system`, then `messages`. Any byte that changes early in that chain forces Claude to re-read everything after it from scratch, invalidating all downstream cached blocks.
 
 ---
 
@@ -199,7 +199,7 @@ def classify_ticket(ticket_text: str) -> str:
     raise RuntimeError("No text block returned in response.")
 ```
 
-**Why this works and edge cases:**
+✅ **Why this works & edge cases:**
 - `thinking={"type": "adaptive"}` lets Claude `5.5` decide whether any internal thinking is needed; `effort="low"` keeps TTFT low.
 - Iterating over `response.content` and checking `block.type == "text"` is essential because adaptive thinking may emit a `thinking` block before the `text` block—blindly indexing `response.content[0].text` can fail.
 
@@ -265,13 +265,15 @@ def query_with_layered_cache(policy_text: str, user_question: str) -> dict[str, 
     }
 ```
 
-**Edge cases:**
+⚠️ **Edge cases:**
 - If `system` alone is under `512` tokens on `sonnet-5-5`, the first breakpoint will not activate unless `tools + system >= 512`. Combine `tools` and `system` or ensure the cumulative prefix before the first breakpoint meets the model's floor.
 - For multi-turn chat, move the second `cache_control` marker onto the latest stable message block on each turn (maximum 4 `cache_control` breakpoints per request).
 
 ---
 
 ## 6. Decision Frameworks & Constraint-Flip Scenarios
+
+When an exam question asks you to pick a model tier or cut API spend, identify the **binding constraint** first—such as a 3-second Service Level Agreement (`SLA`) or a `100K`-token prompt length—before choosing an optimization.
 
 ### 6.1 Quick Selection Matrix
 
@@ -285,15 +287,17 @@ def query_with_layered_cache(policy_text: str, user_question: str) -> dict[str, 
 ### 6.2 Constraint-Flip Scenarios
 
 - **Flip 1 (Latency SLA vs. Cost):** An overnight batch summarization pipeline (`0.5x` Batch API) is promoted to a synchronous user-facing endpoint with a 3-second SLA.
-  - *Decision:* Drop the asynchronous Batch API immediately; keep **layered prompt caching + `output_config={"effort": "low"}`** on `claude-haiku-5-5` (if `<=100K` tokens) or `claude-sonnet-5-5` (if `>100K` tokens).
+  - 🎯 *Decision:* Drop the asynchronous Batch API immediately; keep **layered prompt caching + `output_config={"effort": "low"}`** on `claude-haiku-5-5` (if `<=100K` tokens) or `claude-sonnet-5-5` (if `>100K` tokens).
 - **Flip 2 (Model Retirement):** Your production service is pinned to `claude-opus-4-5-20251101` (retiring `2027-01-22`).
-  - *Decision:* Do **not** swap the model ID blindly in production. Run your golden evaluation suite against `claude-opus-5-5` and `claude-sonnet-5-5`, migrate any `thinking.budget_tokens` config to `thinking={"type": "adaptive"}` + `output_config.effort`, and verify that your prefix meets the `512`-token cache floor.
+  - 🎯 *Decision:* Do **not** swap the model ID blindly in production. Run your golden evaluation suite against `claude-opus-5-5` and `claude-sonnet-5-5`, migrate any `thinking.budget_tokens` config to `thinking={"type": "adaptive"}` + `output_config.effort`, and verify that your prefix meets the `512`-token cache floor.
 - **Flip 3 (Multi-Turn Growth):** A single-turn cached lookup evolves into a 20-turn coding assistant.
-  - *Decision:* Static `Tools + System` breakpoints alone will re-bill growing conversation history at `1.0x` on every turn. Add a **rolling breakpoint** on the latest stable turn (and pair with compaction or pruning if history approaches window limits).
+  - 🎯 *Decision:* Static `Tools + System` breakpoints alone will re-bill growing conversation history at `1.0x` on every turn. Add a **rolling breakpoint** on the latest stable turn (and pair with compaction or pruning if history approaches window limits).
 
 ---
 
 ## 7. Failure Modes & Troubleshooting
+
+Most Domain 5 debugging questions involve either a `400` error after a model upgrade or a prompt cache that silently reports zero hits. Use this table to trace each symptom to its exact cause.
 
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
@@ -309,16 +313,16 @@ def query_with_layered_cache(policy_text: str, user_question: str) -> dict[str, 
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **`thinking.budget_tokens`** | **`output_config.effort`** | `budget_tokens` is a hard token cap (`4.5`/`4.6` only; `400` on `4.7+`/`5.x`); `effort` steers adaptive thinking (`low`..`max`) | Scenario mentions `claude-sonnet-5-5` or `4.7+` returning `400` on thinking config | "`5.x` = Adaptive + Effort; `budget_tokens` = `400`" |
-| **Static Breakpoint** | **Rolling Breakpoint** | Static caches `Tools + System` once; rolling advances onto the latest stable turn in multi-turn chat | Scenario describes a 20-turn session whose input cost grows quadratically | "Static for single-turn; Rolling for multi-turn" |
-| **`512` Cache Floor** | **`4,096` Cache Floor** | `512` applies to `5.2`/`5.5` models; `4,096` applies to `opus-4-5`, `opus-4-6`, and `haiku-4-5` (`1,024` for `sonnet-4-6`/`4-8`/`5`; `2,048` for `opus-4-7`) | Scenario gives an exact model ID and a `1,500`-token static prompt with `0` cache hits | "5.5 = 512; Sonnet 4.6/5 = 1K; Opus 4.7 = 2K; 4.5 = 4K" |
-| **Batch API (`0.5x`)** | **Prompt Caching (`0.05x`–`0.1x`)** | Batch is async (up to 24h) for `50%` off; caching is sync/async prefix reuse for `90%–95%` off—and they stack | Scenario asks whether to use Batch or Caching for a 2-second SLA endpoint | "Batch needs 24h patience; Cache works in real time" |
+| **`thinking.budget_tokens`** | **`output_config.effort`** | `budget_tokens` is a hard token cap (`4.5`/`4.6` only; `400` on `4.7+`/`5.x`); `effort` steers adaptive thinking (`low`..`max`) | Scenario mentions `claude-sonnet-5-5` or `4.7+` returning `400` on thinking config | Modern `5.x` models require adaptive thinking with `effort`, whereas `budget_tokens` triggers HTTP `400`. |
+| **Static Breakpoint** | **Rolling Breakpoint** | Static caches `Tools + System` once; rolling advances onto the latest stable turn in multi-turn chat | Scenario describes a 20-turn session whose input cost grows quadratically | Use static breakpoints for single-turn prompts, and add a rolling breakpoint for multi-turn conversations. |
+| **`512` Cache Floor** | **`4,096` Cache Floor** | `512` applies to `5.2`/`5.5` models; `4,096` applies to `opus-4-5`, `opus-4-6`, and `haiku-4-5` (`1,024` for `sonnet-4-6`/`4-8`/`5`; `2,048` for `opus-4-7`) | Scenario gives an exact model ID and a `1,500`-token static prompt with `0` cache hits | Remember the four cache floors: `512` for `5.5`, `1,024` for Sonnet `4.6`/`5`, `2,048` for Opus `4.7`, and `4,096` for `4.5`. |
+| **Batch API (`0.5x`)** | **Prompt Caching (`0.05x`–`0.1x`)** | Batch is async (up to 24h) for `50%` off; caching is sync/async prefix reuse for `90%–95%` off—and they stack | Scenario asks whether to use Batch or Caching for a 2-second SLA endpoint | The Batch API requires 24-hour latency tolerance, while prompt caching works in real time and stacks with Batch. |
 
 ---
 
 ## 9. Active Recall, Flashcards & Teach-Back Prompts
 
-Try answering all prompts *before* checking the Answer Key below.
+🧠 **Active Recall Check:** Try answering all prompts *before* checking the Answer Key below.
 
 1. **Active Recall:** What are the exact four minimum cacheable token floors across Claude model families, and which models get a `0.05x` cache read multiplier instead of `0.1x`?
 2. **Scenario Drill:** A team sends `135,000` input tokens per call to `claude-haiku-5-5` for document triage and wonders why their bill jumped dramatically compared to `80,000`-token calls. What happened, and what are the two fixes?

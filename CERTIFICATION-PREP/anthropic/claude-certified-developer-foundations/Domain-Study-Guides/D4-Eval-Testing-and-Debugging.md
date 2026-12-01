@@ -1,6 +1,6 @@
-# Domain 4: Eval, Testing, and Debugging (`10%`)
+# 🧪 Domain 4: Eval, Testing, and Debugging (`10%`)
 
-**Blueprint Target:** ~6 of 60 scored items · **Named Skills (`v1.1`):** `Evaluation Design`, `Failure-Mode Diagnosis` · **Core Modules:** [M07](../../../../07-EVALUATION-ENGINEERING/README.md), [M09](../../../../09-OBSERVABILITY-AND-SRE/README.md)
+🎯 **Blueprint Target:** ~6 of 60 scored items · 🔑 **Named Skills (`v1.1`):** `Evaluation Design`, `Failure-Mode Diagnosis` · 📚 **Core Modules:** [M07](../../../../07-EVALUATION-ENGINEERING/README.md), [M09](../../../../09-OBSERVABILITY-AND-SRE/README.md)
 
 ---
 
@@ -19,7 +19,7 @@ Domain 4 accounts for **10% of scored items** (~6 of 60 scored questions on `CCD
 
 Before studying Domain 4, make sure you are comfortable with:
 
-- **Python `unittest` and JSON parsing:** Writing fast, deterministic assertions that run in Continuous Integration / Continuous Delivery (`CI/CD`) pipelines on every Pull Request (`PR`).
+- **Python `unittest` and JavaScript Object Notation (`JSON`) parsing:** Writing fast, deterministic assertions that run in Continuous Integration / Continuous Delivery (`CI/CD`) pipelines on every Pull Request (`PR`).
 - **Basic probability (`p^k` and `1 - (1 - p)^k`):** Understanding why a single-trial `80%` success rate behaves very differently across `k=5` independent runs depending on whether you need *at least one* success or *all five* to succeed.
 - **Reading Messages API traces:** Inspecting `system`, `messages`, `tool_use` / `tool_result`, retrieved documents, and `stop_reason` in a logged execution trace.
 
@@ -47,7 +47,7 @@ flowchart TD
     GATE -->|No| DIAG["Isolate Integration Layer\nvs. Model Output"]
 ```
 
-Notice the golden rule at the end of the funnel: **never rewrite a prompt until you have verified the integration layer is healthy.** Fixing a broken Retrieval-Augmented Generation (`RAG`) filter by adding `"NEVER HALLUCINATE"` to the system prompt only masks the underlying bug.
+Notice two golden rules at the end of the funnel. First, **never rewrite a prompt until you have verified the integration layer is healthy**—fixing a broken Retrieval-Augmented Generation (`RAG`) filter by adding `"NEVER HALLUCINATE"` to the system prompt only masks the underlying bug. Second, **prefer structure over prompting**: when an application produces malformed parameters or drifts in format, tightening the tool schema or enforcing `output_config.format` is far more reliable than adding more prose instructions.
 
 ---
 
@@ -97,6 +97,8 @@ When an evaluation fails, inspect the full request/response trace and **isolate 
 
 ## 5. Progressive Worked Examples (Python 3.12+)
 
+Now that you have seen how the three evaluation tiers fit together, let us implement Tier 1 (fast deterministic assertions) and Tier 3 (chance-corrected human calibration for an LLM judge) in Python.
+
 ### Example 1: Minimal Hello World (Tier 1 Deterministic `unittest` Gate)
 
 Run deterministic Python checks *before* invoking an LLM judge so malformed JSON, missing keys, or fabricated citation IDs fail in milliseconds:
@@ -133,7 +135,7 @@ def grade_deterministic(case: EvalCase) -> tuple[bool, str]:
     return True, f"{case.case_id}: PASS"
 ```
 
-**Why this works:** Checking JSON structure and citation membership in Python costs zero API tokens and catches `100%` of fabricated citation IDs deterministically.
+✅ **Why this works:** Checking JSON structure and citation membership in Python costs zero API tokens and catches `100%` of fabricated citation IDs deterministically.
 
 ### Example 2: Production LLM-as-Judge Calibration (Cohen's Kappa $\kappa$ + Position-Bias Swap)
 
@@ -183,10 +185,10 @@ if __name__ == "__main__":
     print("Swapped pair result (A vs B):", debiased_pairwise_winner("A", "B"))
 ```
 
-**Why this works:**
+✅ **Why this works:**
 - Here, 9 of 10 labels match ($p_o = 0.90$), and chance agreement is $p_e = (0.6 \times 0.7) + (0.4 \times 0.3) = 0.54$, giving $\kappa = (0.90 - 0.54) / (1 - 0.54) \approx 0.783$—above the `0.70` calibration threshold.
 - If a judge flips its preference from `"A"` to `"B"` when the presentation order is swapped, `debiased_pairwise_winner` returns `"TIE"` instead of letting position bias corrupt your benchmark.
-- **Edge case:** Pin the exact judge model snapshot in `CI` so a silent alias update cannot shift $\kappa$ over time.
+- ⚠️ **Edge case:** Pin the exact judge model snapshot in `CI` so a silent alias update cannot shift $\kappa$ over time.
 
 ---
 
@@ -230,17 +232,17 @@ if __name__ == "__main__":
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **`pass@k`** | **`pass^k`** | `pass@k` = at least 1 of `k` succeeds; `pass^k` = all `k` attempts succeed. | Human picks 1 of `k` drafts (`pass@k`) vs. automated customer workflow (`pass^k`). | **`@` = at least one; `^` = all to the power of `k`.** |
-| **Regression Eval** | **Capability Eval** | Regression evals guard known-good baseline (`~100%` gate); Capability evals measure headroom on harder tasks (`60%–80%`). | Look for *"must not break existing behavior on PR"* vs. *"benchmark stretch goals"*. | **Regression = 100% floor; Capability = headroom.** |
-| **Integration-Layer Bug** | **Model-Output Bug** | Integration bug = wrong/empty context, dropped `tool_result`, or low `max_tokens`; Model bug = hallucinated despite valid context. | Inspect `retrieved_chunks`, `stop_reason`, and `messages` before blaming the model. | **Check the trace payload before editing the prompt.** |
-| **Tier 1 Deterministic Check** | **Tier 3 LLM-as-Judge** | Tier 1 verifies exact rules (JSON, keys, citation IDs) in `unittest`; Tier 3 grades open-ended semantics. | Can Python assert it with `100%` precision? If yes, use Tier 1. | **Deterministic first, LLM judge last.** |
-| **Cohen's $\kappa$** | **Raw % Agreement** | Raw agreement ignores chance agreement (e.g., on imbalanced `90% PASS` sets); $\kappa$ adjusts for chance. | Look for *"calibrating judge against human-labeled golden set"*. | **$\kappa$ = chance-corrected human agreement.** |
+| **`pass@k`** | **`pass^k`** | `pass@k` = at least 1 of `k` succeeds; `pass^k` = all `k` attempts succeed. | Human picks 1 of `k` drafts (`pass@k`) vs. automated customer workflow (`pass^k`). | `pass@k` measures whether at least one attempt succeeds, whereas `pass^k` requires every single attempt to succeed. |
+| **Regression Eval** | **Capability Eval** | Regression evals guard known-good baseline (`~100%` gate); Capability evals measure headroom on harder tasks (`60%–80%`). | Look for *"must not break existing behavior on PR"* vs. *"benchmark stretch goals"*. | Regression evals protect your `~100%` baseline floor, while capability evals measure headroom on harder tasks. |
+| **Integration-Layer Bug** | **Model-Output Bug** | Integration bug = wrong/empty context, dropped `tool_result`, or low `max_tokens`; Model bug = hallucinated despite valid context. | Inspect `retrieved_chunks`, `stop_reason`, and `messages` before blaming the model. | Always inspect the trace payload and retrieved context before editing the prompt. |
+| **Tier 1 Deterministic Check** | **Tier 3 LLM-as-Judge** | Tier 1 verifies exact rules (JSON, keys, citation IDs) in `unittest`; Tier 3 grades open-ended semantics. | Can Python assert it with `100%` precision? If yes, use Tier 1. | Run fast deterministic checks first, and reserve LLM-as-judge grading for open-ended quality. |
+| **Cohen's $\kappa$** | **Raw % Agreement** | Raw agreement ignores chance agreement (e.g., on imbalanced `90% PASS` sets); $\kappa$ adjusts for chance. | Look for *"calibrating judge against human-labeled golden set"*. | Cohen's $\kappa$ measures judge-to-human agreement after removing agreements that happen by pure chance. |
 
 ---
 
 ## 9. Active Recall, Flashcards & Teach-Back Prompts
 
-Answer these **before** checking the answer key below.
+🧠 **Active Recall Check:** Answer these **before** checking the answer key below.
 
 1. **Flashcard 1:** If a single agent run succeeds with probability $p = 0.80$, what are `pass@5` and `pass^5` (rounded to two decimal places)? Which one matters for a customer-facing automated refund bot?
 2. **Flashcard 2:** Name the four classic LLM-as-judge biases/failure modes and one mitigation for each.
@@ -260,10 +262,10 @@ Answer these **before** checking the answer key below.
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] **Layered Eval Design:** I separate **regression evals** (near `100%` gate) from **capability evals** (headroom tracking) and run Tier 1 deterministic `unittest` checks before Tier 3 LLM judges. *(If missed, review [Section 4.1](#41-evaluation-design) and [Section 5](#5-progressive-worked-examples-python-312).)*
-- [ ] **Judge Calibration:** I calibrate LLM-as-judge rubrics against human labels using **Cohen's $\kappa$**, pin the judge model snapshot, and mitigate position, verbosity, and self-preference biases. *(If missed, review [Section 4.1](#41-evaluation-design) and [Section 5](#5-progressive-worked-examples-python-312).)*
-- [ ] **Consistency Metrics:** I know the exact formulas and use cases for **`pass@k`** (at least 1 of `k`) vs. **`pass^k`** (all `k` succeed). *(If missed, review [Section 4.1](#41-evaluation-design) and [Section 6](#6-decision-frameworks--constraint-flip-scenarios).)*
-- [ ] **Layer Isolation:** I isolate integration-layer bugs (empty retrieval, stream/`max_tokens` truncation, missing schema) from model-output bugs using the execution trace before editing prompts. *(If missed, review [Section 4.2](#42-failure-mode-diagnosis) and [Section 7](#7-failure-modes--troubleshooting).)*
+- [ ] ✅ **Layered Eval Design:** I separate **regression evals** (near `100%` gate) from **capability evals** (headroom tracking) and run Tier 1 deterministic `unittest` checks before Tier 3 LLM judges. *(If missed, review [Section 4.1](#41-evaluation-design) and [Section 5](#5-progressive-worked-examples-python-312).)*
+- [ ] ✅ **Judge Calibration:** I calibrate LLM-as-judge rubrics against human labels using **Cohen's $\kappa$**, pin the judge model snapshot, and mitigate position, verbosity, and self-preference biases. *(If missed, review [Section 4.1](#41-evaluation-design) and [Section 5](#5-progressive-worked-examples-python-312).)*
+- [ ] ✅ **Consistency Metrics:** I know the exact formulas and use cases for **`pass@k`** (at least 1 of `k`) vs. **`pass^k`** (all `k` succeed). *(If missed, review [Section 4.1](#41-evaluation-design) and [Section 6](#6-decision-frameworks--constraint-flip-scenarios).)*
+- [ ] ✅ **Layer Isolation:** I isolate integration-layer bugs (empty retrieval, stream/`max_tokens` truncation, missing schema) from model-output bugs using the execution trace before editing prompts. *(If missed, review [Section 4.2](#42-failure-mode-diagnosis) and [Section 7](#7-failure-modes--troubleshooting).)*
 
 ---
 

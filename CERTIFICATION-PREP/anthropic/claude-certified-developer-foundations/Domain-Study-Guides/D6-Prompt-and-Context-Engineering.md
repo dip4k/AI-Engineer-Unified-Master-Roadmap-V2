@@ -1,6 +1,6 @@
-# Domain 6: Prompt and Context Engineering (`15%`)
+# ✍️ Domain 6: Prompt and Context Engineering (`15%`)
 
-**Blueprint Target:** ~9 of 60 scored items (`CCDV-F` `v1.1`) · **Named Skills (`v1.1`):** `Context Management for Long-Running Sessions`, `Prompt Revision`, `Structured Output and Defensive Parsing`, `Grounding and Source Citation` · **Core Modules:** [M02](../../../../02-PROMPT-ENGINEERING/README.md), [M03](../../../../03-CONTEXT-ENGINEERING/README.md), [M04](../../../../04-RAG-AND-KNOWLEDGE-SYSTEMS/README.md), [M06](../../../../06-AGENTS-AND-ORCHESTRATION/README.md)
+🎯 **Blueprint Target:** ~9 of 60 scored items (`CCDV-F` `v1.1`) · 🔑 **Named Skills (`v1.1`):** `Context Management for Long-Running Sessions`, `Prompt Revision`, `Structured Output and Defensive Parsing`, `Grounding and Source Citation` · 📚 **Core Modules:** [M02](../../../../02-PROMPT-ENGINEERING/README.md), [M03](../../../../03-CONTEXT-ENGINEERING/README.md), [M04](../../../../04-RAG-AND-KNOWLEDGE-SYSTEMS/README.md), [M06](../../../../06-AGENTS-AND-ORCHESTRATION/README.md)
 
 ---
 
@@ -153,7 +153,7 @@ def parse_ticket(ticket_text: str) -> TicketClassification:
     return response.parsed_output
 ```
 
-**Why this works and edge cases:**
+✅ **Why this works & edge cases:**
 - `output_format=TicketClassification` guarantees valid JSON matching the Pydantic schema without deprecated assistant prefill (`400` on `4.6+`/`5.x`).
 - Making `sla_date: str | None = None` removes pressure on Claude to invent a date when none exists in `<ticket>`.
 
@@ -197,13 +197,15 @@ def parse_defensively(raw_text: str) -> ClaimDecision:
         raise ValueError(f"Malformed structured output: {exc}") from exc
 ```
 
-**Why this works and edge cases:**
+✅ **Why this works & edge cases:**
 - `escape(raw_document, quote=False)` turns `</document>` inside user text into `&lt;/document&gt;`, preventing delimiter breakout.
 - `parse_defensively()` handles both ` ```json ` and plain ` ``` ` fences safely and converts any schema drift into a controlled `ValueError` rather than crashing downstream code silently.
 
 ---
 
 ## 6. Decision Frameworks & Constraint-Flip Scenarios
+
+Use the decision matrix below to match a context-management or grounding requirement to the right Anthropic feature without hitting API incompatibilities.
 
 ### 6.1 Context & Grounding Decision Matrix
 
@@ -217,15 +219,17 @@ def parse_defensively(raw_text: str) -> ClaimDecision:
 ### 6.2 Constraint-Flip Scenarios
 
 - **Flip 1 (Corpus Freshness & Scale):** That static 30-page (`25K`-token) compliance manual becomes a live 50,000-ticket support database updated every minute.
-  - *Decision:* Full-corpus caching breaks on size and staleness—switch to **Hybrid RAG (`BM25` + Vector + Rerank)** and instruct Claude to cite retrieved ticket IDs or return `"not found"`.
+  - 🎯 *Decision:* Full-corpus caching breaks on size and staleness—switch to **Hybrid RAG (`BM25` + Vector + Rerank)** and instruct Claude to cite retrieved ticket IDs or return `"not found"`.
 - **Flip 2 (Need Citations AND Strict JSON):** A legal extraction endpoint initially uses `output_config.format` for JSON, then adds a requirement for verified PDF page citations via the Citations API.
-  - *Decision:* You cannot enable both in one request. Split into a **two-step pipeline**: Step 1 generates the grounded answer with the Citations API; Step 2 extracts the structured JSON via `output_config.format` (or validates cited spans in code).
+  - 🎯 *Decision:* You cannot enable both in one request. Split into a **two-step pipeline**: Step 1 generates the grounded answer with the Citations API; Step 2 extracts the structured JSON via `output_config.format` (or validates cited spans in code).
 - **Flip 3 (Prompt Regression):** Adding a few-shot example fixes a rare edge case but causes 3 existing golden-set cases to fail.
-  - *Decision:* Revert or revise the example, **regression-lock** all failing and passing cases in the golden eval suite, and check whether `system` vs. `user` placement or an overly broad example caused the drift.
+  - 🎯 *Decision:* Revert or revise the example, **regression-lock** all failing and passing cases in the golden eval suite, and check whether `system` vs. `user` placement or an overly broad example caused the drift.
 
 ---
 
 ## 7. Failure Modes & Troubleshooting
+
+When a grounded or structured-output pipeline fails in production, inspect the request parameters and schema constraints before rewriting prompt prose.
 
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
@@ -241,16 +245,16 @@ def parse_defensively(raw_text: str) -> ClaimDecision:
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **Context Bloat** | **Context Drift** | Bloat = token volume from large tool outputs; Drift = conflicting assumptions/off-topic noise | Bloat shows `50-KB` tool payloads; Drift shows repeated failed retries and forgotten rules | "Bloat is size; Drift is direction" |
-| **`compact-2026-01-12`** | **`compact-2026-09-04`** | `2026-01-12` is threshold-triggered and incompatible with `clear_tool_uses_20250919`; `2026-09-04` is on-demand and compatible | Scenario combines compaction with `context-management-2025-06-27` and hits `400` | "01-12 = Auto-threshold (solo); 09-04 = On-demand (plays nice)" |
-| **Assistant Prefill** | **`output_config.format`** | Prefill returns `400` on `4.6+`/`5.x`; `output_config.format` is GA grammar-enforced JSON | Scenario migrates a `{"role": "assistant", "content": "{"}` trick to `5.5` | "Prefill is dead on `4.6+`; use `output_config`" |
-| **Full-Corpus Caching** | **Hybrid RAG** | Full-corpus fits `<=100K` static docs in cached prefix; Hybrid RAG retrieves from large/live corpora | Scenario asks how to ground a static 25K manual vs. a 50K-ticket live DB | "Small & static = Cache all; Big or live = Hybrid RAG" |
+| **Context Bloat** | **Context Drift** | Bloat = token volume from large tool outputs; Drift = conflicting assumptions/off-topic noise | Bloat shows `50-KB` tool payloads; Drift shows repeated failed retries and forgotten rules | Context bloat is a token-size problem, whereas context drift is a focus and direction problem. |
+| **`compact-2026-01-12`** | **`compact-2026-09-04`** | `2026-01-12` is threshold-triggered and incompatible with `clear_tool_uses_20250919`; `2026-09-04` is on-demand and compatible | Scenario combines compaction with `context-management-2025-06-27` and hits `400` | `compact-2026-01-12` runs automatically at a threshold on its own, while `compact-2026-09-04` runs on demand alongside tool pruning. |
+| **Assistant Prefill** | **`output_config.format`** | Prefill returns `400` on `4.6+`/`5.x`; `output_config.format` is GA grammar-enforced JSON | Scenario migrates a `{"role": "assistant", "content": "{"}` trick to `5.5` | Assistant prefill is rejected on `4.6+` and `5.x`, so always use `output_config.format` instead. |
+| **Full-Corpus Caching** | **Hybrid RAG** | Full-corpus fits `<=100K` static docs in cached prefix; Hybrid RAG retrieves from large/live corpora | Scenario asks how to ground a static 25K manual vs. a 50K-ticket live DB | Cache the full corpus when it is small and static, and switch to Hybrid `RAG` when it is large or live-updating. |
 
 ---
 
 ## 9. Active Recall, Flashcards & Teach-Back Prompts
 
-Try answering all prompts *before* checking the Answer Key below.
+🧠 **Active Recall Check:** Try answering all prompts *before* checking the Answer Key below.
 
 1. **Active Recall:** Why does `compact-2026-01-12` fail when paired with `clear_tool_uses_20250919`, and which compaction beta resolves that conflict?
 2. **Schema Design Drill:** An extraction schema defines `termination_fee: str` (required, non-null) for contracts where many contracts have no termination fee. What failure mode does this cause, and how do you fix the schema?

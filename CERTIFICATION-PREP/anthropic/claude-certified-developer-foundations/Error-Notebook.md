@@ -1,6 +1,6 @@
-# `CCDV-F` Error Notebook
+# 📓 `CCDV-F` Error Notebook
 
-Use this notebook to turn every missed question or debugging mistake into a permanent rule. Log the exact symptom, why your first instinct failed, and the invariant that fixes it.
+💡 **Why Keep an Error Notebook?** Use this notebook to turn every missed question or debugging mistake into a permanent rule. Log the exact symptom, why your first instinct failed, and the invariant that fixes it.
 
 ---
 
@@ -10,11 +10,11 @@ Copy this block whenever you miss an item in [Questions.md](./Question-Bank/Ques
 
 ```markdown
 ### [Date] — Item ID / Domain (e.g., Mock-1 Q14 · D2)
-- **What I chose:** Option X
-- **Why it looked right:** <The surface cue that tempted me>
-- **Correct answer:** Option Y
-- **Root-cause rule:** <The underlying API/agent/security invariant I missed>
-- **Verification check:** <How I will spot this trap in 5 seconds on exam day>
+- ❌ **What I chose:** Option X
+- 🧲 **Why it looked right:** <The surface cue that tempted me>
+- ✅ **Correct answer:** Option Y
+- 🔑 **Root-cause rule:** <The underlying API/agent/security invariant I missed>
+- ⚡ **Verification check:** <How I will spot this trap in 5 seconds on exam day>
 ```
 
 ---

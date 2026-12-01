@@ -1,6 +1,6 @@
-# Domain 2: Applications and Integration (`20%`)
+# 🌐 Domain 2: Applications and Integration (`20%`)
 
-**Blueprint Target:** ~12 of 60 scored items (highest-weighted domain) · **Named Skills (`v1.1`):** `Messages API Mechanics`, `Application Boundary and Surface Behavior`, `Configuration and SDLC Integration`, `Integration Resilience` · **Core Modules:** [M01](../../../../01-LLM-FOUNDATIONS/README.md), [M05](../../../../05-TOOLS-API-AND-MCP/README.md), [M09](../../../../09-OBSERVABILITY-AND-SRE/README.md), [M12](../../../../12-CODING-AGENTS-AND-AI-SDLC/README.md), [M13](../../../../13-MULTIMODAL-AI/README.md)
+🎯 **Blueprint Target:** ~12 of 60 scored items (highest-weighted domain) · 🔑 **Named Skills (`v1.1`):** `Messages API Mechanics`, `Application Boundary and Surface Behavior`, `Configuration and SDLC Integration`, `Integration Resilience` · 📚 **Core Modules:** [M01](../../../../01-LLM-FOUNDATIONS/README.md), [M05](../../../../05-TOOLS-API-AND-MCP/README.md), [M09](../../../../09-OBSERVABILITY-AND-SRE/README.md), [M12](../../../../12-CODING-AGENTS-AND-AI-SDLC/README.md), [M13](../../../../13-MULTIMODAL-AI/README.md)
 
 ---
 
@@ -23,7 +23,7 @@ Before studying Domain 2, make sure you are comfortable with:
 
 - **HTTP status codes and exponential backoff:** Knowing why `4xx` client errors generally mean "fix your request" while `5xx` and transient `429` capacity errors benefit from jittered retries.
 - **Python `anthropic>=2.14.0` Software Development Kit (`SDK`) basics:** Installing `anthropic`, creating `Anthropic()`, and using Pydantic models for structured schema validation.
-- **JSON Schema fundamentals:** Understanding `type`, `properties`, `required`, and `additionalProperties: false`.
+- **JavaScript Object Notation (`JSON`) Schema fundamentals:** Understanding `type`, `properties`, `required`, and `additionalProperties: false`.
 
 ---
 
@@ -31,7 +31,7 @@ Before studying Domain 2, make sure you are comfortable with:
 
 Every Messages API integration is a **stateless request/response state machine**. Unlike a chat User Interface (`UI`) that stores conversation history for you, `POST /v1/messages` requires your application to send the full `messages` array on every turn—strictly alternating between `user` and `assistant` turns and starting with `user`.
 
-When streaming is enabled (`stream=True`), the response arrives as a sequence of typed `SSE` events across one or more content blocks (for example, `thinking` at `index=0`, `text` at `index=1`, and `tool_use` at `index=2`). Your application must never stop at `content_block_stop`; it must accumulate every block until `message_stop` and read `stop_reason` from `message_delta`.
+When streaming is enabled (`stream=True`), the response arrives as a sequence of typed `SSE` events across one or more content blocks (for example, `thinking` at `index=0`, `text` at `index=1`, and `tool_use` at `index=2`). Think of `content_block_stop` as finishing a single paragraph inside a multi-part letter, whereas `message_stop` means the entire letter is finished and sealed. Your application must never stop at `content_block_stop`; instead, it must accumulate every block until `message_stop` and read `stop_reason` from `message_delta`.
 
 ```mermaid
 ---
@@ -76,7 +76,7 @@ Never assume a completed HTTP `200` response finished cleanly—branch on `stop_
 #### Structured Outputs (`anthropic>=2.14.0`)
 - On `client.messages.create()`, pass `output_config={"format": {"type": "json_schema", "schema": ...}}` (with `strict: true`).
 - On `client.messages.parse()` or `client.messages.stream()`, pass `output_format=YourPydanticModel` and read `response.parsed_output`.
-- **Verified Anthropic constraint:** `output_config={"format": ...}` is **incompatible with Citations**—combining both in the same request returns HTTP `400`.
+- 🚨 **Verified Anthropic constraint:** `output_config={"format": ...}` is **incompatible with Citations**—combining both in the same request returns HTTP `400`.
 
 #### Vision Sizing & Token Mechanics
 Claude processes images in **`28 x 28` pixel patches** (~1 token per patch). Images larger than **`1568px`** on the long edge (or `2576px` on `4.7+`/`5.x` high-res modes) are automatically downscaled before inference, wasting upload bandwidth without improving Optical Character Recognition (`OCR`) accuracy. Images exceeding **`8000px`** on either dimension (or `> 2000px` when sending many images in one request) are rejected with **HTTP `400`**. Pre-resize images client-side so the long edge is **`<= 1568px`** while preserving aspect ratio.
@@ -136,6 +136,8 @@ When an application asks multiple follow-up questions about the same large PDF, 
 
 ## 5. Progressive Worked Examples (Python 3.12+)
 
+With those API mechanics, surface boundaries, and cloud parity limits in mind, let us put them into practice with two Python examples: first a minimal structured-output call, and then a resilient streaming handler.
+
 ### Example 1: Minimal Hello World (`messages.parse()` With Adaptive Thinking & Structured Output)
 
 This minimal script uses `anthropic>=2.14.0` to extract a strict Pydantic schema using `output_format=` on `.parse()` alongside `thinking={"type": "adaptive"}` and `output_config={"effort": "low"}` (never `budget_tokens` on `5.x`).
@@ -176,8 +178,8 @@ if __name__ == "__main__":
     print(extract_invoice(sample))
 ```
 
-**Why this works:** `.parse(output_format=InvoiceSummary)` enforces the JSON schema via constrained decoding and populates `.parsed_output` directly.
-**Edge case:** Do not enable Citations alongside structured outputs (`output_config={"format": ...}` or `output_format=`), or the API will return HTTP `400`.
+✅ **Why this works:** `.parse(output_format=InvoiceSummary)` enforces the JSON schema via constrained decoding and populates `.parsed_output` directly.
+⚠️ **Edge case:** Do not enable Citations alongside structured outputs (`output_config={"format": ...}` or `output_format=`), or the API will return HTTP `400`.
 
 ### Example 2: Production `SSE` Stream Handler + Error-Classifying Retry Wrapper
 
@@ -246,7 +248,7 @@ def call_with_resilience(
     raise RuntimeError("Unreachable retry loop exit.")
 ```
 
-**Why this works:**
+✅ **Why this works:**
 - Text is accumulated across all content blocks until `message_stop`, and `stop_reason` is captured from `message_delta`.
 - `400 BadRequestError`, `401`, `403`, and `enforced_spend_limit_reached` fail immediately without wasting quota or causing a retry storm.
 - Transient `429`, `529`, and timeouts back off exponentially with random jitter.
@@ -257,10 +259,12 @@ def call_with_resilience(
 
 ## 6. Decision Frameworks & Constraint-Flip Scenarios
 
+When evaluating an integration question on the exam, look first for the **binding operational constraint**—such as sub-5-second latency, strict Zero Data Retention (`ZDR`), or a cloud-provider boundary—and let that constraint eliminate invalid architectures.
+
 ### Quick Integration Decision Rules
-- **Interactive UI (< 5s latency) or strict `ZDR`?** -> **Realtime Messages API** (`stream=True`).
-- **Offline bulk job (`<= 100K` requests / `256 MB`, 24h tolerance, non-ZDR)?** -> **Message Batches API** (`50%` discount).
-- **Repeated multi-turn Q&A on a large PDF (`> 32 MB`)?** -> **Files API (`files-api-2025-04-14`)** on first-party Anthropic API; **chunk or pre-extract** on Bedrock/Vertex/Foundry.
+- **When you need an interactive user interface (`< 5s` latency) or strict `ZDR`:** Choose the **Realtime Messages API** with `stream=True`, because it streams tokens immediately and supports `ZDR` agreements.
+- **When you have an offline bulk job (`<= 100K` requests or `256 MB`) that can wait up to 24 hours without `ZDR`:** Choose the **Message Batches API** to cut input and output token costs by `50%`.
+- **When you run repeated multi-turn question-answering over a large PDF (`> 32 MB`):** Choose the **Files API (`files-api-2025-04-14`)** on the first-party Anthropic API, or chunk and pre-extract the document on Bedrock, Vertex AI, and Microsoft Foundry.
 
 ### Constraint-Flip Scenarios
 
@@ -277,6 +281,8 @@ def call_with_resilience(
 
 ## 7. Failure Modes & Troubleshooting
 
+Most Domain 2 exam debugging questions show a realistic error log or truncated UI output. Use the table below to connect each symptom directly to the integration defect behind it.
+
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
 | UI shows only thinking or first sentence and stops early | `SSE` handler breaks on `content_block_stop` instead of `message_stop` | `SSE` event log showing `index=0` `content_block_stop` before `index=1` | Client exited on block boundary, not message boundary | Accumulate all blocks until `message_stop`; read `stop_reason` from `message_delta` | Treating `content_block_stop` as end of stream |
@@ -292,17 +298,17 @@ def call_with_resilience(
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **`content_block_stop`** | **`message_stop`** | `content_block_stop` ends one block (`thinking`, `text`, or `tool_use`); `message_stop` is the terminal event for the entire response. | Stream truncates after thinking or first block. | **Block stop = one piece; `message_stop` = done.** |
-| **Transient `429` (`RPM`/`ITPM`/`OTPM`)** | **`429` `enforced_spend_limit_reached`** | Transient `429` clears after backoff; `enforced_spend_limit_reached` is a hard billing stop that never clears on retry. | Check whether the `429` error body cites spend limit vs. rate limit. | **Rate limit = retry with jitter; Spend limit = halt & alert.** |
-| **Message Batches API** | **Realtime Messages API (`ZDR`)** | Batches give `50%` off and `24h` turnaround with `29d` retention (no `ZDR`); Realtime supports `ZDR` and streaming. | Look for **`ZDR` / HIPAA / zero retention** vs. **overnight bulk cost savings**. | **Batches = 50% off + 29d retention (No ZDR).** |
-| **First-Party Files API (`500 MB`)** | **Bedrock / Vertex / Foundry** | Files API (`files-api-2025-04-14`) works on first-party API; Bedrock/Vertex use `~32 MB` inline caps and Foundry returns `400`. | Any multi-cloud or Bedrock/Vertex/Foundry constraint. | **Files API = First-party only.** |
-| **`output_config={"format": ...}`** | **`output_format=` (`.parse()`)** | Both enforce structured JSON schemas; `output_config.format` is the raw `.create()` dict, while `output_format=` is the Python SDK kwarg on `.parse()`/`.stream()`. | Check whether the code calls `.create()` or `.parse()`/`.stream()`. | **`.create()` -> `output_config`; `.parse()` -> `output_format`.** |
+| **`content_block_stop`** | **`message_stop`** | `content_block_stop` ends one block (`thinking`, `text`, or `tool_use`); `message_stop` is the terminal event for the entire response. | Stream truncates after thinking or first block. | `content_block_stop` finishes one piece, whereas `message_stop` means the entire response is done. |
+| **Transient `429` (`RPM`/`ITPM`/`OTPM`)** | **`429` `enforced_spend_limit_reached`** | Transient `429` clears after backoff; `enforced_spend_limit_reached` is a hard billing stop that never clears on retry. | Check whether the `429` error body cites spend limit vs. rate limit. | Retry rate-limit errors with jittered backoff, but halt and alert immediately on a spend limit. |
+| **Message Batches API** | **Realtime Messages API (`ZDR`)** | Batches give `50%` off and `24h` turnaround with `29d` retention (no `ZDR`); Realtime supports `ZDR` and streaming. | Look for **`ZDR` / HIPAA / zero retention** vs. **overnight bulk cost savings**. | Batches save `50%` with 29-day retention, which means they are never eligible for `ZDR`. |
+| **First-Party Files API (`500 MB`)** | **Bedrock / Vertex / Foundry** | Files API (`files-api-2025-04-14`) works on first-party API; Bedrock/Vertex use `~32 MB` inline caps and Foundry returns `400`. | Any multi-cloud or Bedrock/Vertex/Foundry constraint. | The Files API is available on the first-party Anthropic API only. |
+| **`output_config={"format": ...}`** | **`output_format=` (`.parse()`)** | Both enforce structured JSON schemas; `output_config.format` is the raw `.create()` dict, while `output_format=` is the Python SDK kwarg on `.parse()`/`.stream()`. | Check whether the code calls `.create()` or `.parse()`/`.stream()`. | Pass `output_config` when calling `.create()`, and pass `output_format` when calling `.parse()`. |
 
 ---
 
 ## 9. Active Recall, Flashcards & Teach-Back Prompts
 
-Answer these **before** checking the answer key below.
+🧠 **Active Recall Check:** Answer these **before** checking the answer key below.
 
 1. **Flashcard 1:** In a streaming Messages API response, which `SSE` event carries `stop_reason`, and which `SSE` event signals the end of the stream?
 2. **Flashcard 2:** What is the maximum long-edge pixel size you should resize images to client-side for Vision calls, and what dimension triggers an immediate `400` rejection?
@@ -322,11 +328,11 @@ Answer these **before** checking the answer key below.
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] **SSE & `stop_reason`:** I wait for `message_stop`, read `stop_reason` from `message_delta`, and handle `tool_use`, `max_tokens`, `refusal`, and mid-stream `error` events. *(If missed, review [Section 3](#3-core-mental-model) and [Section 4.1](#41-messages-api-mechanics).)*
-- [ ] **API Compatibility:** I use `thinking={"type": "adaptive"}` + `output_config={"effort": ...}` on `4.7+`/`5.x`, avoid assistant prefill on `4.6+`, and never combine `output_config.format` with Citations. *(If missed, review [Section 4.1](#41-messages-api-mechanics) and [Section 5](#5-progressive-worked-examples-python-312).)*
-- [ ] **Vision & Batches:** I pre-resize Vision inputs to `<= 1568px` (`8000px` hard limit) and know Batch limits (`100K` req / `256 MB`, `24h`, `50%` off, `29d` retention, no `ZDR`). *(If missed, review [Section 4.1](#41-messages-api-mechanics).)*
-- [ ] **Resilience & Cloud Parity:** I never retry `400`, `401`/`403`, or `enforced_spend_limit_reached` `429` errors, and I account for Bedrock/Vertex `32 MB` caps and Foundry `400` exclusions. *(If missed, review [Section 4.4](#44-integration-resilience-files-api--cloud-parity) and [Section 7](#7-failure-modes--troubleshooting).)*
-- [ ] **SDLC & Surfaces:** I pin model snapshots, track retirements (`claude-sonnet-4-5-20250929` retired `2026-11-30`), and manage surface vs. raw API boundaries explicitly. *(If missed, review [Section 4.2](#42-application-boundary-and-surface-behavior) and [Section 4.3](#43-configuration-and-sdlc-integration).)*
+- [ ] ✅ **SSE & `stop_reason`:** I wait for `message_stop`, read `stop_reason` from `message_delta`, and handle `tool_use`, `max_tokens`, `refusal`, and mid-stream `error` events. *(If missed, review [Section 3](#3-core-mental-model) and [Section 4.1](#41-messages-api-mechanics).)*
+- [ ] ✅ **API Compatibility:** I use `thinking={"type": "adaptive"}` + `output_config={"effort": ...}` on `4.7+`/`5.x`, avoid assistant prefill on `4.6+`, and never combine `output_config.format` with Citations. *(If missed, review [Section 4.1](#41-messages-api-mechanics) and [Section 5](#5-progressive-worked-examples-python-312).)*
+- [ ] ✅ **Vision & Batches:** I pre-resize Vision inputs to `<= 1568px` (`8000px` hard limit) and know Batch limits (`100K` req / `256 MB`, `24h`, `50%` off, `29d` retention, no `ZDR`). *(If missed, review [Section 4.1](#41-messages-api-mechanics).)*
+- [ ] ✅ **Resilience & Cloud Parity:** I never retry `400`, `401`/`403`, or `enforced_spend_limit_reached` `429` errors, and I account for Bedrock/Vertex `32 MB` caps and Foundry `400` exclusions. *(If missed, review [Section 4.4](#44-integration-resilience-files-api--cloud-parity) and [Section 7](#7-failure-modes--troubleshooting).)*
+- [ ] ✅ **SDLC & Surfaces:** I pin model snapshots, track retirements (`claude-sonnet-4-5-20250929` retired `2026-11-30`), and manage surface vs. raw API boundaries explicitly. *(If missed, review [Section 4.2](#42-application-boundary-and-surface-behavior) and [Section 4.3](#43-configuration-and-sdlc-integration).)*
 
 ---
 

@@ -1,58 +1,87 @@
-# `CCDV-F` Quick-Reference Cheat Sheet (`v1.1`)
+# ⚡ `CCDV-F` Quick-Reference Cheat Sheet (`v1.1`)
 
-## 1. Exam Logistics (`v1.1`, Effective Dec 7, 2026)
-- **70 items** (60 scored, 10 unscored) · **120 min** · **720** passing scaled score (`100–1,000`) · **`$125 USD`** · **12-month** validity (free Partner Academy renewal).
-- **Domain Weights:** D2 Applications & Integration **20%** | D1 Agents & Workflows **17%** | D6 Prompt & Context **15%** | D5 Model Selection & Opt **12%** | D4 Eval/Test/Debug **10%** | D8 Tools & MCP **10%** | D3 Claude Code **8%** | D7 Security & Safety **8%**.
+> 🎯 **How to Use This Sheet:** Keep this open during practice labs and `Mock-Exam-1`..`6` reviews. **Highlighted terms** (`bold` + `code`) mark exact `CCDV-F v1.1` exam discriminators.
 
 ---
 
-## 2. Python SDK (`anthropic>=2.14.0`) & Model Rules
-| Topic | Correct `v1.1` Pattern | Common Trap (`400` / Bug) |
+## 📋 1. Exam Logistics & Domain Weights (`v1.1`, Effective Dec 7, 2026)
+- 📝 **Format:** **70 items** (`60` scored + `10` unscored pretest) · **⏱️ 120 minutes** (~1.7 min/item) · **🎯 Passing Score:** **`720`** on a `100–1,000` scale · **💵 Fee:** **`$125 USD`** · **🔄 Validity:** **12 months** (free Partner Academy renewal).
+- 📊 **Domain Weights (Top 4 = `64%`):**
+  - 🌐 **D2 Applications & Integration (`20%`)** | 🤖 **D1 Agents & Workflows (`17%`)** | ✍️ **D6 Prompt & Context (`15%`)** | 💰 **D5 Model Selection & Opt (`12%`)**
+  - 🧪 **D4 Eval, Testing & Debug (`10%`)** | 🛠️ **D8 Tools & MCP (`10%`)** | 💻 **D3 Claude Code (`8%`)** | 🔒 **D7 Security & Safety (`8%`)**
+
+---
+
+## 🤖 2. Agents, Workflows & Agent SDK (`D1` — `17%`)
+| Topic | ✅ Correct `v1.1` Pattern | ❌ Common Exam Trap |
 |---|---|---|
-| **Adaptive Thinking (`4.7+` / `5.x`)** | `thinking={"type": "adaptive"}` + `output_config={"effort": "low"\|"medium"\|"high"\|"max"}` | Passing `budget_tokens` (`400` on `4.7+`/`5.x`) |
-| **Structured Output** | `output_config={"format": ...}` on `.create()` or `output_format=PydanticModel` on `.parse()`/`.stream()` | Combining `output_config.format` with Citations (`400`); assistant prefill on `4.6+` (`400`) |
-| **Streaming SSE** | Terminal event = `message_stop`; read `stop_reason` from `message_delta` | Breaking on `content_block_stop` |
-| **Retries** | Retry transient `429`, `529`, timeouts with backoff + jitter | Retrying `400`, `401/403`, or `429 enforced_spend_limit_reached` |
-| **Batch API** | `50%` cost discount, 24h SLA, 100k req / 256 MB, 29d retention (no ZDR) | Synchronous parallel calls for overnight bulk jobs |
-| **Model Lifecycle** | Pin exact IDs; `claude-sonnet-4-5-20250929` retired `2026-11-30`; `opus-4-5` retires `2027-01-22` | Unpinned aliases in regulated pipelines |
+| **Workflow vs. Agent** | Fixed, known steps → **Workflow** (`Prompt Chaining`, `Routing`, `Parallelization`). Unknown step count → **Orchestrator-Workers** or **Bounded Agent** (`max_turns`). | Using an autonomous multi-agent swarm for a fixed 3-step invoice pipeline. |
+| **SDK Entry Points** | One-shot stateless → **`query()`**. Multi-turn, custom tools, or hooks → **`ClaudeSDKClient`** (`ClaudeAgentOptions`). | Using `query()` when `PreToolUse` hooks or multi-turn state are needed. |
+| **Deterministic Hooks** | **`PreToolUse`** (`permissionDecision`: `"deny"`/`"defer"`/`"ask"`/`"allow"`, priority **`deny > defer > ask > allow`**) with **`on_failure="block"`**. **`Stop`** uses `{"decision": "block"}`. | Relying on `"CRITICAL: NEVER..."` in the system prompt, or returning `decision: "block"` from `PreToolUse`. |
+| **Subagent Isolation** | Subagents start with **empty memory (`[]`)**; keep topology flat (hub-and-spoke) and spawn independent `Agent` calls in **one turn**. | Letting 30k-token log searches pollute the orchestrator's context window. |
+| **History Invariants** | Preserve **`ThinkingBlock` (`signature`) verbatim**; replay `pause_turn` assistant turn unchanged. | Stripping `thinking` blocks to "save tokens" (triggers **HTTP `400`**). |
+| **Runtime Parity** | **Self-hosted `claude-agent-sdk`** for Bedrock, Vertex AI, Microsoft Foundry, or custom VPC. | Picking **Claude Managed Agents** (`managed-agents-2026-04-01`) on Bedrock/Vertex/Foundry (1P API only!). |
 
 ---
 
-## 3. Prompt Caching Floors & Order
-- **Prefix Order:** `Tools -> System -> Messages` (exact byte-for-byte match up to `cache_control`).
-- **Minimum Token Floors:** **`512`** (`5.2` / `5.5`) · **`1,024`** (`sonnet-4-6`/`4-8`/`sonnet-5`) · **`2,048`** (`opus-4-7`) · **`4,096`** (`opus-4-5`/`opus-4-6`/`haiku-4-5`).
-- **Rule:** Place breakpoints after static/periodic blocks, **never** after per-request user queries.
+## 🌐 3. Messages API, Streaming, Vision & Resilience (`D2` — `20%`)
+| Topic | ✅ Correct `v1.1` Pattern | ❌ Common Exam Trap |
+|---|---|---|
+| **Adaptive Thinking (`4.7+` / `5.x`)** | **`thinking={"type": "adaptive"}`** + **`output_config={"effort": "low"\|"medium"\|"high"\|"max"}`**. | Passing `budget_tokens` (`400` on `4.7+`/`5.x`). |
+| **Structured Output** | **`output_config={"format": ...}`** on `.create()`, or **`output_format=PydanticModel`** on `.parse()`/`.stream()`. | Combining `output_config.format` with **Citations** (`400`), or using **assistant prefill** on `4.6+` (`400`). |
+| **Streaming SSE** | Terminal event = **`message_stop`**; read **`stop_reason`** from **`message_delta`** (`end_turn`, `tool_use`, `max_tokens`, `refusal`). | Breaking out of the stream loop on **`content_block_stop`**. |
+| **Retries & Errors** | Retry transient **`429`**, **`5xx`**, **`529`**, and timeouts with **exponential backoff + jitter**. | Retrying **`400`**, **`401`/`403`**, or **`429 enforced_spend_limit_reached`**. |
+| **Vision & Files API** | Pre-resize images to **`<= 1568px`** long edge (`28x28` patches; **`8000px`** = `400`). Use **Files API (`500 MB`)** on 1P API. | Sending `4000px+` screenshots or calling **Files API** on **Microsoft Foundry** (`400`). |
+| **Batch API** | **`50%` discount**, **`24h` SLA**, **`100k` req / `256 MB`**, **`29d` retention** (**no `ZDR`**). Re-submit **only failed `custom_id`s**. | Using Batch API for strict **`ZDR` / HIPAA**, or re-running all 50k items on partial failure. |
 
 ---
 
-## 4. Context Management & Cloud Parity
-- **Context Pruning vs. Compaction:** `clear_tool_uses_20250919` (prune old tool outputs); `compact-2026-01-12` (threshold) vs. `compact-2026-09-04` (on-demand). **Cannot combine** threshold compaction + context editing.
-- **Cloud Parity:** **Microsoft Foundry** rejects Files API, Agent Skills, dynamic filtering, and programmatic tool calling (`400`). **Claude Managed Agents** is unavailable on Bedrock, Vertex AI, and Foundry.
+## 💰 4. Model Selection & Prompt Caching (`D5` — `12%`)
+- 🧱 **Cache Prefix Order:** Must be **`Tools -> System -> Messages`** (exact byte-for-byte match up to `cache_control`, max **4 breakpoints**).
+- 📏 **Minimum Token Floors:** **`512`** (`5.2` / `5.5`) · **`1,024`** (`sonnet-4-6` / `4-8` / `sonnet-5`) · **`2,048`** (`opus-4-7`) · **`4,096`** (`opus-4-5` / `opus-4-6` / `haiku-4-5`).
+- 💵 **Pricing & Cliffs:** `5m` cache write = **`1.25x`** (`1h` = `2.0x`), read = **`0.05x`** (`sonnet-5-5`/`opus-5-5`) or **`0.1x`** (`haiku-5-5`/`4.x`). **`claude-haiku-5-5`** hits a **`5x` input price cliff above `100K` tokens**!
+- 📌 **Model Lifecycle:** Pin dated snapshots in production (**`claude-sonnet-4-5-20250929`** retired `2026-11-30`; **`claude-opus-4-5-20251101`** retires `2027-01-22`). Always gate upgrades on golden evals.
 
 ---
 
-## 5. Tools, MCP (`mcp>=2.3.0`) & Claude Code
-- **MCP Python SDK v2:** `from mcp.server import MCPServer` (renamed from `FastMCP`) and `streamable_http_client` (renamed from `streamablehttp_client`).
-- **Mechanism Choice:** **Skill** = portable procedural playbook (`SKILL.md`, no external I/O) | **Built-in Tool** = standard vendor-hosted capability | **Custom Tool** = single-app external logic | **MCP Server** = shared external I/O across multiple apps.
-- **Claude Code Precedence:** Enterprise Managed Policy > `.claude/settings.local.json` > `.claude/settings.json` & `./CLAUDE.md` (<200 lines + `@import`) > `~/.claude/settings.json` & `~/.claude/CLAUDE.md`.
-- **Hooks & Skills:** Deterministic enforcement (`PreToolUse` exit code `2` + `stderr` / `on_failure="block"`). Use **`context: fork`** in `SKILL.md` so noisy 30k-token log skills run in an isolated subagent sandbox; use **`.claude/rules/*.md`** with `paths:` globs for file-specific rules.
-- **Team vs. Personal MCP Config:** Commit shared MCP servers in **`.mcp.json`** with `${ENV_VAR}` expansion; keep personal servers in **`~/.claude.json`**.
+## ✍️ 5. Context Engineering, Grounding & Evals (`D6` `15%` & `D4` `10%`)
+- 🧹 **Pruning vs. Compaction:** **`clear_tool_uses_20250919`** prunes stale tool outputs; **`compact-2026-01-12`** (threshold) is **incompatible** with `context-management-2025-06-27`, so use **`compact-2026-09-04`** (on-demand) when pairing with pruning.
+- 📚 **Full-Context vs. RAG:** Static corpus **`<= 80K–100K` tokens** → **Full-Context + Prompt Caching**. Large or live-updating corpus → **Hybrid RAG (`BM25` + Vector + Rerank)**.
+- 🏷️ **Grounding & Conflicts:** Wrap sources in **`<document id="...">`** (escape user input), require **`"not found"`** abstention, and present conflicting figures **side-by-side** (never average!).
+- 📊 **`pass@k` vs. `pass^k`:** **`pass@k`** ($1 - (1-p)^k$) = at least 1 of `k` succeeds (human picks winner). **`pass^k`** ($p^k$) = all `k` succeed (automated customer workflow).
+- ⚖️ **LLM-as-Judge Calibration:** Run **Tier 1 deterministic `unittest`** checks first, then calibrate judges against human labels using **Cohen's $\kappa \ge 0.7$** (swap A/B order for position bias; pin judge model).
 
 ---
 
-## 6. Look-Alike Pairs & Red-Flag Elimination Filters
+## 🔒 6. Security & Guardrails (`D7` — `8%`)
+- 🛡️ **Indirect Prompt Injection:** Treat emails, PDFs, web pages, and MCP outputs as **untrusted data** (`<untrusted_document>`), parse in a **tool-less quarantine subagent** (`allowed_tools=[]`), and enforce **`PreToolUse` hooks** + **backend `RBAC`**.
+- 🔑 **API Key Hygiene:** Never embed `ANTHROPIC_API_KEY` in SPAs or mobile apps (**use a server-side proxy**). Use **workspace-scoped keys** separated by `dev`/`staging`/`prod`—reserve **Admin keys** strictly for org management.
 
-| Look-Alike Pair | Exact Difference |
+---
+
+## 🛠️ 7. Tools, MCP (`mcp>=2.3.0`) & Claude Code (`D8` `10%` & `D3` `8%`)
+- 🔌 **MCP Python SDK v2:** **`from mcp.server import MCPServer`** (renamed from `FastMCP`) and **`streamable_http_client`** (renamed from `streamablehttp_client`). Test locally with **MCP Inspector** (`npx @modelcontextprotocol/inspector`).
+- 🎛️ **3 MCP Primitives:** **Tools** (model-controlled actions) · **Resources** (app-controlled read-only data) · **Prompts** (user-controlled templates).
+- 🧭 **Mechanism Selection:** **Skill** (`SKILL.md`) = portable playbook (no external I/O) · **Built-in Tool** = vendor standard · **Custom Tool** = single-app logic · **MCP Server** = shared external I/O (`stdio` local, **Streamable HTTP + OAuth 2.1 + `Origin` check** remote).
+- 💻 **Claude Code Precedence:** Enterprise Managed Policy > CLI Flags > `.claude/settings.local.json` > `.claude/settings.json` & `./CLAUDE.md` > `~/.claude/settings.json` & `~/.claude/CLAUDE.md` (**deny always wins**).
+- ⚙️ **Modes & Extensions:** **`dontAsk`** (CI allowlist) vs. **`bypassPermissions`** (sandbox only); **`/clear`** (new task) vs. **`/compact`** (same task); **`.claude/rules/*.md`** (`paths:` globs); **`SKILL.md` (`context: fork`)**; **`.mcp.json`** (`${ENV_VAR}`) vs. **`~/.claude.json`** (personal).
+
+---
+
+## 🚨 8. Look-Alike Pairs & Red-Flag Elimination Filters
+
+| 🔍 Look-Alike Pair | 🎯 Exact Difference |
 |---|---|
 | **`isError` (MCP) vs. `is_error` (API)** | MCP uses camelCase (`isError`); Messages API `tool_result` uses snake_case (`is_error`). **0 search hits = `isError: false` (valid empty set), NOT an error.** |
-| **`Glob` vs. `Grep` vs. `Edit` Fallback** | `Glob` = file paths; `Grep` = text inside files; `Edit` requires unique anchor -> expand anchor -> `Read` + `Write` full file. |
+| **`Glob` vs. `Grep` vs. `Edit` Fallback** | `Glob` = file paths; `Grep` = text inside files; `Edit` requires unique anchor → expand anchor → `Read` + `Write` full file. |
 | **`--allowedTools` vs. `--tools` (CLI)** | `--allowedTools` auto-approves without prompting; `--tools` restricts which built-in tools exist. |
 | **`tool_choice`: `auto` / `any` / `tool`** | With extended thinking active, **only `auto` or `none`** is valid (`any` or forced `tool` returns `400`). |
 | **Fresh Reviewer vs. Same-Chat Review** | Never ask the same chat to review/fix its own code (confirmation bias); send final code + failed tests to a **fresh instance**. |
 
-**Cross Out Immediately (Red-Flag Distractors):**
-1. *"Write `CRITICAL: NEVER DO X` in bold in the prompt"* to enforce security/compliance (use deterministic `PreToolUse` hooks / app code).
-2. *"Use a 2nd LLM call to convert prose to JSON"* or *"Set `temperature: 0` to force JSON"* (force schema on 1st call via `output_config.format` / `tool_use` `strict: true`).
-3. *"Train an ML classifier to route tools"* or *"Merge `get_customer` and `lookup_order`"* (fix tool descriptions with formats, examples, and negative boundaries first).
-4. *"Return `[]` when an API times out"* or *"Mark 0 search results as `isError: true`"* (timeouts need an error flag + coverage note; 0 hits = valid empty set).
-5. *"Use Batch API `custom_id` to trigger live CRM lookups"* or *"Re-run all 50K batch items on 20 failures"* (pre-fetch CRM data; `custom_id` is a label; re-run only failed `custom_id`s).
+> [!CAUTION]
+> **Cross Out Immediately (Red-Flag Distractors):**
+> 1. ❌ *"Write `CRITICAL: NEVER DO X` in bold in the prompt"* to enforce security/compliance → Use deterministic **`PreToolUse` hooks** / app code.
+> 2. ❌ *"Use a 2nd LLM call to convert prose to JSON"* or *"Set `temperature: 0` to force JSON"* → Enforce schema on the 1st call via **`output_config.format`** / `strict: true`.
+> 3. ❌ *"Train an ML classifier to route tools"* or *"Merge `get_customer` and `lookup_order`"* → Fix **tool descriptions + formats + examples** first.
+> 4. ❌ *"Return `[]` when an API times out"* or *"Mark 0 search results as `isError: true`"* → Timeouts need **`isError: true`**; 0 hits = **`isError: false`**.
+> 5. ❌ *"Use Batch API `custom_id` for live CRM lookups"* or *"Re-run all 50K items on 20 failures"* → Pre-fetch data; re-submit **only failed `custom_id`s**.

@@ -1,6 +1,6 @@
-# Domain 8: Tools and MCP (`10%`)
+# 🛠️ Domain 8: Tools and MCP (`10%`)
 
-**Blueprint Target:** ~6 of 60 scored items (`CCDV-F` `v1.1`) · **Named Skills (`v1.1`):** `Tool Design and Response Shaping`, `MCP Server Development and Integration`, `Capability Mechanism Selection` · **Core Modules:** [M05](../../../../05-TOOLS-API-AND-MCP/README.md), [M12](../../../../12-CODING-AGENTS-AND-AI-SDLC/README.md)
+🎯 **Blueprint Target:** ~6 of 60 scored items (`CCDV-F` `v1.1`) · 🔑 **Named Skills (`v1.1`):** `Tool Design and Response Shaping`, `MCP Server Development and Integration`, `Capability Mechanism Selection` · 📚 **Core Modules:** [M05](../../../../05-TOOLS-API-AND-MCP/README.md), [M12](../../../../12-CODING-AGENTS-AND-AI-SDLC/README.md)
 
 ---
 
@@ -77,14 +77,15 @@ When Claude passes a customer's name into `order_id`, the fix belongs **in the t
 
 In the official MCP Python SDK (`mcp>=2.0.0` / `2.3.0`, aligning with MCP spec `2026-07-28`), `FastMCP` was **renamed to `MCPServer`** (`from mcp.server import MCPServer`), and `streamablehttp_client` was renamed to **`streamable_http_client`**.
 
-#### Three MCP Primitives
-- **Tools:** Model-controlled executable functions (e.g., `get_order_status`).
-- **Resources:** Application- or context-readable data endpoints (e.g., `orders://schema`).
-- **Prompts:** User-invoked reusable prompt templates.
+#### Three MCP Primitives (and Who Controls Each)
+Understanding who triggers each primitive is a frequent exam check:
+- **Tools (Model-Controlled):** Executable functions that Claude decides to invoke during reasoning (such as `get_order_status` or `create_ticket`).
+- **Resources (Application-Controlled):** Read-only data endpoints exposed by the server (such as `orders://schema` or log files) that your client application fetches and attaches to context.
+- **Prompts (User-Controlled):** Reusable prompt templates saved on the server that a human user explicitly selects (for example, via a slash command).
 
-#### Transports and Remote Security
-- **Local (`stdio`):** Use `stdio` for local Command-Line Interface (`CLI`) tools, Integrated Development Environment (`IDE`) extensions, and single-machine Claude Code workflows.
-- **Remote (Streamable HTTP):** Use Streamable HTTP (`streamable_http_client`) for shared enterprise services, secured with **OAuth 2.1** (**RFC 8707** Resource Indicators and **RFC 9207** Authorization Server Issuer Identification) plus strict **`Origin` header validation** to block Domain Name System (`DNS`) rebinding and Cross-Site Request Forgery (`CSRF`).
+#### Transports, Local Testing, and Remote Security
+- **Local (`stdio`) and MCP Inspector:** Use `stdio` for local Command-Line Interface (`CLI`) tools, Integrated Development Environment (`IDE`) extensions, and single-machine Claude Code workflows. Before wiring a new local server into Claude Code, test its `tools/list`, schemas, and `isError` responses interactively using the **MCP Inspector** (`npx @modelcontextprotocol/inspector`).
+- **Remote (Streamable HTTP):** Use Streamable HTTP (`streamable_http_client`) for shared enterprise services, secured with **Open Authorization (`OAuth`) 2.1** (Internet Engineering Task Force Request for Comments `RFC 8707` Resource Indicators and `RFC 9207` Authorization Server Issuer Identification) plus strict **`Origin` header validation** to block Domain Name System (`DNS`) rebinding and Cross-Site Request Forgery (`CSRF`).
 
 ---
 
@@ -118,6 +119,8 @@ flowchart TD
 ---
 
 ## 5. Progressive Worked Examples (Python 3.12+)
+
+Now that you have seen how tool schemas, `MCPServer` primitives, and capability selection fit together, let us build both a single-app custom tool and a multi-client `MCPServer` in Python.
 
 ### 5.1 Hello World: Custom Tool Schema with `strict: true` and `is_error` Handling
 
@@ -170,7 +173,7 @@ def build_tool_result(tool_use_id: str, order_id: str, db_rows: list[dict[str, s
     }
 ```
 
-**Why this works and edge cases:**
+✅ **Why this works & edge cases:**
 - `strict: true` + `additionalProperties: false` prevents Claude from inventing extra keys.
 - Returning `is_error: False` with `{"count": 0, "orders": []}` prevents retry loops when an order simply does not exist.
 
@@ -213,7 +216,7 @@ def search_orders(customer_id: str) -> CallToolResult:
     )
 ```
 
-**Why this works and edge cases:**
+✅ **Why this works & edge cases:**
 - Uses `from mcp.server import MCPServer` (not legacy `FastMCP`).
 - Separates read-only reference metadata (`@mcp.resource`) from executable actions (`@mcp.tool`).
 - When deploying this server remotely over Streamable HTTP (`streamable_http_client`), enforce **OAuth 2.1 (`RFC 8707`/`9207`)** and strict **`Origin` header validation**.
@@ -234,11 +237,11 @@ def search_orders(customer_id: str) -> CallToolResult:
 ### 6.2 Constraint-Flip Scenarios
 
 - **Flip 1 (Single App -> Multi-App):** A custom in-app CRM tool later needs to serve Claude Code, an internal Slack bot, and a web dashboard.
-  - *Decision:* Extract it into a **Streamable HTTP `MCPServer`** with **OAuth 2.1 (`RFC 8707`/`9207`)** and **`Origin` validation** instead of duplicating custom tool code across three repositories.
+  - 🎯 *Decision:* Extract it into a **Streamable HTTP `MCPServer`** with **OAuth 2.1 (`RFC 8707`/`9207`)** and **`Origin` validation** instead of duplicating custom tool code across three repositories.
 - **Flip 2 (Read-Only -> Mutating Tool):** An automatic `get_order_status` tool is paired with a new `refund_order` tool.
-  - *Decision:* Keep `get_order_status` automatic, but gate `refund_order` behind **explicit human approval** or a deterministic `PreToolUse` policy check.
+  - 🎯 *Decision:* Keep `get_order_status` automatic, but gate `refund_order` behind **explicit human approval** or a deterministic `PreToolUse` policy check.
 - **Flip 3 (Large Tool Catalog):** A specialist agent grows from 4 tools to 45 overlapping tools and begins picking the wrong tool.
-  - *Decision:* Split into focused specialists with **4–5 tools each**, or enable **`tool_search`** (`tool_search_tool_regex_20251119` / `_bm25_20251119`) instead of stuffing all 45 schemas into every request.
+  - 🎯 *Decision:* Split into focused specialists with **4–5 tools each**, or enable **`tool_search`** (`tool_search_tool_regex_20251119` / `_bm25_20251119`) instead of stuffing all 45 schemas into every request.
 
 ---
 
@@ -258,16 +261,16 @@ def search_orders(customer_id: str) -> CallToolResult:
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **`isError` (MCP)** | **`is_error` (Messages API)** | MCP `CallToolResult` uses camelCase `isError`; Messages API `tool_result` uses snake_case `is_error` | Scenario shows raw MCP JSON vs. Anthropic `messages.create` `tool_result` | "MCP = camelCase (`isError`); Messages API = snake_case (`is_error`)" |
-| **`.mcp.json`** | **`~/.claude.json`** | `.mcp.json` is project/team-shared in Git (with `${ENV_VAR}`); `~/.claude.json` is personal local config | Scenario asks where to commit shared team MCP config vs. personal API servers | "`.mcp.json` = Team repo; `~/.claude.json` = Personal home" |
-| **Skill (`SKILL.md`)** | **MCP Server (`MCPServer`)** | Skill = portable procedural instructions (no external I/O); MCP = live tools/resources over `stdio`/HTTP | Scenario asks how to package a 6-step checklist vs. a shared Jira API | "Playbook = Skill; Live I/O service = MCP" |
-| **Valid Empty Set** | **Structured Recovery Error** | 0 matching search rows = `isError: false, count: 0`; bad input/transient outage = `isError: true` + category | Scenario shows Claude retrying a search 5 times when no records exist | "0 hits is still a successful query (`isError: false`)" |
+| **`isError` (MCP)** | **`is_error` (Messages API)** | MCP `CallToolResult` uses camelCase `isError`; Messages API `tool_result` uses snake_case `is_error` | Scenario shows raw MCP JSON vs. Anthropic `messages.create` `tool_result` | MCP responses use camelCase `isError`, whereas Messages API `tool_result` blocks use snake_case `is_error`. |
+| **`.mcp.json`** | **`~/.claude.json`** | `.mcp.json` is project/team-shared in Git (with `${ENV_VAR}`); `~/.claude.json` is personal local config | Scenario asks where to commit shared team MCP config vs. personal API servers | Commit `.mcp.json` in the team repository with `${ENV_VAR}` placeholders, and keep personal servers in `~/.claude.json`. |
+| **Skill (`SKILL.md`)** | **MCP Server (`MCPServer`)** | Skill = portable procedural instructions (no external I/O); MCP = live tools/resources over `stdio`/HTTP | Scenario asks how to package a 6-step checklist vs. a shared Jira API | Use a Skill for a portable playbook without external I/O, and build an MCP server for live shared services. |
+| **Valid Empty Set** | **Structured Recovery Error** | 0 matching search rows = `isError: false, count: 0`; bad input/transient outage = `isError: true` + category | Scenario shows Claude retrying a search 5 times when no records exist | Returning zero matching records is still a successful query, so always set `isError: false`. |
 
 ---
 
 ## 9. Active Recall, Flashcards & Teach-Back Prompts
 
-Try answering all prompts *before* checking the Answer Key below.
+🧠 **Active Recall Check:** Try answering all prompts *before* checking the Answer Key below.
 
 1. **Active Recall:** In `mcp>=2.3.0`, what replaced `FastMCP` and `streamablehttp_client`?
 2. **Schema Drill:** Your `search_customers` tool returns `isError: true` whenever 0 customers match a query, causing Claude to retry the same search in a loop. Why does this happen, and what should you return instead?

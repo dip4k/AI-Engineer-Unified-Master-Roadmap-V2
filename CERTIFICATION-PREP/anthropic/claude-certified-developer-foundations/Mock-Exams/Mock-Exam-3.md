@@ -1,4 +1,4 @@
-# `CCDV-F` Mock Exam 3 (35-Item Timed Simulation)
+# 📝 `CCDV-F` Mock Exam 3 (35-Item Timed Simulation)
 
 **Target Blueprint:** `CCDV-F v1.1` (Effective Dec 7, 2026) · **Recommended Time Limit:** **60 minutes** (proportional to the 70-item / 120-minute live exam) · **Passing Benchmark:** **>= 25 / 35** (~`743` on the `100–1,000` scale via `score_mock_exam()` in [cert_diagnostics.py](../cert_diagnostics.py))
 
@@ -235,277 +235,277 @@
 Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](../cert_diagnostics.py) to compute your scaled score (`100–1,000`; `720` passing cut score). For `Select TWO` items (`M03`, `M15`, `M24`, `M30`), pass sorted comma-separated strings (e.g., `"A, C"`) in both `answers` and `answer_key`.
 
 - **M01: A** — **Domain 1 · Agents and Workflows (`PreToolUse` Hook Priority)**
-  - **Why Correct:** Across `PreToolUse` hooks, explicit `deny` decisions take priority over `allow` decisions, so `Bash("git push --force origin main")` is deterministically blocked by Hook 2.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Across `PreToolUse` hooks, explicit `deny` decisions take priority over `allow` decisions, so `Bash("git push --force origin main")` is deterministically blocked by Hook 2.
+  - ❌ **Why Other Options Are Incorrect:**
     - **B:** Hook matching order does not let an earlier `allow` override a subsequent `deny`.
     - **C:** Claude Code and `claude-agent-sdk` resolve hook policy deterministically without asking the user to vote.
     - **D:** `PreToolUse` hooks are never skipped in favor of `PostToolUse` for pre-execution gating.
-  - **When to Pick Which (Exam Hint):** Use `PreToolUse` `deny` rules for non-negotiable blocks (like `--force`), knowing `deny` always beats `allow`.
+  - 💡 **When to Pick Which (Exam Hint):** Use `PreToolUse` `deny` rules for non-negotiable blocks (like `--force`), knowing `deny` always beats `allow`.
 
 - **M02: D** — **Domain 1 · Agents and Workflows (Fail-Closed Hook Configuration)**
-  - **Why Correct:** Configuring `on_failure="block"` makes `deploy_production` fail closed, so any unhandled `ConnectionError` or non-zero blocking failure halts tool execution rather than allowing unverified deployments.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Configuring `on_failure="block"` makes `deploy_production` fail closed, so any unhandled `ConnectionError` or non-zero blocking failure halts tool execution rather than allowing unverified deployments.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** `on_failure="ignore"` fails open, permitting production deployments during compliance-service outages.
     - **B:** Moving a compliance check into `CLAUDE.md` turns an enforceable code gate into advisory prompt text.
     - **C:** Switching to `PostToolUse` with exit code `0` runs after `deploy_production` has already executed and always succeeds.
-  - **When to Pick Which (Exam Hint):** Set `on_failure="block"` for security, compliance, and destructive-action gates; use `on_failure="ignore"` only for non-critical telemetry/logging hooks.
+  - 💡 **When to Pick Which (Exam Hint):** Set `on_failure="block"` for security, compliance, and destructive-action gates; use `on_failure="ignore"` only for non-critical telemetry/logging hooks.
 
 - **M03: A, C** — **Domain 1 · Agents and Workflows (Hook Exit Code `2` & Lifecycle)**
-  - **Why Correct:** Returning exit code `2` from a Claude Code hook blocks the action and feeds the hook's `stderr` message back to Claude for self-correction (A), while `PreToolUse` runs before execution to prevent bad writes and `PostToolUse` runs after execution for linting/validation (C).
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Returning exit code `2` from a Claude Code hook blocks the action and feeds the hook's `stderr` message back to Claude for self-correction (A), while `PreToolUse` runs before execution to prevent bad writes and `PostToolUse` runs after execution for linting/validation (C).
+  - ❌ **Why Other Options Are Incorrect:**
     - **B:** Returning exit code `1` is a non-blocking warning/error signal and does not revoke `Write` or `Edit` permissions.
     - **D:** Hooks execute deterministically on matching tool events regardless of the `output_config.effort` setting.
-  - **When to Pick Which (Exam Hint):** Use exit code `2` + `stderr` in `PreToolUse` hooks to block and guide Claude; use `PostToolUse` hooks to run formatters or test suites after edits.
+  - 💡 **When to Pick Which (Exam Hint):** Use exit code `2` + `stderr` in `PreToolUse` hooks to block and guide Claude; use `PostToolUse` hooks to run formatters or test suites after edits.
 
 - **M04: B** — **Domain 1 · Agents and Workflows (Subagent Isolation Anti-Pattern)**
-  - **Why Correct:** Dumping all 30 raw file contents into the parent orchestrator's `messages` history alongside the 400-token brief directly defeats subagent context isolation.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Dumping all 30 raw file contents into the parent orchestrator's `messages` history alongside the 400-token brief directly defeats subagent context isolation.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Using `claude-sonnet-5-5` for the worker subagent is a standard cost/latency optimization that preserves isolation.
     - **C:** Giving the subagent read-only tools follows least-privilege best practices without breaking isolation.
     - **D:** Bounding the subagent with `max_turns=12` prevents runaway loops without polluting the parent context.
-  - **When to Pick Which (Exam Hint):** Return only distilled summaries or structured findings from subagents to the orchestrator; never forward raw bulk tool outputs upward.
+  - 💡 **When to Pick Which (Exam Hint):** Return only distilled summaries or structured findings from subagents to the orchestrator; never forward raw bulk tool outputs upward.
 
 - **M05: C** — **Domain 1 · Agents and Workflows (Scripted Workflow vs. Autonomous Agent)**
-  - **Why Correct:** Fixed deterministic steps guarantee that all 14 accounting invariants run in exact order with minimal token cost and full auditability for a nightly zero-interaction job.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Fixed deterministic steps guarantee that all 14 accounting invariants run in exact order with minimal token cost and full auditability for a nightly zero-interaction job.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Autonomous agents can read CSV files via tools, so file access is not the differentiator.
     - **B:** Autonomous agents can emit structured JSON when configured, so JSON support is not the issue.
     - **D:** Scripted workflows still validate structured outputs (`output_config` / Pydantic) rather than bypassing validation.
-  - **When to Pick Which (Exam Hint):** Use a scripted deterministic workflow whenever step order and invariants are fixed; use an agent only when runtime inputs require dynamic branching.
+  - 💡 **When to Pick Which (Exam Hint):** Use a scripted deterministic workflow whenever step order and invariants are fixed; use an agent only when runtime inputs require dynamic branching.
 
 - **M06: D** — **Domain 1 · Agents and Workflows (Deterministic Loop-Termination Guard)**
-  - **Why Correct:** Tracking repeated identical `(tool_name, args)` signatures in the harness and terminating or injecting a forced-pivot message before `max_turns` is exhausted stops redundant `run_tests` loops deterministically.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Tracking repeated identical `(tool_name, args)` signatures in the harness and terminating or injecting a forced-pivot message before `max_turns` is exhausted stops redundant `run_tests` loops deterministically.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Raising `temperature` to `0.8` adds randomness without stopping identical repeated tool calls.
     - **B:** Adding `"Please don't repeat yourself"` to the user message is advisory and often ignored in deep tool loops.
     - **C:** Enabling `clear_tool_uses_20250919` while removing `max_turns` allows runaway tool loops without a hard turn cap.
-  - **When to Pick Which (Exam Hint):** Combine `max_turns` with repeated `(tool_name, args)` signature detection in every custom agent harness to catch stalled loops early.
+  - 💡 **When to Pick Which (Exam Hint):** Combine `max_turns` with repeated `(tool_name, args)` signature detection in every custom agent harness to catch stalled loops early.
 
 - **M07: A** — **Domain 2 · Applications and Integration (Headless CI Permission Modes)**
-  - **Why Correct:** `dontAsk` auto-denies any tool not explicitly pre-approved in `permissions.allow` without hanging on interactive prompts, whereas `bypassPermissions` skips all permission checks.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** `dontAsk` auto-denies any tool not explicitly pre-approved in `permissions.allow` without hanging on interactive prompts, whereas `bypassPermissions` skips all permission checks.
+  - ❌ **Why Other Options Are Incorrect:**
     - **B:** `bypassPermissions` allows all tools without checks rather than blocking them by default.
     - **C:** `plan` mode is read-only planning and never automatically runs `rm -rf`.
     - **D:** `default` mode attempts interactive prompts and hangs or fails in headless CI containers.
-  - **When to Pick Which (Exam Hint):** Use `dontAsk` with an explicit `permissions.allow` list in headless CI; reserve `bypassPermissions` strictly for fully isolated sandboxes with no secrets.
+  - 💡 **When to Pick Which (Exam Hint):** Use `dontAsk` with an explicit `permissions.allow` list in headless CI; reserve `bypassPermissions` strictly for fully isolated sandboxes with no secrets.
 
 - **M08: B** — **Domain 2 · Applications and Integration (Project `.mcp.json` Approval Boundary)**
-  - **Why Correct:** Claude Code prompts for explicit user approval before enabling new or modified project-scoped `.mcp.json` servers, protecting developers from malicious PRs.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Claude Code prompts for explicit user approval before enabling new or modified project-scoped `.mcp.json` servers, protecting developers from malicious PRs.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** `.mcp.json` stores plain server configuration JSON and does not encrypt URLs with SSH keys.
     - **C:** `.mcp.json` is supported in standard interactive sessions after user approval, not gated on `bypassPermissions`.
     - **D:** Project `.mcp.json` is a Claude Code workspace feature, not restricted to Microsoft Foundry.
-  - **When to Pick Which (Exam Hint):** Treat repo-checked `.mcp.json` changes as untrusted PR surface area; rely on Claude Code's explicit approval prompt locally and strict allow/deny policies in CI.
+  - 💡 **When to Pick Which (Exam Hint):** Treat repo-checked `.mcp.json` changes as untrusted PR surface area; rely on Claude Code's explicit approval prompt locally and strict allow/deny policies in CI.
 
 - **M09: C** — **Domain 2 · Applications and Integration (Incomplete SSE Stream Handling)**
-  - **Why Correct:** An SSE stream that emits an `error` event (`overloaded_error`) and closes without `message_stop` must be classified as incomplete (`is_complete=False`), triggering safe client notification or bounded retry rather than persisting partial output.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** An SSE stream that emits an `error` event (`overloaded_error`) and closes without `message_stop` must be classified as incomplete (`is_complete=False`), triggering safe client notification or bounded retry rather than persisting partial output.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Caching an incomplete partial response permanently corrupts downstream data.
     - **B:** `max_tokens` truncation arrives via `message_delta.delta.stop_reason`, not an `overloaded_error` event without `message_stop`.
     - **D:** `overloaded_error` is a transient `529` server-capacity error, not a `400` `strict: true` schema error.
-  - **When to Pick Which (Exam Hint):** Only treat a stream as complete when `message_stop` is received with no `error` event; retry `overloaded_error` streams with exponential backoff and jitter.
+  - 💡 **When to Pick Which (Exam Hint):** Only treat a stream as complete when `message_stop` is received with no `error` event; retry `overloaded_error` streams with exponential backoff and jitter.
 
 - **M10: D** — **Domain 2 · Applications and Integration (Bedrock vs. First-Party Parity)**
-  - **Why Correct:** Claude Managed Agents (`managed-agents-2026-04-01`) and the Anthropic Files API work on the first-party Anthropic API (`api.anthropic.com`) but are not available on Amazon Bedrock, requiring a self-hosted harness and inline/S3 document handling.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Claude Managed Agents (`managed-agents-2026-04-01`) and the Anthropic Files API work on the first-party Anthropic API (`api.anthropic.com`) but are not available on Amazon Bedrock, requiring a self-hosted harness and inline/S3 document handling.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** `messages.create()` with `tools` and `tool_choice="auto"` works identically on Bedrock.
     - **B:** `thinking={"type": "adaptive"}` with `output_config={"effort": "medium"}` is supported on `claude-opus-5-5` on Bedrock.
     - **C:** Streaming SSE `content_block_delta` events are supported on Bedrock.
-  - **When to Pick Which (Exam Hint):** Expect Bedrock/Vertex/Foundry to support core Messages API (`tools`, `adaptive` thinking, streaming), while Managed Agents and the Files API remain first-party exclusives.
+  - 💡 **When to Pick Which (Exam Hint):** Expect Bedrock/Vertex/Foundry to support core Messages API (`tools`, `adaptive` thinking, streaming), while Managed Agents and the Files API remain first-party exclusives.
 
 - **M11: A** — **Domain 2 · Applications and Integration (Files API Lifecycle Management)**
-  - **Why Correct:** `file_id` handles in the Anthropic Files API are not permanent database storage; you must manage file lifecycle explicitly by storing source artifacts in durable object storage and re-uploading or tracking `file_id` expiration/cleanup.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** `file_id` handles in the Anthropic Files API are not permanent database storage; you must manage file lifecycle explicitly by storing source artifacts in durable object storage and re-uploading or tracking `file_id` expiration/cleanup.
+  - ❌ **Why Other Options Are Incorrect:**
     - **B:** `AnthropicFoundry()` rejects the Anthropic Files API with HTTP `400` rather than offering permanent `file_id`s.
     - **C:** `CLAUDE.md` is a project instruction file and cannot store a 25-MB CSV dataset.
     - **D:** `cache_control` `ttl` controls prompt-cache lifetime, not Files API `file_id` retention.
-  - **When to Pick Which (Exam Hint):** Use the Files API to avoid re-uploading large assets across short-lived multi-turn first-party workflows, but always treat durable object storage (S3/GCS) as the source of truth.
+  - 💡 **When to Pick Which (Exam Hint):** Use the Files API to avoid re-uploading large assets across short-lived multi-turn first-party workflows, but always treat durable object storage (S3/GCS) as the source of truth.
 
 - **M12: B** — **Domain 2 · Applications and Integration (`CLAUDE.md` Hierarchical Loading)**
-  - **Why Correct:** Claude Code loads user/root `CLAUDE.md` files together with relevant subdirectory `CLAUDE.md` files (`packages/billing/CLAUDE.md`) hierarchically as files in that directory are accessed, with more specific local rules taking precedence on conflicts.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Claude Code loads user/root `CLAUDE.md` files together with relevant subdirectory `CLAUDE.md` files (`packages/billing/CLAUDE.md`) hierarchically as files in that directory are accessed, with more specific local rules taking precedence on conflicts.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Loading only `~/.claude/CLAUDE.md` ignores repository and subdirectory conventions.
     - **C:** Root `CLAUDE.md` is retained alongside `packages/billing/CLAUDE.md`, not discarded.
     - **D:** `/compact` summarizes conversation history and is unrelated to loading `CLAUDE.md` files.
-  - **When to Pick Which (Exam Hint):** Put org/repo-wide conventions in root `CLAUDE.md` and domain-specific package rules in subdirectory `CLAUDE.md` files so they load on demand without bloating every session.
+  - 💡 **When to Pick Which (Exam Hint):** Put org/repo-wide conventions in root `CLAUDE.md` and domain-specific package rules in subdirectory `CLAUDE.md` files so they load on demand without bloating every session.
 
 - **M13: C** — **Domain 2 · Applications and Integration (Foundry Agent Skills `400`)**
-  - **Why Correct:** Agent Skills (`skills-2025-10-02`) are excluded on Microsoft Foundry and return HTTP `400`, so you must inline the procedural instructions into the `system` prompt or `CLAUDE.md` instead.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Agent Skills (`skills-2025-10-02`) are excluded on Microsoft Foundry and return HTTP `400`, so you must inline the procedural instructions into the `system` prompt or `CLAUDE.md` instead.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** `AnthropicFoundry()` supports `5.x` and `4.6+` models, not only `claude-haiku-4-5`.
     - **B:** Beta headers are not passed inside the `system` prompt on Foundry.
     - **D:** `AnthropicFoundry()` supports `thinking={"type": "adaptive"}`, and `skills-2025-10-02` fails regardless of `thinking`.
-  - **When to Pick Which (Exam Hint):** Remember Foundry's two `400` exclusions: Files API and Agent Skills; inline Skill instructions into prompts/tools when deploying to Foundry.
+  - 💡 **When to Pick Which (Exam Hint):** Remember Foundry's two `400` exclusions: Files API and Agent Skills; inline Skill instructions into prompts/tools when deploying to Foundry.
 
 - **M14: D** — **Domain 3 · Claude Code (Skill `context: fork` Isolation)**
-  - **Why Correct:** Setting `context: fork` in the Skill's YAML frontmatter runs `/security-audit` in an isolated subagent context and returns only the distilled result to the main coding session.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Setting `context: fork` in the Skill's YAML frontmatter runs `/security-audit` in an isolated subagent context and returns only the distilled result to the main coding session.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** `effort: "low"` reduces thinking depth without isolating file reads from the main context window.
     - **B:** `permissionMode: "bypassPermissions"` disables tool prompts rather than forking context.
     - **C:** `output_format: "json"` formats CLI output rather than isolating Skill execution in a subagent.
-  - **When to Pick Which (Exam Hint):** Add `context: fork` to any Skill that performs heavy file exploration or compliance auditing so raw reads stay out of the main session.
+  - 💡 **When to Pick Which (Exam Hint):** Add `context: fork` to any Skill that performs heavy file exploration or compliance auditing so raw reads stay out of the main session.
 
 - **M15: B, D** — **Domain 3 · Claude Code (Policy Deny + `PostToolUse` Formatter)**
-  - **Why Correct:** Enterprise Managed Policy `permissions.deny` (or a `PreToolUse` hook) blocks `Bash(curl *)` deterministically (B), while a `PostToolUse` hook matching `Write|Edit` runs `ruff format` automatically on modified `.py` files (D).
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Enterprise Managed Policy `permissions.deny` (or a `PreToolUse` hook) blocks `Bash(curl *)` deterministically (B), while a `PostToolUse` hook matching `Write|Edit` runs `ruff format` automatically on modified `.py` files (D).
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Asking developers in Slack relies on human memory and provides zero deterministic enforcement.
     - **C:** A `CLAUDE.md` note without hooks or permissions is advisory and cannot block `curl` or run `ruff format` automatically.
-  - **When to Pick Which (Exam Hint):** Use Managed Policy `deny` / `PreToolUse` for security blocks and `PostToolUse` (`Write|Edit`) for automatic formatting/linting; never rely on `CLAUDE.md` alone for enforcement.
+  - 💡 **When to Pick Which (Exam Hint):** Use Managed Policy `deny` / `PreToolUse` for security blocks and `PostToolUse` (`Write|Edit`) for automatic formatting/linting; never rely on `CLAUDE.md` alone for enforcement.
 
 - **M16: A** — **Domain 3 · Claude Code (`--worktree` Parallel Isolation)**
-  - **Why Correct:** `claude --worktree` (or `-w`) creates an isolated Git worktree for the Claude Code session so you can run a long-running refactor concurrently without stashing or disturbing your hotfix working tree.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** `claude --worktree` (or `-w`) creates an isolated Git worktree for the Claude Code session so you can run a long-running refactor concurrently without stashing or disturbing your hotfix working tree.
+  - ❌ **Why Other Options Are Incorrect:**
     - **B:** `/clear` clears conversation context in the current directory rather than creating a separate Git worktree.
     - **C:** `--output-format stream-json` controls headless JSON streaming output, not Git worktree isolation.
     - **D:** `/init --fork` is not a valid flag combination for creating a Git worktree.
-  - **When to Pick Which (Exam Hint):** Use `claude --worktree` (`-w`) for parallel branch/file isolation on disk; use `/clear` for conversation-context resets and `context: fork` for subagent Skill isolation.
+  - 💡 **When to Pick Which (Exam Hint):** Use `claude --worktree` (`-w`) for parallel branch/file isolation on disk; use `/clear` for conversation-context resets and `context: fork` for subagent Skill isolation.
 
 - **M17: C** — **Domain 4 · Eval, Testing, and Debugging (Verbosity Bias Mitigation)**
-  - **Why Correct:** Rewarding 600-word answers over accurate 80-word answers is verbosity (length) bias, mitigated by penalizing unnecessary length in the rubric, grading against explicit factual checklists/conciseness criteria, and calibrating against human-labeled golden examples.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Rewarding 600-word answers over accurate 80-word answers is verbosity (length) bias, mitigated by penalizing unnecessary length in the rubric, grading against explicit factual checklists/conciseness criteria, and calibrating against human-labeled golden examples.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Position bias occurs in pairwise A/B comparisons favoring the first or second slot, not single-response length preference.
     - **B:** Setting `temperature=0.0` and increasing `max_retries` does not correct verbosity bias in the judge's grading rubric.
     - **D:** Prompt-cache token floors (`512`) affect billing, not LLM-as-judge scoring bias.
-  - **When to Pick Which (Exam Hint):** Mitigate verbosity bias with factual checklists + human-calibrated conciseness rubrics; mitigate position bias in pairwise evals by swapping A/B order.
+  - 💡 **When to Pick Which (Exam Hint):** Mitigate verbosity bias with factual checklists + human-calibrated conciseness rubrics; mitigate position bias in pairwise evals by swapping A/B order.
 
 - **M18: B** — **Domain 4 · Eval, Testing, and Debugging (Fresh-Instance Review)**
-  - **Why Correct:** A fresh-instance review uses a separate, clean-context reviewer session or subagent with no prior generation history, eliminating confirmation bias from the author's reasoning trace.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** A fresh-instance review uses a separate, clean-context reviewer session or subagent with no prior generation history, eliminating confirmation bias from the author's reasoning trace.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Increasing `max_tokens` in the same session keeps the author's biased reasoning trace intact.
     - **C:** Lowering `effort` to `"low"` weakens review depth without removing same-session confirmation bias.
     - **D:** Disabling `PostToolUse` hooks removes automated checks rather than fixing confirmation bias.
-  - **When to Pick Which (Exam Hint):** Always run code/architecture reviews in a fresh, clean-context instance rather than asking the generating session to critique its own work.
+  - 💡 **When to Pick Which (Exam Hint):** Always run code/architecture reviews in a fresh, clean-context instance rather than asking the generating session to critique its own work.
 
 - **M19: D** — **Domain 4 · Eval, Testing, and Debugging (Over-Triggering Refusals)**
-  - **Why Correct:** Refusing benign password-reset help whenever `"hack"` appears is an over-triggering refusal caused by overly broad keyword-based safety rules in the system prompt, fixed by intent-based examples and regression tests.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Refusing benign password-reset help whenever `"hack"` appears is an over-triggering refusal caused by overly broad keyword-based safety rules in the system prompt, fixed by intent-based examples and regression tests.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Streaming `message_delta` parsing handles SSE termination, not content refusal decisions.
     - **B:** `strict: true` JSON schema validation enforces structure, not keyword refusal triggers.
     - **C:** `CLAUDE.md` file permissions do not cause keyword-based customer-support refusals.
-  - **When to Pick Which (Exam Hint):** When benign queries trigger refusals on sensitive keywords, replace keyword bans with intent-based examples (distinguishing victim recovery from attack assistance) and add regression cases.
+  - 💡 **When to Pick Which (Exam Hint):** When benign queries trigger refusals on sensitive keywords, replace keyword bans with intent-based examples (distinguishing victim recovery from attack assistance) and add regression cases.
 
 - **M20: A** — **Domain 5 · Model Selection and Optimization (`claude-sonnet-4-6` Cache Floor)**
-  - **Why Correct:** `claude-sonnet-4-6` enforces a `1,024`-token minimum cache floor, so a `900`-token `system` prompt (with no tools) never activates caching, whereas `5.5` models have a `512`-token floor.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** `claude-sonnet-4-6` enforces a `1,024`-token minimum cache floor, so a `900`-token `system` prompt (with no tools) never activates caching, whereas `5.5` models have a `512`-token floor.
+  - ❌ **Why Other Options Are Incorrect:**
     - **B:** `4,096` tokens is the floor for `haiku-4-5`, `opus-4-5`, and `opus-4-6`, not `sonnet-4-6`.
     - **C:** Prompt caching does not require `thinking={"type": "adaptive"}`.
     - **D:** `cache_control` is explicitly supported on `system` blocks (in `Tools -> System -> Messages` order).
-  - **When to Pick Which (Exam Hint):** Always match prefix size to the model's cache floor: `512` (`5.x`), `1,024` (`sonnet-4-6`/`4-8`), `2,048` (`opus-4-7`), `4,096` (`haiku-4-5`/`opus-4-5`/`4-6`).
+  - 💡 **When to Pick Which (Exam Hint):** Always match prefix size to the model's cache floor: `512` (`5.x`), `1,024` (`sonnet-4-6`/`4-8`), `2,048` (`opus-4-7`), `4,096` (`haiku-4-5`/`opus-4-5`/`4-6`).
 
 - **M21: C** — **Domain 5 · Model Selection and Optimization (Batches + Avoiding Haiku 5x Cliff)**
-  - **Why Correct:** Running `claude-haiku-5-5` (or `claude-sonnet-5-5` if complex) via the Message Batches API (`50%` discount, <24h SLA) while keeping each 400-token email request well below Haiku's `100K` input-token pricing cliff minimizes cost cleanly.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Running `claude-haiku-5-5` (or `claude-sonnet-5-5` if complex) via the Message Batches API (`50%` discount, <24h SLA) while keeping each 400-token email request well below Haiku's `100K` input-token pricing cliff minimizes cost cleanly.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** `claude-opus-5-5` via synchronous `messages.create()` with `effort="max"` is orders of magnitude too expensive for 200,000 short emails.
     - **B:** Combining emails into 150,000-token mega-prompts on `claude-haiku-5-5` triggers the `5x` >100K input pricing cliff and mixes unrelated records.
     - **D:** Streaming SSE with `claude-sonnet-5-5` and `effort="high"` pays full real-time Sonnet pricing instead of the 50% batch discount on Haiku.
-  - **When to Pick Which (Exam Hint):** Combine `claude-haiku-5-5` + Message Batches API for bulk overnight extraction, and keep every Haiku request `< 100K` input tokens to avoid the `5x` cliff.
+  - 💡 **When to Pick Which (Exam Hint):** Combine `claude-haiku-5-5` + Message Batches API for bulk overnight extraction, and keep every Haiku request `< 100K` input tokens to avoid the `5x` cliff.
 
 - **M22: B** — **Domain 5 · Model Selection and Optimization (Reducing Adaptive Thinking Latency)**
-  - **Why Correct:** Lowering `output_config={"effort": "low"}` reduces adaptive thinking overhead on simple intent routing while preserving API compatibility, provided you validate accuracy against the golden set first.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Lowering `output_config={"effort": "low"}` reduces adaptive thinking overhead on simple intent routing while preserving API compatibility, provided you validate accuracy against the golden set first.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Setting `budget_tokens=0` returns HTTP `400` because `claude-sonnet-5-5` rejects `budget_tokens`.
     - **C:** `stream=False` buffers the full response and increases time-to-first-token rather than doubling GPU speed.
     - **D:** Adding an assistant prefill message returns HTTP `400` on `claude-sonnet-5-5`.
-  - **When to Pick Which (Exam Hint):** Tune `output_config.effort` (`"low"` -> `"medium"` -> `"high"` -> `"max"`) to balance latency vs. reasoning depth on `4.7+`/`5.x`, and downshift to `haiku-5-5` if `effort="low"` on Sonnet is still too slow.
+  - 💡 **When to Pick Which (Exam Hint):** Tune `output_config.effort` (`"low"` -> `"medium"` -> `"high"` -> `"max"`) to balance latency vs. reasoning depth on `4.7+`/`5.x`, and downshift to `haiku-5-5` if `effort="low"` on Sonnet is still too slow.
 
 - **M23: D** — **Domain 5 · Model Selection and Optimization (Canonical Cache Prefix Order)**
-  - **Why Correct:** The canonical prompt-cache prefix order is `Tools -> System -> Messages`, with `cache_control` breakpoints placed after the static `Tools` block and after the weekly-changing `System` block (leaving per-request `Messages` uncached).
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** The canonical prompt-cache prefix order is `Tools -> System -> Messages`, with `cache_control` breakpoints placed after the static `Tools` block and after the weekly-changing `System` block (leaving per-request `Messages` uncached).
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** `Messages -> System -> Tools` violates canonical prefix ordering, and placing a breakpoint after `Messages` fails to reuse static/weekly prefixes.
     - **B:** `System -> Messages -> Tools` places dynamic `Messages` before `Tools`, invalidating the `Tools` prefix on every turn.
     - **C:** `Tools -> Messages -> System` with no breakpoints disables prefix caching altogether.
-  - **When to Pick Which (Exam Hint):** Always order cacheable segments `Tools -> System -> Messages` from least-frequently changing to most-frequently changing, placing breakpoints at cadence boundaries.
+  - 💡 **When to Pick Which (Exam Hint):** Always order cacheable segments `Tools -> System -> Messages` from least-frequently changing to most-frequently changing, placing breakpoints at cadence boundaries.
 
 - **M24: A, D** — **Domain 6 · Prompt and Context Engineering (Schema-Embedded Citations & Grounding)**
-  - **Why Correct:** Using `output_config={"format": ...}` (or `.parse()`) with a strict schema containing `verbatim_quote` and `clause_id` avoids the `400` Citations conflict (A), while instructing Claude to quote verbatim from `<document>` tags or output `"NOT_FOUND"` verified by deterministic substring checks prevents invented clauses (D).
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Using `output_config={"format": ...}` (or `.parse()`) with a strict schema containing `verbatim_quote` and `clause_id` avoids the `400` Citations conflict (A), while instructing Claude to quote verbatim from `<document>` tags or output `"NOT_FOUND"` verified by deterministic substring checks prevents invented clauses (D).
+  - ❌ **Why Other Options Are Incorrect:**
     - **B:** Combining `output_config.format` and `citations={"enabled": True}` in the same request returns HTTP `400`.
     - **C:** Trailing assistant prefill returns HTTP `400` on `claude-sonnet-5-5`.
-  - **When to Pick Which (Exam Hint):** When you need both strict JSON and verifiable quotes in a single call, embed `verbatim_quote` in `output_config.format` and verify substrings in Python; use a two-step pipeline only if native API `citations` blocks are required.
+  - 💡 **When to Pick Which (Exam Hint):** When you need both strict JSON and verifiable quotes in a single call, embed `verbatim_quote` in `output_config.format` and verify substrings in Python; use a two-step pipeline only if native API `citations` blocks are required.
 
 - **M25: C** — **Domain 6 · Prompt and Context Engineering (Tool-Output Pruning Compatibility)**
-  - **Why Correct:** `clear_tool_uses_20250919` works under `context-management-2025-06-27` to prune stale `Read` tool outputs (or you can use `compact-2026-09-04` at milestones / start a fresh session).
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** `clear_tool_uses_20250919` works under `context-management-2025-06-27` to prune stale `Read` tool outputs (or you can use `compact-2026-09-04` at milestones / start a fresh session).
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Combining `compact-2026-01-12` and `context-management-2025-06-27` in the same request is incompatible and returns `400`.
     - **B:** Raising `max_tokens` to `200000` adjusts the output cap, not the accumulated input context from 50 old `Read` results.
     - **D:** Turning off `system` prompts strips core instructions without clearing stale tool outputs.
-  - **When to Pick Which (Exam Hint):** Use `clear_tool_uses_20250919` (`context-management-2025-06-27`) to prune old tool outputs cleanly; never combine `context-management-2025-06-27` with `compact-2026-01-12`.
+  - 💡 **When to Pick Which (Exam Hint):** Use `clear_tool_uses_20250919` (`context-management-2025-06-27`) to prune old tool outputs cleanly; never combine `context-management-2025-06-27` with `compact-2026-01-12`.
 
 - **M26: B** — **Domain 6 · Prompt and Context Engineering (Defensive Fallback Parsing)**
-  - **Why Correct:** Stripping optional markdown code fences, extracting the JSON object, parsing with `json.loads()` inside `try/except`, and validating against the Pydantic schema safely handles legacy free-text fallbacks.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Stripping optional markdown code fences, extracting the JSON object, parsing with `json.loads()` inside `try/except`, and validating against the Pydantic schema safely handles legacy free-text fallbacks.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** `ast.literal_eval()` fails on valid JSON booleans (`true`/`false`/`null`) and markdown fences.
     - **C:** Retrying 10 times with `temperature=0.8` wastes tokens and latency without guaranteeing valid JSON.
     - **D:** `str.replace("'", '"')` corrupts valid apostrophes inside string values and produces broken JSON.
-  - **When to Pick Which (Exam Hint):** Use `output_config.format` / `.parse()` on primary calls, and wrap any legacy fallback in fence-stripping + `json.loads()` `try/except` + Pydantic validation.
+  - 💡 **When to Pick Which (Exam Hint):** Use `output_config.format` / `.parse()` on primary calls, and wrap any legacy fallback in fence-stripping + `json.loads()` `try/except` + Pydantic validation.
 
 - **M27: A** — **Domain 6 · Prompt and Context Engineering (Fresh Session vs. Compaction)**
-  - **Why Correct:** Start a fresh session when pivoting to an unrelated task/repository, when context is poisoned by failed dead-end attempts, or when accumulated instructions/assumptions no longer apply.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Start a fresh session when pivoting to an unrelated task/repository, when context is poisoned by failed dead-end attempts, or when accumulated instructions/assumptions no longer apply.
+  - ❌ **Why Other Options Are Incorrect:**
     - **B:** Starting a fresh session after every `Read` call destroys working memory needed for multi-step coding.
     - **C:** Compaction summarizes prior context, which is harmful when switching to an unrelated task or recovering from poisoned dead ends regardless of `compact-2026-09-04` availability.
     - **D:** `cache_read_input_tokens > 0` means prompt caching is saving money, which is desirable rather than a reason to reset.
-  - **When to Pick Which (Exam Hint):** Use `/clear` (fresh session) on task switches or poisoned context; use compaction (`compact-2026-09-04` or `/compact`) when continuing the same long-running task.
+  - 💡 **When to Pick Which (Exam Hint):** Use `/clear` (fresh session) on task switches or poisoned context; use compaction (`compact-2026-09-04` or `/compact`) when continuing the same long-running task.
 
 - **M28: D** — **Domain 6 · Prompt and Context Engineering (Multi-Chunk RAG Grounding)**
-  - **Why Correct:** Grounding claims strictly in `<doc>` sources, citing each chunk's `id`, surfacing conflicts explicitly, and returning `"not found"` when no chunk supports the answer prevents silent synthesis hallucinations.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Grounding claims strictly in `<doc>` sources, citing each chunk's `id`, surfacing conflicts explicitly, and returning `"not found"` when no chunk supports the answer prevents silent synthesis hallucinations.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Guessing missing dates and silently picking the first chunk produces ungrounded hallucinations and hides conflicts.
     - **B:** Falling back to pretraining knowledge bypasses the retrieved RAG evidence completely.
     - **C:** Combining `citations={"enabled": True}` with `output_config={"format": ...}` in one call returns HTTP `400`.
-  - **When to Pick Which (Exam Hint):** In multi-chunk RAG prompts, always require explicit `<doc id="...">` citations, conflict reporting, and `"not found"` fallback when evidence is absent.
+  - 💡 **When to Pick Which (Exam Hint):** In multi-chunk RAG prompts, always require explicit `<doc id="...">` citations, conflict reporting, and `"not found"` fallback when evidence is absent.
 
 - **M29: C** — **Domain 7 · Security and Safety (CI Secret Isolation for Untrusted Repos)**
-  - **Why Correct:** Restricting CI credentials to minimal scoped tokens inside an isolated sandboxed container and running with `dontAsk` + strict `permissions.allow` and Enterprise/CI `permissions.deny` rules prevents untrusted PRs from exfiltrating secrets.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Restricting CI credentials to minimal scoped tokens inside an isolated sandboxed container and running with `dontAsk` + strict `permissions.allow` and Enterprise/CI `permissions.deny` rules prevents untrusted PRs from exfiltrating secrets.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Running CI with `bypassPermissions` and AWS admin credentials lets a malicious `CLAUDE.md` or `.mcp.json` exfiltrate admin keys.
     - **B:** Auto-trusting `.mcp.json` in CI lets an untrusted PR connect Claude to an attacker-controlled MCP server.
     - **D:** Storing production secrets in `.claude/settings.local.json` places secrets inside the workspace where tools can read them.
-  - **When to Pick Which (Exam Hint):** Never combine `bypassPermissions` or broad cloud credentials with untrusted PRs in CI; always use `dontAsk` + minimal scoped tokens + sandboxed containers.
+  - 💡 **When to Pick Which (Exam Hint):** Never combine `bypassPermissions` or broad cloud credentials with untrusted PRs in CI; always use `dontAsk` + minimal scoped tokens + sandboxed containers.
 
 - **M30: B, C** — **Domain 7 · Security and Safety (Proxy Isolation & Backend Tenant Auth)**
-  - **Why Correct:** Routing all Anthropic API calls through a server-side proxy using workspace-scoped keys keeps credentials off clients (B), while enforcing tenant authorization and deterministic `PreToolUse` / backend validation on billing MCP calls prevents cross-tenant data leaks (C).
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Routing all Anthropic API calls through a server-side proxy using workspace-scoped keys keeps credentials off clients (B), while enforcing tenant authorization and deterministic `PreToolUse` / backend validation on billing MCP calls prevents cross-tenant data leaks (C).
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Embedding `ANTHROPIC_API_KEY` in a React frontend exposes the key publicly to every browser user.
     - **D:** Giving every tenant an `sk-ant-admin-...` key grants organization-wide admin control to untrusted end users.
-  - **When to Pick Which (Exam Hint):** Always enforce tenant isolation and authorization in backend/MCP code and `PreToolUse` hooks—never rely on prompt instructions to guard multi-tenant boundaries.
+  - 💡 **When to Pick Which (Exam Hint):** Always enforce tenant isolation and authorization in backend/MCP code and `PreToolUse` hooks—never rely on prompt instructions to guard multi-tenant boundaries.
 
 - **M31: A** — **Domain 7 · Security and Safety (Public Repo Key-Leak Response)**
-  - **Why Correct:** Immediately revoking/rotating the leaked key in the Anthropic Console, auditing workspace usage logs for unauthorized spend, and moving secrets to a server-side secret manager with pre-commit scanning stops active abuse and prevents recurrence.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Immediately revoking/rotating the leaked key in the Anthropic Console, auditing workspace usage logs for unauthorized spend, and moving secrets to a server-side secret manager with pre-commit scanning stops active abuse and prevents recurrence.
+  - ❌ **Why Other Options Are Incorrect:**
     - **B:** Rewriting Git history does not invalidate a key already scraped from a public GitHub repo within seconds of push.
     - **C:** Lowering the rate limit while keeping the leaked key active still allows unauthorized callers to consume spend.
     - **D:** Renaming the environment variable does not revoke the exposed key value.
-  - **When to Pick Which (Exam Hint):** Treat any public key commit as permanently compromised: revoke/rotate first, audit spend logs second, and add secret-manager + pre-commit scanning.
+  - 💡 **When to Pick Which (Exam Hint):** Treat any public key commit as permanently compromised: revoke/rotate first, audit spend logs second, and add secret-manager + pre-commit scanning.
 
 - **M32: D** — **Domain 8 · Tools and MCP (Date Format Disambiguation & `is_error`)**
-  - **Why Correct:** Documenting the exact `YYYY-MM-DD` format and example in the parameter description, enforcing a strict schema/validation, and returning an `is_error=True` structured error showing the expected format fixes `"last week"` argument errors cleanly.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Documenting the exact `YYYY-MM-DD` format and example in the parameter description, enforcing a strict schema/validation, and returning an `is_error=True` structured error showing the expected format fixes `"last week"` argument errors cleanly.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Removing `start_date` and guessing the range on the server silently returns metrics for the wrong dates.
     - **B:** Setting `tool_choice="none"` disables all tool calls instead of fixing date formatting.
     - **C:** Upgrading to `claude-opus-5-5` with `effort="high"` adds cost without fixing the missing `YYYY-MM-DD` schema format or `is_error=True` guidance.
-  - **When to Pick Which (Exam Hint):** Pair concrete format examples in parameter descriptions with structured `is_error=True` recovery hints whenever Claude passes natural-language values instead of structured formats.
+  - 💡 **When to Pick Which (Exam Hint):** Pair concrete format examples in parameter descriptions with structured `is_error=True` recovery hints whenever Claude passes natural-language values instead of structured formats.
 
 - **M33: B** — **Domain 8 · Tools and MCP (Enterprise Shared MCP Transport)**
-  - **Why Correct:** MCP `2026-07-28` recommends Streamable HTTP (`MCPServer` / `streamable_http_client`) with OAuth 2.1 (`RFC 8707`/`9207`) and `Origin` header validation for shared remote enterprise MCP servers.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** MCP `2026-07-28` recommends Streamable HTTP (`MCPServer` / `streamable_http_client`) with OAuth 2.1 (`RFC 8707`/`9207`) and `Origin` header validation for shared remote enterprise MCP servers.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** Piping unauthenticated `stdio` over SSH tunnels does not scale cleanly or enforce OAuth 2.1 across 200 web/desktop users.
     - **C:** `FastMCP` / `streamablehttp_client` are legacy `1.x` names, and static passwords in URL query strings leak in logs.
     - **D:** Legacy SSE over unauthenticated HTTP with shared workspace keys violates MCP `2026-07-28` Streamable HTTP and OAuth 2.1 standards.
-  - **When to Pick Which (Exam Hint):** Use `MCPServer` + `streamable_http_client` + OAuth 2.1 + `Origin` checks for shared remote servers; use `stdio` only for local single-user tools.
+  - 💡 **When to Pick Which (Exam Hint):** Use `MCPServer` + `streamable_http_client` + OAuth 2.1 + `Origin` checks for shared remote servers; use `stdio` only for local single-user tools.
 
 - **M34: C** — **Domain 8 · Tools and MCP (Stateful Multi-Client Capability Selection)**
-  - **Why Correct:** Calling a live, stateful internal inventory database with per-user OAuth permissions across multiple client apps is the exact role of an **MCP Server** exposing read/write tools with OAuth 2.1 authentication.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Calling a live, stateful internal inventory database with per-user OAuth permissions across multiple client apps is the exact role of an **MCP Server** exposing read/write tools with OAuth 2.1 authentication.
+  - ❌ **Why Other Options Are Incorrect:**
     - **A:** A `Rules` markdown file only provides static coding instructions and cannot execute stateful database calls.
     - **B:** A `SKILL.md` file with hardcoded SQL credentials is insecure and cannot act as a live per-user OAuth server.
     - **D:** A `PostToolUse` hook runs after a tool executes rather than serving as a shared multi-client database connector.
-  - **When to Pick Which (Exam Hint):** Choose an **MCP Server** for shared, live external I/O with per-user auth; choose a **Skill** for pure procedural checklists; choose a **Hook** for deterministic harness-level gates.
+  - 💡 **When to Pick Which (Exam Hint):** Choose an **MCP Server** for shared, live external I/O with per-user auth; choose a **Skill** for pure procedural checklists; choose a **Hook** for deterministic harness-level gates.
 
 - **M35: A** — **Domain 8 · Tools and MCP (Payload Shaping & Drill-Down)**
-  - **Why Correct:** Shaping `list_deployments` on the server to return only summary fields (name, status, image tag, timestamp, error message) and offering an optional `get_deployment_detail(id)` tool for drill-down eliminates the 150-KB context blow-up.
-  - **Why Other Options Are Incorrect:**
+  - ✅ **Why Correct:** Shaping `list_deployments` on the server to return only summary fields (name, status, image tag, timestamp, error message) and offering an optional `get_deployment_detail(id)` tool for drill-down eliminates the 150-KB context blow-up.
+  - ❌ **Why Other Options Are Incorrect:**
     - **B:** Increasing `output_config.effort` to `"max"` adds thinking tokens without shrinking the 150-KB YAML tool responses.
     - **C:** Adding `cache_control` to dynamic pod YAML lines is invalid and does not prevent context exhaustion.
     - **D:** Switching from `MCPServer` to `stdio` changes transport without reducing the 150-KB payload size.
-  - **When to Pick Which (Exam Hint):** Shape list/search tool responses to minimal summary fields and provide a separate `get_*_detail(id)` tool whenever raw API objects exceed a few kilobytes.
+  - 💡 **When to Pick Which (Exam Hint):** Shape list/search tool responses to minimal summary fields and provide a separate `get_*_detail(id)` tool whenever raw API objects exceed a few kilobytes.
