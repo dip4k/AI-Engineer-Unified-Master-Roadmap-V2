@@ -69,17 +69,17 @@ Always climb the complexity ladder from lowest operational tax to highest:
 
 ```mermaid
 flowchart TD
-    START["Start: Task Fails Baseline Eval"] --> Q1{"Prompting + Caching Meets SLA?"}
-    Q1 -->|"Yes"| P["Use Prompting + Caching (M02/M03)"]
-    Q1 -->|"No"| Q2{"Needs Live, Private, or ACL Facts?"}
-    Q2 -->|"Yes, format OK"| RAG["Use RAG + Citations (M04)"]
-    Q2 -->|"Yes, format/latency fails"| HYB["Hybrid: RAG + Fine-Tuned Adapter"]
-    Q2 -->|"No (Behavior, Format, Distillation)"| Q3{"Single-Turn or Multi-Turn Agent?"}
-    Q3 -->|"Multi-Turn Tool Trajectory"| RFT["Managed Trajectory RFT (Bedrock / Foundry / RLVR)"]
-    Q3 -->|"Single-Turn"| Q4{"Have Verifiable Reward or Preference Pairs?"}
-    Q4 -->|"Demonstrations Only (>=100)"| SFT["SFT / LoRA / QLoRA (SFTTrainer)"]
-    Q4 -->|"Chosen/Rejected Pairs"| DPO["DPO (DPOTrainer, beta KL penalty)"]
-    Q4 -->|"Deterministic Verifier"| GRPO["GRPO / AsyncGRPO (Group-Normalized RL)"]
+    START["Start: Task Fails<br/>Baseline Eval"] --> Q1{"Prompting + Caching<br/>Meets SLA?"}
+    Q1 -->|"Yes"| P["Use Prompting +<br/>Caching (M02/M03)"]
+    Q1 -->|"No"| Q2{"Needs Live, Private,<br/>or ACL Facts?"}
+    Q2 -->|"Yes, format OK"| RAG["Use RAG +<br/>Citations (M04)"]
+    Q2 -->|"Yes, format or<br/>latency fails"| HYB["Hybrid: RAG +<br/>Fine-Tuned Adapter"]
+    Q2 -->|"No (Behavior,<br/>Format, Distill)"| Q3{"Single-Turn or<br/>Multi-Turn Agent?"}
+    Q3 -->|"Multi-Turn Tool<br/>Trajectory"| RFT["Managed Trajectory RFT<br/>(Bedrock / Foundry / RLVR)"]
+    Q3 -->|"Single-Turn"| Q4{"Have Verifiable Reward<br/>or Preference Pairs?"}
+    Q4 -->|"Demonstrations Only<br/>(>=100)"| SFT["SFT / LoRA / QLoRA<br/>(SFTTrainer)"]
+    Q4 -->|"Chosen/Rejected<br/>Pairs"| DPO["DPO (DPOTrainer,<br/>beta KL penalty)"]
+    Q4 -->|"Deterministic<br/>Verifier"| GRPO["GRPO / AsyncGRPO<br/>(Group-Normalized RL)"]
 ```
 
 1. **Prompting + Prompt Caching (`M02`/`M03`):** Start with few-shot examples and structured outputs. If your eval suite (`M07`) already clears `target_pass_rate`, do **not** fine-tune.
@@ -126,14 +126,14 @@ Before training or deploying open-weight models commercially, verify the exact l
 Instead of dedicating one GPU deployment per fine-tuned adapter, `vLLM` loads a single shared base model into GPU HBM and dynamically multiplexes LoRA adapters per request:
 
 ```mermaid
-flowchart LR
-    REQ1["Tenant A Request (LoRARequest: auto_v2)"] --> ROUTER["vLLM Router (--enable-lora)"]
-    REQ2["Tenant B Request (LoRARequest: dental_v1)"] --> ROUTER
-    CPU["CPU RAM Adapter Cache (--max-cpu-loras 10)"] -->|"Hot-Swap (/v1/load_lora_adapter)"| GPU_A["GPU HBM Active LoRA Slots (--max-loras 10)"]
-    ROUTER --> BASE["Shared 8B Base Model in GPU HBM (1x Footprint)"]
-    GPU_A --> SGMV["Batched SGMV / Punica Kernel (~5-15% overhead)"]
+flowchart TD
+    REQ1["Tenant A Request<br/>(LoRA: auto_v2)"] --> ROUTER["vLLM Router<br/>(--enable-lora)"]
+    REQ2["Tenant B Request<br/>(LoRA: dental_v1)"] --> ROUTER
+    CPU["CPU RAM Adapter Cache<br/>(--max-cpu-loras 10)"] -->|"Hot-Swap<br/>(/v1/load_lora_adapter)"| GPU_A["GPU HBM Active LoRA<br/>(--max-loras 10)"]
+    ROUTER --> BASE["Shared 8B Base Model<br/>in GPU HBM (1x)"]
+    GPU_A --> SGMV["Batched SGMV / Punica<br/>(~5-15% overhead)"]
     BASE --> SGMV
-    SGMV --> OUT["Per-Tenant Responses (~5x-10x GPU-hr savings)"]
+    SGMV --> OUT["Per-Tenant Responses<br/>(~5x-10x GPU savings)"]
 ```
 
 - **Launch flags:** `--enable-lora --max-loras 10 --max-lora-rank 16 --max-cpu-loras 10`

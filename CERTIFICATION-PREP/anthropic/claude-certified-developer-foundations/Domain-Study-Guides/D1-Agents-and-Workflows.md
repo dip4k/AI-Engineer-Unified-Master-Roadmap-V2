@@ -34,14 +34,14 @@ In a **workflow**, your application code defines the exact sequence of steps in 
 
 ```mermaid
 flowchart TD
-    REQ["New Task Requirement"] --> Q1{"Are steps known and fixed at design time?"}
-    Q1 -->|Yes| WF["Use Canonical Workflow Pattern (Code-Driven Control)"]
-    Q1 -->|No| Q2{"Are side effects reversible or guarded by approval?"}
+    REQ["New Task Requirement"] --> Q1{"Are steps known & fixed<br/>at design time?"}
+    Q1 -->|Yes| WF["Canonical Workflow<br/>(Code-Driven Control)"]
+    Q1 -->|No| Q2{"Are side effects reversible<br/>or approval-guarded?"}
     Q2 -->|Yes| AGT["Use Bounded Agent Loop"]
-    Q2 -->|No| HITL["Insert Human-in-the-Loop Gate Before Side Effect"]
-    AGT --> ENV{"Self-hosted infra or zero-ops sandbox needed?"}
-    ENV -->|"Custom VPC or Bedrock / Vertex / Foundry"| SELF["Self-Hosted Harness (claude-agent-sdk)"]
-    ENV -->|"First-party Anthropic managed sandbox"| CMA["Claude Managed Agents (managed-agents-2026-04-01)"]
+    Q2 -->|No| HITL["Insert HITL Gate<br/>Before Side Effect"]
+    AGT --> ENV{"Self-hosted infra or<br/>zero-ops sandbox?"}
+    ENV -->|"Custom VPC or<br/>Bedrock/Vertex/Foundry"| SELF["Self-Hosted Harness<br/>(claude-agent-sdk)"]
+    ENV -->|"First-party Anthropic<br/>managed sandbox"| CMA["Claude Managed Agents<br/>(2026-04-01)"]
 ```
 
 Notice the second fork in the diagram: **even when an autonomous agent is justified, you still have to choose where its loop runs.** If you need custom Virtual Private Cloud (`VPC`) networking, local filesystem access, or cloud-hosted inference on Bedrock, Vertex AI, or Microsoft Foundry, you run a self-hosted harness with `claude-agent-sdk`. If you are on the first-party Anthropic API and want zero-ops container sandboxing and session state, Claude Managed Agents (`managed-agents-2026-04-01`) handles that infrastructure for you.

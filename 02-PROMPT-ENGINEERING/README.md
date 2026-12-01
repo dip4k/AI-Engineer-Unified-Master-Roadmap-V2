@@ -68,8 +68,8 @@ Wallace et al. (*The Instruction Hierarchy*) formalize why models must prioritiz
 
 ```mermaid
 flowchart TD
-    S["Highest Trust: System / Developer Instructions (App policy, task rules)"] --> U["Medium Trust: User Messages (End-user request)"]
-    U --> T["Lowest Trust: Tool Outputs / Retrieved Docs (Escaped XML data)"]
+    S["Highest Trust:<br/>System / Developer Rules<br/>(App policy, task rules)"] --> U["Medium Trust:<br/>User Messages<br/>(End-user request)"]
+    U --> T["Lowest Trust:<br/>Tool Outputs & Docs<br/>(Escaped XML data)"]
 ```
 
 Provider APIs map this hierarchy differently:
@@ -116,11 +116,11 @@ When application-side Pydantic validation catches an unenforced constraint or cr
 ```mermaid
 stateDiagram-v2
     [*] --> Generate
-    Generate --> PydanticValidate: "Structured JSON emitted"
-    PydanticValidate --> Accepted: "Bounds and cross-field rules pass"
-    PydanticValidate --> RepairRetry: "Validation fails (attempts < max_repairs)"
-    RepairRetry --> Generate: "Append user-turn error feedback"
-    PydanticValidate --> Fallback: "Validation fails (attempts >= max_repairs)"
+    Generate --> PydanticValidate: "Structured JSON<br/>emitted"
+    PydanticValidate --> Accepted: "Bounds and rules<br/>pass"
+    PydanticValidate --> RepairRetry: "Validation fails<br/>(attempts < max)"
+    RepairRetry --> Generate: "Append user-turn<br/>error feedback"
+    PydanticValidate --> Fallback: "Validation fails<br/>(attempts >= max)"
     Accepted --> [*]
     Fallback --> [*]
 ```

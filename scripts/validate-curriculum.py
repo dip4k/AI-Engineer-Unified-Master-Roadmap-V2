@@ -328,8 +328,9 @@ def validate_curriculum(root: Path) -> tuple[list[str], dict[str, int]]:
                 f"CURRICULUM-MANIFEST.yaml: capstone has invalid status {capstone['status']!r}"
             )
 
-    # 3. Placeholder marker scan across Markdown files
+    # 3. Placeholder marker & GitHub-safe Mermaid scan across Markdown files
     md_scanned = 0
+    mermaid_checked = 0
     for md_file in sorted(root_resolved.rglob("*.md")):
         rel_parts = md_file.relative_to(root_resolved).parts
         rel_posix = md_file.relative_to(root_resolved).as_posix()
@@ -342,9 +343,8 @@ def validate_curriculum(root: Path) -> tuple[list[str], dict[str, int]]:
             continue
 
         md_scanned += 1
-        lines = strip_code_preserving_lines(
-            md_file.read_text(encoding="utf-8"), strip_inline=True
-        )
+        raw_text = md_file.read_text(encoding="utf-8")
+        lines = strip_code_preserving_lines(raw_text, strip_inline=True)
         for line_no, line in enumerate(lines, start=1):
             match = PLACEHOLDER_RE.search(line)
             if match:
@@ -352,12 +352,42 @@ def validate_curriculum(root: Path) -> tuple[list[str], dict[str, int]]:
                     f"{rel_posix}:{line_no}: forbidden placeholder marker {match.group(0)!r}"
                 )
 
+        mermaid_re = re.compile(r"```mermaid\r?\n(.*?)```", re.DOTALL)
+        for m in mermaid_re.finditer(raw_text):
+            mermaid_checked += 1
+            block = m.group(1)
+            block_line = raw_text[: m.start()].count("\n") + 1
+            block_lines = block.strip().splitlines()
+            header = block_lines[0].strip() if block_lines else ""
+            if header in ("flowchart LR", "graph LR"):
+                arrows = len(re.findall(r"-->|-.->|==>", block))
+                if arrows >= 4:
+                    errors.append(
+                        f"{rel_posix}:{block_line}: Mermaid '{header}' has {arrows} edges; use 'flowchart TD' for GitHub rendering"
+                    )
+            if re.search(r"%%\{init:.*theme", block, re.IGNORECASE | re.DOTALL):
+                errors.append(
+                    f"{rel_posix}:{block_line}: Mermaid block must not hardcode theme in %%{{init:...}}%%"
+                )
+            if re.search(r"<(div|span|b|i|font|p|strong|em)\b", block, re.IGNORECASE):
+                errors.append(
+                    f"{rel_posix}:{block_line}: Mermaid block contains forbidden HTML formatting tags (only <br/> is allowed)"
+                )
+            max_seg_limit = 45 if header == "sequenceDiagram" else 34
+            for qm in re.finditer(r'"([^"]+)"', block):
+                max_seg = max(len(seg) for seg in re.split(r"<br\s*/?>", qm.group(1)))
+                if max_seg > max_seg_limit:
+                    errors.append(
+                        f"{rel_posix}:{block_line}: Mermaid label line too long ({max_seg} > {max_seg_limit} chars) without <br/>: {qm.group(1)[:40]!r}"
+                    )
+
     stats = {
         "core_files_checked": core_checked,
         "modules_expected": len(REQUIRED_MODULE_IDS),
         "authored_modules_checked": authored_modules_checked,
         "certs_expected": len(REQUIRED_ANTHROPIC_CERTS),
         "md_files_scanned_for_placeholders": md_scanned,
+        "mermaid_diagrams_checked": mermaid_checked,
         "failures": len(errors),
     }
     return errors, stats
@@ -386,6 +416,7 @@ def main() -> int:
         f"authored_modules_checked={stats['authored_modules_checked']}, "
         f"certs_expected={stats['certs_expected']}, "
         f"md_scanned={stats['md_files_scanned_for_placeholders']}, "
+        f"mermaid_checked={stats['mermaid_diagrams_checked']}, "
         f"failures={stats['failures']}"
     )
     return 1 if errors else 0

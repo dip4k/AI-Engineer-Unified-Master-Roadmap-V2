@@ -40,19 +40,19 @@ In `CCAR-P`, most scenario questions test whether you can identify the **binding
 
 ```mermaid
 flowchart TD
-    Req["Enterprise Requirement & SLA"] --> Res{"Hard Cloud Boundary Residency?"}
-    Res -- "Yes (Bedrock / Vertex / Foundry)" --> Cloud["Cloud Marketplace Surface: Accept feature lag + own agent runtime"]
-    Res -- "No (ZDR / First-Party OK)" --> API["Anthropic API: Full feature parity + optional Managed Agents"]
-    Cloud --> Ret{"Corpus Size & Latency Budget"}
+    Req["Enterprise Requirement<br/>& SLA"] --> Res{"Hard Cloud Boundary<br/>Residency?"}
+    Res -- "Yes (Bedrock /<br/>Vertex / Foundry)" --> Cloud["Cloud Marketplace:<br/>Feature lag + own runtime"]
+    Res -- "No (ZDR /<br/>First-Party OK)" --> API["Anthropic API:<br/>Full parity + Managed Agents"]
+    Cloud --> Ret{"Corpus Size &<br/>Latency Budget"}
     API --> Ret
-    Ret -- "Fits in <=60% Window & Static" --> Full["Full-Corpus Context + Prompt Caching"]
-    Ret -- "Large Corpus or Tight SLA" --> RAG["Pre-Built Hybrid RAG + Contextual Retrieval"]
-    Ret -- "Dynamic Multi-Hop & Relaxed SLA" --> Agentic["Agentic Search with Tools"]
-    Full --> Gate{"Step Reversibility?"}
+    Ret -- "<=60% Window &<br/>Static Corpus" --> Full["Full-Corpus Context<br/>+ Prompt Caching"]
+    Ret -- "Large Corpus or<br/>Tight SLA" --> RAG["Pre-Built Hybrid RAG<br/>+ Contextual Retrieval"]
+    Ret -- "Dynamic Multi-Hop<br/>& Relaxed SLA" --> Agentic["Agentic Search<br/>with Tools"]
+    Full --> Gate{"Step<br/>Reversibility?"}
     RAG --> Gate
     Agentic --> Gate
-    Gate -- "Irreversible / High Stakes" --> HITL["Pre-Execution Human Approval Gate"]
-    Gate -- "Reversible or Constrainable" --> Auto["Deterministic Constraint + Audit Log"]
+    Gate -- "Irreversible /<br/>High Stakes" --> HITL["Pre-Execution Human<br/>Approval Gate"]
+    Gate -- "Reversible or<br/>Constrainable" --> Auto["Deterministic Constraint<br/>+ Audit Log"]
 ```
 
 ---

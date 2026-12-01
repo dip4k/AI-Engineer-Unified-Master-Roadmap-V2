@@ -36,13 +36,13 @@ Think of a production multi-agent system like an **operating system kernel manag
 
 ```mermaid
 flowchart TD
-    U["User Request"] --> S["Supervisor Agent (Router + Policy)"]
-    S -->|"Isolated Sub-task A"| W1["Worker 1 (Read-Only Research)"]
-    S -->|"Isolated Sub-task B"| W2["Worker 2 (Code / Tool Execution)"]
-    W1 -->|"Typed Result + Citations"| S
+    U["User Request"] --> S["Supervisor Agent<br/>(Router + Policy)"]
+    S -->|"Isolated Sub-task A"| W1["Worker 1<br/>(Read-Only Research)"]
+    S -->|"Isolated Sub-task B"| W2["Worker 2<br/>(Code / Tool Exec)"]
+    W1 -->|"Typed Result +<br/>Citations"| S
     W2 -->|"Typed Result + Diff"| S
-    S -->|"Checkpointed State"| DB["Durable Store (WAL / Postgres / Temporal)"]
-    S -->|"Irreversible Action"| H["Human-in-the-Loop (HITL) Approval Gate"]
+    S -->|"Checkpointed State"| DB["Durable Store<br/>(WAL / PG / Temporal)"]
+    S -->|"Irreversible Action"| H["HITL Approval Gate"]
 ```
 
 Why does this mental model prevent most production failures? Because it forces three non-negotiable boundaries:

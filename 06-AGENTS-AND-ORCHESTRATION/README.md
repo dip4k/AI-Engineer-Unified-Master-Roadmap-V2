@@ -74,13 +74,17 @@ Anthropic's *Building Effective Agents* draws a sharp boundary:
 The **5 composable workflow patterns**:
 1. **Prompt Chaining:** Decompose a task into sequential steps where each step's output feeds the next, separated by deterministic **gates** (e.g., `extract_claim_facts` -> `completeness_gate` -> `compute_reserve`).
 ```mermaid
-flowchart LR
-    IN["Claim Input"] --> S1["LLM: Extract Facts"] --> G{"Completeness Gate"} -->|Pass| S2["LLM: Compute Reserve"] --> OUT["Triage Result"]
+flowchart TD
+    IN["Claim Input"] --> S1["LLM: Extract Facts"]
+    S1 --> G{"Completeness Gate"}
+    G -->|Pass| S2["LLM: Compute Reserve"]
+    S2 --> OUT["Triage Result"]
 ```
 2. **Routing:** Classify an input and direct it to a specialized downstream handler (e.g., `auto_glass` <= `$1,500` -> `fast_track`; fraud indicators -> `siu_escalation`).
 ```mermaid
-flowchart LR
-    IN["Claim Input"] --> R{"LLM Router"} -->|auto_glass| FT["Fast-Track Handler"]
+flowchart TD
+    IN["Claim Input"] --> R{"LLM Router"}
+    R -->|auto_glass| FT["Fast-Track Handler"]
     R -->|standard| SA["Adjuster Handler"]
     R -->|fraud_flag| SIU["SIU Escalation"]
 ```
@@ -88,7 +92,7 @@ flowchart LR
    - *Sectioning:* Run independent subtasks concurrently (e.g., policy coverage check + prior claims history + document sufficiency) and aggregate results.
    - *Voting:* Run the same check multiple times (or across prompts) to reach a threshold decision on high-stakes classifications.
 ```mermaid
-flowchart LR
+flowchart TD
     IN["Claim Input"] --> P1["Coverage Check"]
     IN --> P2["Prior Claims History"]
     IN --> P3["Doc Sufficiency"]
@@ -98,18 +102,19 @@ flowchart LR
 ```
 4. **Orchestrator-Workers:** A central orchestrator dynamically breaks down an open-ended task, delegates subtasks to worker calls, and synthesizes their outputs (used when subtasks aren't known upfront, unlike fixed Sectioning).
 ```mermaid
-flowchart LR
+flowchart TD
     IN["Open-Ended Claim"] --> ORC["Orchestrator LLM"]
     ORC --> W1["Worker 1"]
     ORC --> W2["Worker 2"]
-    W1 --> SYN["Synthesize Final Report"]
+    W1 --> SYN["Synthesize Final<br/>Report"]
     W2 --> SYN
 ```
 5. **Evaluator-Optimizer:** One step generates a candidate output and a second step critiques it against explicit criteria in a **bounded** loop (`max_iterations`) until accepted.
 ```mermaid
-flowchart LR
-    IN["Claim Summary"] --> GEN["Generator LLM"] --> EVAL{"Evaluator LLM"}
-    EVAL -->|"Reject (iter < max)"| GEN
+flowchart TD
+    IN["Claim Summary"] --> GEN["Generator LLM"]
+    GEN --> EVAL{"Evaluator LLM"}
+    EVAL -->|"Reject<br/>(iter < max)"| GEN
     EVAL -->|"Accept"| OUT["Approved Summary"]
 ```
 
@@ -203,20 +208,20 @@ sequenceDiagram
     participant Caller
     participant Graph as "LangGraph StateGraph"
     participant Node as "approval_node"
-    participant PG as "PostgresSaver (thread_id)"
+    participant PG as "PostgresSaver<br/>(thread_id)"
 
     Caller->>Graph: "invoke(state, thread_id)"
     Graph->>Node: "Execute from line 1"
-    Node->>Node: "IdempotentSideEffectGuard.run_once()"
+    Node->>Node: "IdempotentSideEffectGuard<br/>.run_once()"
     Node->>Graph: "interrupt(payload)"
     Graph->>PG: "Save checkpoint (paused)"
     Graph-->>Caller: "Return interrupted state"
 
-    Caller->>Graph: "invoke(Command(resume=decision), thread_id)"
+    Caller->>Graph: "invoke(Command(resume),<br/>thread_id)"
     Graph->>PG: "Load checkpoint"
     Graph->>Node: "Re-execute node from line 1"
-    Node->>Node: "Guard skips duplicate pre-interrupt write"
-    Node->>Node: "interrupt() returns decision immediately"
+    Node->>Node: "Guard skips duplicate<br/>pre-interrupt write"
+    Node->>Node: "interrupt() returns<br/>decision immediately"
     Node-->>Graph: "Return approved state"
     Graph->>PG: "Save final checkpoint"
     Graph-->>Caller: "Return completed state"

@@ -36,15 +36,15 @@ A resilient Claude integration treats every response and error as a **typed sign
 
 ```mermaid
 flowchart TD
-    R["Claude API Response / Error"] --> C1{"HTTP 429 + enforced_spend_limit_reached?"}
-    C1 -->|"Yes"| A1["Trip Circuit Breaker & Page Billing Owner (No Retry)"]
-    C1 -->|"No"| C2{"HTTP 429 / 529 Transient?"}
-    C2 -->|"Yes"| A2["Exponential Backoff + Jitter / Cross-Region Fallback"]
-    C2 -->|"No"| C3{"stop_reason == max_tokens?"}
-    C3 -->|"Yes"| A3["Raise Output Budget or Chunk Request (No Identical Retry)"]
-    C3 -->|"No"| C4{"stop_reason == refusal?"}
-    C4 -->|"Yes"| A4["Route to Safety-Handling Path (No Retry)"]
-    C4 -->|"No"| A5["Normal Completion (end_turn / tool_use)"]
+    R["Claude API<br/>Response / Error"] --> C1{"HTTP 429 + enforced<br/>spend_limit_reached?"}
+    C1 -->|"Yes"| A1["Trip Circuit Breaker &<br/>Page Billing (No Retry)"]
+    C1 -->|"No"| C2{"HTTP 429 / 529<br/>Transient?"}
+    C2 -->|"Yes"| A2["Exp. Backoff + Jitter /<br/>Cross-Region Fallback"]
+    C2 -->|"No"| C3{"stop_reason ==<br/>max_tokens?"}
+    C3 -->|"Yes"| A3["Raise Output Budget or<br/>Chunk (No Identical Retry)"]
+    C3 -->|"No"| C4{"stop_reason ==<br/>refusal?"}
+    C4 -->|"Yes"| A4["Route to Safety Path<br/>(No Retry)"]
+    C4 -->|"No"| A5["Normal Completion<br/>(end_turn / tool_use)"]
 ```
 
 Why does this branching model matter? Because in production, **only transient capacity errors (`429 rate_limit_error`, `529 overloaded_error`) should be retried identically**. Every other non-`end_turn` outcome requires a deterministic change—raising `max_tokens`, compacting context, alerting billing, or routing a refusal to a safe fallback.

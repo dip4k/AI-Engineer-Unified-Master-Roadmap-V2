@@ -67,15 +67,15 @@ With that mental model in mind, let us walk through the four core mechanics of a
 Anthropic's Messages streaming API uses Server-Sent Events (SSE) over HTTP:
 
 ```mermaid
-flowchart LR
+flowchart TD
     OK["HTTP 200 OK"] --> MS["message_start"]
     MS --> CBS["content_block_start"]
-    CBS --> CBD["content_block_delta (text_delta or input_json_delta)"]
+    CBS --> CBD["content_block_delta<br/>(text or input_json)"]
     CBD -->|"More chunks"| CBD
     CBD -->|"Normal end"| CBSTOP["content_block_stop"]
-    CBSTOP --> MD["message_delta (stop_reason + usage)"]
+    CBSTOP --> MD["message_delta<br/>(stop_reason + usage)"]
     MD --> MSTOP["message_stop"]
-    CBD -->|"Transient failure"| ERR["event: error (overloaded_error)"]
+    CBD -->|"Transient error"| ERR["event: error<br/>(overloaded_error)"]
 ```
 
 - **Ordered lifecycle:** `message_start` establishes `message.id`, `model`, and initial `usage`. Each content block opens with `content_block_start` (carrying `index` and `type`: `text` or `tool_use`), streams increments via `content_block_delta` (`text_delta` or `input_json_delta` partial JSON fragments), and closes with `content_block_stop` (when accumulated `input_json_delta` strings can be parsed as JSON). `message_delta` delivers the final `stop_reason` and cumulative `usage`, and `message_stop` closes the stream.
@@ -124,22 +124,22 @@ The **Model Context Protocol (`2026-07-28` Final)** modernizes MCP for stateless
 ```mermaid
 sequenceDiagram
     participant Client
-    participant Gateway as "Gateway (Origin + Idempotency-Key + 202)"
-    participant MCPServer as "MCPServer (OAuth 2.1 + tool_search + PTC)"
+    participant Gateway as "Gateway<br/>(Origin + Idemp. + 202)"
+    participant MCPServer as "MCPServer<br/>(OAuth 2.1 + PTC)"
 
-    Client->>Gateway: "POST server/discover (Origin + OAuth 2.1 RFC 8707/9207)"
+    Client->>Gateway: "POST server/discover<br/>(Origin + OAuth 2.1)"
     Gateway->>MCPServer: "Forward stateless discovery"
-    MCPServer-->>Gateway: "protocolVersion 2026-07-28 + tool_search catalog"
+    MCPServer-->>Gateway: "protocolVersion 2026-07-28<br/>+ tool_search catalog"
     Gateway-->>Client: "200 OK (ttlMs cacheable)"
 
-    Client->>Gateway: "POST tools/call (Mcp-Name, Idempotency-Key)"
-    Gateway->>Gateway: "Check Origin (403) + SHA-256 IdempotencyStore"
-    Gateway->>MCPServer: "Execute tool (or PTC sandbox for read-only batch)"
+    Client->>Gateway: "POST tools/call<br/>(Mcp-Name, Idempotency-Key)"
+    Gateway->>Gateway: "Check Origin (403) +<br/>SHA-256 IdempotencyStore"
+    Gateway->>MCPServer: "Execute tool (or PTC sandbox<br/>for read-only batch)"
     MCPServer-->>Gateway: "Long audit started (job_id)"
-    Gateway-->>Client: "202 Accepted + Location + Retry-After"
+    Gateway-->>Client: "202 Accepted + Location<br/>+ Retry-After"
 
-    Client->>Gateway: "Retry same Idempotency-Key + payload"
-    Gateway-->>Client: "200 OK cached replay (idempotent_replay=True)"
+    Client->>Gateway: "Retry same Idempotency-Key<br/>+ payload"
+    Gateway-->>Client: "200 OK cached replay<br/>(idempotent_replay=True)"
 ```
 
 *(Sources: `SRC-046`, `SRC-047`, `SRC-055`.)*

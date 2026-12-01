@@ -31,13 +31,13 @@ Every Claude API call is governed by three coupled levers: **how many tokens ent
 
 ```mermaid
 flowchart TD
-    REQ["Incoming Request"] --> PREFIX["1. Prefix Assembly: Tools -> System -> Messages"]
-    PREFIX --> CACHE{"Exact Byte Match >= Model Floor?"}
-    CACHE -->|"Yes (0.05x or 0.1x)"| TIER["2. Model Tier & Window Check"]
-    CACHE -->|"No (1.0x or 1.25x Write)"| TIER
-    TIER -->|"Haiku 5.5 > 100K?"| CLIFF["5x Input Price Cliff -> Trim or Switch to Sonnet 5.5"]
-    TIER -->|"Within Budget"| THINK["3. Adaptive Thinking + Effort Level"]
-    THINK --> OUT["4. Bounded Output (max_tokens + output_config.format)"]
+    REQ["Incoming Request"] --> PREFIX["1. Prefix Assembly:<br/>Tools -> System -> Messages"]
+    PREFIX --> CACHE{"Exact Byte Match<br/>>= Model Floor?"}
+    CACHE -->|"Yes<br/>(0.05x or 0.1x)"| TIER["2. Model Tier &<br/>Window Check"]
+    CACHE -->|"No<br/>(1.0x or 1.25x)"| TIER
+    TIER -->|"Haiku 5.5 > 100K?"| CLIFF["5x Input Price Cliff<br/>-> Trim or Sonnet 5.5"]
+    TIER -->|"Within Budget"| THINK["3. Adaptive Thinking<br/>+ Effort Level"]
+    THINK --> OUT["4. Bounded Output<br/>(max_tokens + format)"]
 ```
 
 The central habit to build for the exam is **prefix-first thinking**: Claude's prompt cache hashes bytes from the start of `tools`, then `system`, then `messages`. Any byte that changes early in that chain invalidates everything after it.
@@ -80,12 +80,12 @@ Model tier selection matches a workload's accuracy, latency, and budget constrai
 
 ```mermaid
 flowchart TD
-    TASK["Incoming Workload"] --> Q1{"High-volume routing, classification, or low-latency UI?"}
-    Q1 -->|Yes| Q2{"Is total prompt <= 100K tokens?"}
-    Q2 -->|Yes| HAIKU["Use claude-haiku-5-5 (Fast, Lowest Cost)"]
-    Q2 -->|No| SONNET["Use claude-sonnet-5-5 (Avoid Haiku 5x >100K Price Cliff)"]
-    Q1 -->|No| Q3{"Complex multi-step synthesis or hard edge cases?"}
-    Q3 -->|Yes| OPUS["Use claude-opus-5-5 (Highest Reasoning Depth)"]
+    TASK["Incoming Workload"] --> Q1{"High-volume routing,<br/>classification, or low<br/>latency UI?"}
+    Q1 -->|Yes| Q2{"Is total prompt<br/><= 100K tokens?"}
+    Q2 -->|Yes| HAIKU["Use claude-haiku-5-5<br/>(Fast, Lowest Cost)"]
+    Q2 -->|No| SONNET["Use claude-sonnet-5-5<br/>(Avoid >100K Price Cliff)"]
+    Q1 -->|No| Q3{"Complex multi-step<br/>synthesis or edge cases?"}
+    Q3 -->|Yes| OPUS["Use claude-opus-5-5<br/>(Highest Reasoning)"]
     Q3 -->|No| SONNET
 ```
 
@@ -111,10 +111,10 @@ flowchart TD
 Prompt caching hashes an **exact byte-for-byte prefix** in the fixed order **`Tools -> System -> Messages`** up to each `cache_control` breakpoint. When a subsequent request within the cache Time To Live (`TTL`, 5 minutes by default or 1 hour optional) matches that prefix byte-for-byte, Claude skips recomputing the Key-Value (`KV`) cache and bills cached input tokens at `0.05x` (Sonnet 5.5 / Opus 5.5) or `0.1x` (Haiku 5.5 / 4.x).
 
 ```mermaid
-flowchart LR
-    T["1. Tools (Static)"] --> S["2. System Prompt (Static) + Breakpoint 1"]
-    S --> M1["3. Shared Policy / Few-Shot Docs (Periodic) + Breakpoint 2"]
-    M1 --> M2["4. User Query (Per-Request - NO Breakpoint)"]
+flowchart TD
+    T["1. Tools (Static)"] --> S["2. System Prompt (Static)<br/>+ Breakpoint 1"]
+    S --> M1["3. Shared Policy / Few-Shot<br/>(Periodic) + Breakpoint 2"]
+    M1 --> M2["4. User Query<br/>(Per-Request - NO Breakpoint)"]
 ```
 
 #### Exact Minimum Cacheable Token Floors and Multipliers (`v1.1` Reference)

@@ -43,15 +43,15 @@ Before tackling Domain 1 scenarios, make sure you are comfortable with:
 Every Domain 1 architecture decision flows from **binding constraints downward** rather than from hype upward. First, legal and cloud-boundary rules determine *where* inference may run (Deployment Surface) and *who* hosts the loop (Agent Runtime). Second, process predictability and risk determine *how much autonomy* Claude receives (Architectural Pattern and Human Delegation). Third, context limits and failure isolation determine whether a single context suffices or whether you need a flat hub-and-spoke orchestrator with typed subagent contracts.
 
 ```mermaid
-flowchart LR
-    C["Enterprise Constraints"] --> R{"Cloud Boundary Residency Required?"}
-    R -- "Yes" --> M["Bedrock / Vertex / Foundry"]
+flowchart TD
+    C["Enterprise Constraints"] --> R{"Cloud Boundary<br/>Residency Required?"}
+    R -- "Yes" --> M["Bedrock / Vertex<br/>/ Foundry"]
     R -- "No" --> A["Anthropic API"]
-    M --> M1["Trade-off: Feature lag + Self-hosted Agent SDK or Messages loop"]
-    M --> M2["Foundry Note: HTTP 400 on Skills, PTC, Files API, Dynamic Filtering"]
-    A --> A1{"Want Hosted Loop & Session State?"}
+    M --> M1["Trade-off: Feature lag<br/>+ Self-hosted SDK/loop"]
+    M --> M2["Foundry Note: HTTP 400<br/>on Skills, PTC, Files API"]
+    A --> A1{"Want Hosted Loop<br/>& Session State?"}
     A1 -- "Yes" --> MA["Claude Managed Agents"]
-    A1 -- "No" --> SDK["Self-Hosted Agent SDK or Messages API"]
+    A1 -- "No" --> SDK["Self-Hosted Agent SDK<br/>or Messages API"]
 ```
 
 Notice the core discipline in that flow: you never get cloud-boundary residency, zero feature lag, and zero-operations managed agent hosting in the same box. An Architect's job is to name the binding constraint first and design cleanly around the trade-off it forces.

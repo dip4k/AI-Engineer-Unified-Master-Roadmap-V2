@@ -83,12 +83,12 @@ In November 2026, OpenTelemetry split GenAI conventions into the dedicated `sema
 When a global `TracerProvider` is registered, `anthropic` (`v1.14.0+` through `2.x`) emits native OTel spans automatically (`SRC-005`, `SRC-069`). Stacking `opentelemetry-instrumentation-genai-anthropic` (`AnthropicInstrumentor().instrument()`) on top creates two spans per request and doubles token-usage metrics:
 
 ```mermaid
-flowchart LR
-    APP["App Code (Global TracerProvider)"] --> SDK["anthropic SDK >= 1.14 / 2.x"]
+flowchart TD
+    APP["App Code<br/>(Global TracerProvider)"] --> SDK["anthropic SDK<br/>>= 1.14 / 2.x"]
     SDK -->|"Native OTel Span"| COL["OTel Collector"]
     APP -->|"Stacked (BUG)"| INST["AnthropicInstrumentor"]
-    INST -->|"Duplicate Span (2x tokens)"| COL
-    SDK -.->|"Fix: ANTHROPIC_OPEN_TELEMETRY=false"| INST
+    INST -->|"Duplicate Span<br/>(2x tokens)"| COL
+    SDK -.->|"Fix: ANTHROPIC_<br/>OPEN_TELEMETRY=false"| INST
 ```
 
 - **Fix (choose one, never both):**
@@ -99,11 +99,11 @@ flowchart LR
 Defense-in-depth telemetry scrubbing runs in the OTel Collector pipeline before export (`SRC-058`):
 
 ```mermaid
-flowchart LR
-    RX["OTLP Receiver (Raw Spans)"] --> TR["transform Processor (delete_key & replace_pattern, error_mode: ignore)"]
-    TR --> RD["redaction Processor (allowed_keys fail-closed)"]
+flowchart TD
+    RX["OTLP Receiver<br/>(Raw Spans)"] --> TR["transform Processor<br/>(delete_key & replace,<br/>error_mode: ignore)"]
+    TR --> RD["redaction Processor<br/>(allowed_keys fail-closed)"]
     RD --> BA["batch Processor"]
-    BA --> EX["OTLP Exporter (Safe APM Backend)"]
+    BA --> EX["OTLP Exporter<br/>(Safe APM Backend)"]
 ```
 
 1. **`transform` processor (OpenTelemetry Transformation Language, `OTTL`):** Uses `delete_key` to remove high-risk attributes (`gen_ai.prompt`, `http.request.header.x_api_key`) and `replace_pattern` to mask SSNs (`\b\d{3}-\d{2}-\d{4}\b`), `sk-ant-...` keys, Bearer tokens, and emails. Always configure `error_mode: ignore` so non-string attributes do not crash the Collector pipeline.

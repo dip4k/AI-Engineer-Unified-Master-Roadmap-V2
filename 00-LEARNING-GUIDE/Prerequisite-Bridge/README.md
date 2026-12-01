@@ -94,9 +94,9 @@ Python `asyncio` runs cooperative coroutines on a single-threaded event loop—i
 
 ```mermaid
 sequenceDiagram
-    participant C as "Worker Batch (1,000 Tasks)"
-    participant S as "asyncio.Semaphore (max=8)"
-    participant W as "asyncio.wait_for (timeout)"
+    participant C as "Worker Batch<br/>(1,000 Tasks)"
+    participant S as "asyncio.Semaphore<br/>(max=8)"
+    participant W as "asyncio.wait_for<br/>(timeout)"
     participant API as "Upstream LLM API"
 
     C->>S: acquire() slot 1..8
@@ -111,9 +111,9 @@ sequenceDiagram
     S-->>C: Slot granted
     C->>W: await call(doc_9)
     W->>API: POST /v1/messages
-    Note over W,API: Upstream socket stalls past deadline
-    W--xC: Raises TimeoutError (cancels coroutine)
-    C->>S: release() in finally (slot freed for doc_10)
+    Note over W,API: Upstream socket stalls<br/>past deadline
+    W--xC: Raises TimeoutError<br/>(cancels coroutine)
+    C->>S: release() in finally<br/>(slot freed for doc_10)
 ```
 
 - **`asyncio.Semaphore(N)`** limits concurrent in-flight requests so you stay below upstream rate limits and connection pool caps.

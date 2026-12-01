@@ -48,17 +48,17 @@ Every integration sits on three competing axes: **Capability & Context Cost**, *
 
 ```mermaid
 flowchart TD
-    Req["Integration Request"] --> Ret{"Need External Knowledge?"}
-    Ret -- "Small Static Corpus <=60% Window" --> Full["Full-Corpus Context + Prompt Cache"]
-    Ret -- "Large Corpus or Tight SLA" --> RAG["Pre-Built Hybrid RAG + Contextual Retrieval"]
-    Ret -- "Dynamic Multi-Hop" --> Ag["Agentic Search with max_steps"]
-    Full --> Conn{"Who Consumes the Tools?"}
+    Req["Integration Request"] --> Ret{"Need External<br/>Knowledge?"}
+    Ret -- "Small Static Corpus<br/><=60% Window" --> Full["Full-Corpus Context<br/>+ Prompt Cache"]
+    Ret -- "Large Corpus or<br/>Tight SLA" --> RAG["Pre-Built Hybrid RAG<br/>+ Contextual Retrieval"]
+    Ret -- "Dynamic Multi-Hop" --> Ag["Agentic Search<br/>with max_steps"]
+    Full --> Conn{"Who Consumes<br/>the Tools?"}
     RAG --> Conn
     Ag --> Conn
     Conn -- "Single Internal App" --> Direct["Direct API / CLI"]
-    Conn -- "Shared Multi-Client Tools" --> MCP["MCPServer (OAuth 2.1 + Progressive Discovery)"]
-    Conn -- "Autonomous Remote Agent" --> A2A["Agent-to-Agent (A2A) Handoff"]
-    Direct --> Rel["Enforce Least Privilege + Idempotency + OTel"]
+    Conn -- "Shared Multi-Client<br/>Tools" --> MCP["MCPServer (OAuth 2.1<br/>+ Progressive Disc.)"]
+    Conn -- "Autonomous<br/>Remote Agent" --> A2A["Agent-to-Agent<br/>(A2A) Handoff"]
+    Direct --> Rel["Enforce Least Privilege<br/>+ Idempotency + OTel"]
     MCP --> Rel
     A2A --> Rel
 ```
@@ -163,12 +163,12 @@ Notice how each decision narrows the surface area: choose the lightest retrieval
 
 ```mermaid
 sequenceDiagram
-    participant C as "Agent Client Wrapper"
-    participant T as "Payments Tool (Idempotent)"
-    C->>T: "POST /pay (idempotency_key=req-001)"
-    T-->>C: "Timeout before response reaches client (payment executed)"
-    C->>T: "Retry POST /pay (idempotency_key=req-001)"
-    T-->>C: "200 OK (deduplicated cached receipt, 0 extra charges)"
+    participant C as "Agent Client<br/>Wrapper"
+    participant T as "Payments Tool<br/>(Idempotent)"
+    C->>T: "POST /pay<br/>(idempotency_key=req-001)"
+    T-->>C: "Timeout before response<br/>(payment executed)"
+    C->>T: "Retry POST /pay<br/>(idempotency_key=req-001)"
+    T-->>C: "200 OK (cached receipt,<br/>0 extra charges)"
 ```
 
 **Core reliability controls:**

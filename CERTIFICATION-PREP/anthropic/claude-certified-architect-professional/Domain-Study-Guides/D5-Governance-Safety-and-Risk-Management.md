@@ -47,12 +47,12 @@ Therefore, an architect separates the system into two zones:
 The diagram below shows how a single workflow routes actions by **reversibility** and **stakes**, rather than applying one blunt rule to every step:
 
 ```mermaid
-flowchart LR
-    S1["Read Request & Account Lookup"] --> S2["Update Contact Details (Reversible)"]
-    S2 --> G{"Change Billing Plan (Irreversible Charge)"}
+flowchart TD
+    S1["Read Request &<br/>Account Lookup"] --> S2["Update Contact Details<br/>(Reversible)"]
+    S2 --> G{"Change Billing Plan<br/>(Irreversible Charge)"}
     G -- "Human Approves" --> S3["Execute Billing Charge"]
     G -- "Human Rejects" --> AB["Abort & Log"]
-    S3 --> S4["Send Confirmation (Deterministic Address on File)"]
+    S3 --> S4["Send Confirmation<br/>(Address on File)"]
 ```
 
 Why does this separation matter? Because if you gate *every* tool call—including read-only lookups and reversible updates—reviewers suffer approval fatigue and begin rubber-stamping truly dangerous actions. Conversely, if you rely on post-execution audit logs for an immediate billing charge or database deletion, the damage has already occurred before anyone reads the log.

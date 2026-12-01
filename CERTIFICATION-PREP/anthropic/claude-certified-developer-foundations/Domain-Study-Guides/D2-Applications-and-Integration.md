@@ -35,17 +35,17 @@ When streaming is enabled (`stream=True`), the response arrives as a sequence of
 
 ```mermaid
 sequenceDiagram
-    participant App as Python Application
-    participant API as Anthropic Messages API
+    participant App as "Python Application"
+    participant API as "Anthropic<br/>Messages API"
     App->>API: "POST /v1/messages (stream=True)"
     API-->>App: message_start
-    API-->>App: "content_block_start (index=0, thinking or text)"
+    API-->>App: "content_block_start<br/>(index=0, thinking or text)"
     API-->>App: content_block_delta
-    API-->>App: "content_block_stop (index=0 - NOT end of response)"
-    API-->>App: "content_block_start (index=1, text or tool_use)"
+    API-->>App: "content_block_stop<br/>(index=0 - NOT end of response)"
+    API-->>App: "content_block_start<br/>(index=1, text or tool_use)"
     API-->>App: content_block_delta
     API-->>App: "content_block_stop (index=1)"
-    API-->>App: "message_delta (stop_reason='end_turn' or 'tool_use' or 'max_tokens')"
+    API-->>App: "message_delta (stop_reason:<br/>end_turn / tool_use / max_tokens)"
     API-->>App: "message_stop (Terminal Event)"
 ```
 

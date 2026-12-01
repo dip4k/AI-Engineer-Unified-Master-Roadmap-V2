@@ -40,9 +40,9 @@ Instead, an architect splits the ecosystem into two cleanly bounded layers:
 
 ```mermaid
 flowchart TD
-    Org["Central Platform Team (Managed Settings + Marketplace)"] --> Enforced["Centrally Enforced: MCP allowlist, blocked commands, audit hooks"]
-    Org --> Plugin["Versioned Plugin: Skills, Subagents, Commands"]
-    Plugin --> Team["Product Team Repo: Local CLAUDE.md + CI Workflow"]
+    Org["Central Platform Team<br/>(Managed Settings + Store)"] --> Enforced["Centrally Enforced:<br/>MCP allowlist, blocked<br/>commands, audit hooks"]
+    Org --> Plugin["Versioned Plugin:<br/>Skills, Subagents, Cmds"]
+    Plugin --> Team["Product Team Repo:<br/>Local CLAUDE.md + CI"]
     Enforced --> Team
 ```
 

@@ -46,13 +46,13 @@ When a Claude system fails in production, **never guess at prompt edits first**.
 
 ```mermaid
 flowchart TD
-    F["Production Failure in Trace"] --> Q1{"Did retriever return the right source chunk?"}
-    Q1 -- "No" --> RF["Retrieval Failure: Tune chunking / Contextual Retrieval / top-k"]
-    Q1 -- "Yes" --> Q2{"Did tool return error or bad schema?"}
-    Q2 -- "Yes" --> TE["Tool / Subagent Error: Fix integration, retries, or contract"]
-    Q2 -- "No" --> Q3{"Is answer ungrounded despite right context?"}
-    Q3 -- "Yes" --> HAL["Hallucination or Prompt Failure: Tighten grounding instructions & schema"]
-    Q3 -- "No" --> MM["Model Mismatch: Adjust effort or upgrade model tier"]
+    F["Production Failure<br/>in Trace"] --> Q1{"Did retriever return<br/>right source chunk?"}
+    Q1 -- "No" --> RF["Retrieval Failure:<br/>Tune chunking / CR / top-k"]
+    Q1 -- "Yes" --> Q2{"Did tool return error<br/>or bad schema?"}
+    Q2 -- "Yes" --> TE["Tool / Subagent Error:<br/>Fix integration or contract"]
+    Q2 -- "No" --> Q3{"Is answer ungrounded<br/>despite right context?"}
+    Q3 -- "Yes" --> HAL["Hallucination / Prompt:<br/>Tighten grounding & schema"]
+    Q3 -- "No" --> MM["Model Mismatch:<br/>Adjust effort / model tier"]
 ```
 
 Notice why this sequence saves weeks of wasted engineering: tuning generation prompts cannot invent missing evidence that the retriever never fetched, and upgrading from Sonnet to Opus cannot fix a broken tool contract.

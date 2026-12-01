@@ -29,12 +29,12 @@ The **Claude Certified Developer – Professional (`CCDV-P`)** credential valida
 Follow the four-stage readiness loop below: map your core curriculum gaps first, drill the eight domain guides in weight order, practice with the production scenarios and artifact diagnostics, and validate your readiness with the timed mock exam and runnable Python diagnostics.
 
 ```mermaid
-flowchart LR
-    B["Exam Blueprint & Coverage Matrix"] --> D1["Domain Guides (D1–D8)"]
-    D1 --> S["20+ Production Scenarios & 10 Diagnostics"]
-    S --> P["cert_diagnostics.py (12 unittest checks)"]
-    P --> Q["32-Item Question Bank & 6x 35-Item Mock Exams"]
-    Q -->|"Score < 80% or weak domain"| E["Error Notebook & Pre-Exam Refresher"]
+flowchart TD
+    B["Exam Blueprint &<br/>Coverage Matrix"] --> D1["Domain Guides (D1-D8)"]
+    D1 --> S["20+ Production Scenarios<br/>& 10 Diagnostics"]
+    S --> P["cert_diagnostics.py<br/>(12 unittest checks)"]
+    P --> Q["32-Item Question Bank &<br/>6x 35-Item Mock Exams"]
+    Q -->|"Score < 80% or<br/>weak domain"| E["Error Notebook &<br/>Pre-Exam Refresher"]
     E --> D1
 ```
 

@@ -34,12 +34,12 @@ Assume prompt injection *will* eventually succeed at the model layer—and enfor
 
 ```mermaid
 flowchart TD
-    In["Untrusted Input (Ticket / Web / Doc)"] --> P1["Layer 1: Input Filter & PII Redactor"]
-    P1 --> Model["Claude Model (Least-Privilege Context)"]
-    Model -->|"Tool Call Request"| Hook["Layer 2: Deterministic Policy Hook & Tenant Scope"]
-    Hook -->|"Cross-Tenant or Unallowlisted Domain"| Block["BLOCK + Audit Log"]
-    Hook -->|"Triad Active + External Send"| Gate["Layer 3: Human Approval Gate"]
-    Gate -->|"Approved"| Exec["Layer 4: Sandboxed Tool Execution"]
+    In["Untrusted Input<br/>(Ticket / Web / Doc)"] --> P1["Layer 1: Input Filter<br/>& PII Redactor"]
+    P1 --> Model["Claude Model<br/>(Least-Privilege)"]
+    Model -->|"Tool Call Request"| Hook["Layer 2: Policy Hook<br/>& Tenant Scope"]
+    Hook -->|"Cross-Tenant or<br/>Unallowlisted Domain"| Block["BLOCK + Audit Log"]
+    Hook -->|"Triad Active +<br/>External Send"| Gate["Layer 3: Human<br/>Approval Gate"]
+    Gate -->|"Approved"| Exec["Layer 4: Sandboxed<br/>Tool Execution"]
 ```
 
 ---

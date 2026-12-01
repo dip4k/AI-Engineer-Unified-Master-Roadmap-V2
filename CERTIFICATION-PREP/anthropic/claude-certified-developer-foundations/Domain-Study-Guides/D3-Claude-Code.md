@@ -32,10 +32,10 @@ Claude Code is Anthropic's agentic coding harness operating across **five surfac
 Because multiple developers, local preferences, and corporate security teams share the same repository, configuration conflicts are inevitable. Claude Code resolves them through a **strict four-tier precedence hierarchy** (Enterprise Managed Policy at the top, User Global Config at the bottom) combined with a **deny-wins** rule: an explicit `deny` in a higher tier can never be weakened by an `allow` in a lower tier.
 
 ```mermaid
-flowchart TB
-    ENT["1. Enterprise Managed Policy (Highest - Organization Enforced)"] --> LOCAL["2. Local Project Overrides (.claude/settings.local.json and CLAUDE.local.md - Gitignored)"]
-    LOCAL --> PROJ["3. Shared Project Config (.claude/settings.json and ./CLAUDE.md - Committed to Git)"]
-    PROJ --> USER["4. User Global Config (~/.claude/settings.json and ~/.claude/CLAUDE.md - Lowest)"]
+flowchart TD
+    ENT["1. Enterprise Policy<br/>(Highest - Org Enforced)"] --> LOCAL["2. Local Project Overrides<br/>(.claude/settings.local.json<br/>& CLAUDE.local.md - Gitignored)"]
+    LOCAL --> PROJ["3. Shared Project Config<br/>(.claude/settings.json &<br/>./CLAUDE.md - Committed)"]
+    PROJ --> USER["4. User Global Config<br/>(~/.claude/settings.json &<br/>~/.claude/CLAUDE.md - Lowest)"]
 ```
 
 ---

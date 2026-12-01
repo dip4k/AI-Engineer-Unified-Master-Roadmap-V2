@@ -35,13 +35,13 @@ Treat a coding-agent fleet like a **distributed build farm**: every agent works 
 
 ```mermaid
 flowchart TD
-    Task["Decomposed Engineering Epic"] --> W1["Agent 1 (--worktree wt-auth)"]
-    Task --> W2["Agent 2 (--worktree wt-billing)"]
-    W1 --> Gate["Merge Gate: Tests + Lint + File-Overlap Check"]
+    Task["Decomposed<br/>Engineering Epic"] --> W1["Agent 1<br/>(--worktree wt-auth)"]
+    Task --> W2["Agent 2<br/>(--worktree wt-billing)"]
+    W1 --> Gate["Merge Gate: Tests +<br/>Lint + File-Overlap"]
     W2 --> Gate
-    Gate -->|"Conflict or Test Fail"| Block["Block Merge & Reassign"]
-    Gate -->|"Clean & Passing"| Rev["AI Code Review (Shadow -> Calibrated Gate)"]
-    Rev -->|"Human Oversight Approved"| Main["Merge to Main"]
+    Gate -->|"Conflict or<br/>Test Fail"| Block["Block Merge & Reassign"]
+    Gate -->|"Clean & Passing"| Rev["AI Code Review<br/>(Shadow -> Gate)"]
+    Rev -->|"Human Oversight<br/>Approved"| Main["Merge to Main"]
 ```
 
 ---

@@ -127,12 +127,12 @@ sequenceDiagram
   participant Pre as "PreToolUse Hook"
   participant Stop as "Stop Hook"
   Agent->>Pre: "Propose Edit(.env.prod)"
-  Pre-->>Agent: "Exit 2 + stderr (Blocked: .env.prod is protected)"
-  Note over Agent: Self-corrects without mutating .env.prod
+  Pre-->>Agent: "Exit 2 + stderr<br/>(Blocked: .env.prod protected)"
+  Note over Agent: Self-corrects without<br/>mutating .env.prod
   Agent->>Stop: Attempt to end turn
-  Stop-->>Agent: "Exit 2 + stderr (Run unittest before stopping)"
-  Agent->>Stop: Retry stop with stop_hook_active=true
-  Stop-->>Agent: "Exit 0 (Loop guard releases turn)"
+  Stop-->>Agent: "Exit 2 + stderr<br/>(Run unittest before stopping)"
+  Agent->>Stop: "Retry stop with<br/>stop_hook_active=true"
+  Stop-->>Agent: "Exit 0<br/>(Loop guard releases turn)"
 ```
 
 ### 4.3 `SKILL.md` Progressive Disclosure

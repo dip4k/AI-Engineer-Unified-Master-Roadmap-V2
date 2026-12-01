@@ -105,17 +105,17 @@ The following routing flow shows how an insurance claims intake gateway classifi
 
 ```mermaid
 flowchart TD
-    IN["Mixed FNOL Payload (Image, PDF, Audio)"] --> TYPE{"Modality & Surface Check"}
-    TYPE -->|"Image (<=2576px, <=30/128MB)"| VIS["Claude 4.7+ Vision (28x28 patches, <=4784 tok)"]
-    TYPE -->|"PDF Document"| SAN["sanitize_pdf_spans (Contrast, Font, Bounds)"]
+    IN["Mixed FNOL Payload<br/>(Image, PDF, Audio)"] --> TYPE{"Modality &<br/>Surface Check"}
+    TYPE -->|"Image<br/>(<=2576px, <=30/128MB)"| VIS["Claude 4.7+ Vision<br/>(28x28 patches, <=4784 tok)"]
+    TYPE -->|"PDF Document"| SAN["sanitize_pdf_spans<br/>(Contrast, Font, Bounds)"]
     SAN -->|"Injection Detected"| HSEC["HUMAN_SECURITY_REVIEW"]
-    SAN -->|"Clean, <=100p / <=30MB"| VIS
-    SAN -->|"Clean, 101-600p / >30MB"| DIR["Anthropic Direct (128MB, 600p) or Gemini (1000p)"]
-    TYPE -->|"Live Voice Bot"| FLUX["Deepgram Flux (/v2/listen, ~260ms turn-taking)"]
-    TYPE -->|"Recorded Call (Diarized)"| BIPA{"BIPA / GDPR Art. 9 Consent?"}
-    BIPA -->|"No Persistent Voiceprint"| NOVA["Deepgram Nova-3 (/v1/listen) or Gemini (<=25m chunks)"]
+    SAN -->|"Clean, <=100p<br/>/ <=30MB"| VIS
+    SAN -->|"Clean, 101-600p<br/>/ >30MB"| DIR["Anthropic Direct<br/>(128MB, 600p) or<br/>Gemini (1000p)"]
+    TYPE -->|"Live Voice Bot"| FLUX["Deepgram Flux<br/>(/v2/listen, ~260ms)"]
+    TYPE -->|"Recorded Call<br/>(Diarized)"| BIPA{"BIPA / GDPR<br/>Art. 9 Consent?"}
+    BIPA -->|"No Persistent<br/>Voiceprint"| NOVA["Deepgram Nova-3<br/>or Gemini (<=25m)"]
     BIPA -->|"Voiceprint Denied"| HREV["HUMAN_ADJUSTER_REVIEW"]
-    VIS --> GATE{"Confidence >= 0.85 & Claim < $10k?"}
+    VIS --> GATE{"Confidence >= 0.85<br/>& Claim < $10k?"}
     DIR --> GATE
     NOVA --> GATE
     GATE -->|"Yes"| AUTO["AUTO_TRIAGE"]

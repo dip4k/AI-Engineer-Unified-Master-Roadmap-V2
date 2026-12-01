@@ -32,14 +32,14 @@ Even with a `1M`-token context window, stuffing stale tool outputs and ungrounde
 
 ```mermaid
 flowchart TD
-    IN["User Input + Retrieved Docs + History"] --> CTX{"Healthy Context?"}
-    CTX -->|"Tool Bloat"| PRUNE["Tool-Output Pruning (clear_tool_uses_20250919)"]
-    CTX -->|"Goal Drift / Noise"| ISOLATE["Subagent Isolation or Fresh Session"]
-    CTX -->|"Long Continuity Needed"| COMP["Compaction (compact-2026-01-12 or compact-2026-09-04)"]
-    CTX -->|"Clean"| PROMPT["Structured Prompt (System Rules + Escaped XML Tags)"]
-    PROMPT --> OUT{"Needs Citations + Strict JSON?"}
-    OUT -->|"Strict JSON Only"| STRUCT["output_config.format / .parse(output_format=...)"]
-    OUT -->|"Both Citations & JSON"| PIPE["2-Step Pipeline: Cite First -> Extract JSON Second"]
+    IN["User Input + Retrieved<br/>Docs + History"] --> CTX{"Healthy Context?"}
+    CTX -->|"Tool Bloat"| PRUNE["Tool-Output Pruning<br/>(clear_tool_uses_20250919)"]
+    CTX -->|"Goal Drift / Noise"| ISOLATE["Subagent Isolation<br/>or Fresh Session"]
+    CTX -->|"Long Continuity<br/>Needed"| COMP["Compaction<br/>(compact-2026-01-12 / 09-04)"]
+    CTX -->|"Clean"| PROMPT["Structured Prompt<br/>(Rules + Escaped XML)"]
+    PROMPT --> OUT{"Needs Citations<br/>+ Strict JSON?"}
+    OUT -->|"Strict JSON Only"| STRUCT["output_config.format /<br/>.parse(output_format=...)"]
+    OUT -->|"Both Citations<br/>& JSON"| PIPE["2-Step Pipeline:<br/>Cite First -> Extract JSON"]
 ```
 
 ---

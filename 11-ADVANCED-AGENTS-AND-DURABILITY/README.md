@@ -97,15 +97,15 @@ In Temporal's Python SDK, durable workflows separate decision logic from externa
 
 ```mermaid
 sequenceDiagram
-  participant Worker as "Recovered Worker (@workflow.defn)"
-  participant History as "Temporal Event History"
-  participant Activity as "Activity Worker (@activity.defn)"
+  participant Worker as "Recovered Worker<br/>(@workflow.defn)"
+  participant History as "Temporal Event<br/>History"
+  participant Activity as "Activity Worker<br/>(@activity.defn)"
   Worker->>History: Replay from Event 1
-  History-->>Worker: "ACTIVITY_COMPLETED (triage_claim) -> cached result"
-  Note over Worker: Skips external LLM call for triage_claim
-  Worker->>History: Request next command (disburse_ach)
-  History-->>Worker: No completion event recorded yet
-  Worker->>Activity: Execute disburse_ach (live side effect)
+  History-->>Worker: "ACTIVITY_COMPLETED (triage)<br/>-> cached result"
+  Note over Worker: Skips external LLM call<br/>for triage_claim
+  Worker->>History: "Request next command<br/>(disburse_ach)"
+  History-->>Worker: "No completion event<br/>recorded yet"
+  Worker->>Activity: "Execute disburse_ach<br/>(live side effect)"
   Activity-->>History: Record ACTIVITY_COMPLETED
 ```
 
@@ -125,12 +125,12 @@ Distributed workflows cannot hold multi-service **Atomicity, Consistency, Isolat
 3. Guard **every compensation** with its own WAL `idempotency_key` (`"{step_key}:compensate"`) so a crash during rollback never double-reverses a step.
 
 ```mermaid
-flowchart LR
-  S1["Step 1: update_claim_status"] -->|"Push compensate_1"| S2["Step 2: reserve_funds"]
-  S2 -->|"Push compensate_2"| S3["Step 3: disburse_ach"]
-  S3 -->|"Failure"| C2["Undo Step 2: release_hold (WAL-keyed)"]
-  C2 --> C1["Undo Step 1: revert_status (WAL-keyed)"]
-  C1 --> Done["Saga Status: COMPENSATED"]
+flowchart TD
+  S1["Step 1:<br/>update_claim_status"] -->|"Push compensate_1"| S2["Step 2:<br/>reserve_funds"]
+  S2 -->|"Push compensate_2"| S3["Step 3:<br/>disburse_ach"]
+  S3 -->|"Failure"| C2["Undo Step 2:<br/>release_hold (WAL-keyed)"]
+  C2 --> C1["Undo Step 1:<br/>revert_status (WAL-keyed)"]
+  C1 --> Done["Saga Status:<br/>COMPENSATED"]
 ```
 
 ### 4.4 Multi-Agent Context Isolation, Conflict Synthesis & Cross-Boundary A2A

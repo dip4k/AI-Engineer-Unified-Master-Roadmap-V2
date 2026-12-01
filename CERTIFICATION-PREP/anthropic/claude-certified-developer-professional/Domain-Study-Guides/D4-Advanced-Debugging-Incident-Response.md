@@ -33,15 +33,15 @@ Before studying Domain 4 at the Professional level, ensure you know:
 Every agentic failure originates in one of **four fault boundaries**. Walk the distributed trace from the inside out—**Data/Retrieval -> Tool/MCP -> Agent Harness -> Model Output**—before touching a single word of your system prompt:
 
 ```mermaid
-flowchart LR
-    T["Distributed Trace + request-id"] --> B1{"1. Data / Retrieval?"}
-    B1 -->|"Empty/stale/unfiltered chunks"| F1["Fix Index, Tenant Filter, or Reranker"]
+flowchart TD
+    T["Distributed Trace<br/>+ request-id"] --> B1{"1. Data / Retrieval?"}
+    B1 -->|"Empty / stale /<br/>unfiltered chunks"| F1["Fix Index, Tenant<br/>Filter, or Reranker"]
     B1 -->|"Chunks valid"| B2{"2. Tool / MCP?"}
-    B2 -->|"Timeout, 4xx/5xx, schema drift"| F2["Fix Tool / MCP Server or Retry Policy"]
+    B2 -->|"Timeout, 4xx/5xx,<br/>schema drift"| F2["Fix Tool / MCP Server<br/>or Retry Policy"]
     B2 -->|"Tool output valid"| B3{"3. Agent Harness?"}
-    B3 -->|"Loop bug, bad compaction, wrong stop_reason branch"| F3["Fix Harness State / Retry Logic"]
+    B3 -->|"Loop bug, compaction,<br/>wrong stop_reason"| F3["Fix Harness State /<br/>Retry Logic"]
     B3 -->|"Harness valid"| B4{"4. Model Output?"}
-    B4 -->|"Refusal, hallucination, schema miss"| F4["Pin/Rollback Model or Prompt + Add Eval"]
+    B4 -->|"Refusal, hallucination,<br/>schema miss"| F4["Pin/Rollback Model or<br/>Prompt + Add Eval"]
 ```
 
 Why walk in this exact order? Because **upstream data and harness bugs masquerade as model stupidity**. If retrieval returns zero chunks or a tool silently returns stale data, rewriting the prompt only masks the real defect—and often introduces new regressions elsewhere.

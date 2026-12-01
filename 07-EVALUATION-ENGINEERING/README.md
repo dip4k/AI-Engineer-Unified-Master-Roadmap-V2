@@ -82,12 +82,12 @@ Anthropic's *Demystifying evals for AI agents* defines five core primitives and 
 
 ```mermaid
 flowchart TD
-    T["Task (slice, prompt, expected_outcome)"] --> TR["Trial 1..n"]
-    TR --> TS["Transcript (steps, tool_calls, output, tokens)"]
-    TS --> G["Graders (Code-based | Model-based | Human)"]
-    G --> O["Outcome (passed, score)"]
-    O --> C["Capability Eval (Can it do it?)"]
-    C -->|"Saturated >= 95%"| R["CI Regression Eval (Does it still do it?)"]
+    T["Task<br/>(slice, prompt, expected)"] --> TR["Trial 1..n"]
+    TR --> TS["Transcript<br/>(steps, tools, tokens)"]
+    TS --> G["Graders<br/>(Code | Model | Human)"]
+    G --> O["Outcome<br/>(passed, score)"]
+    O --> C["Capability Eval<br/>(Can it do it?)"]
+    C -->|"Saturated >= 95%"| R["CI Regression Eval<br/>(Does it still do it?)"]
 ```
 
 - **Task:** A single test case with an input prompt, slice label, category (`capability` or `regression`), and `expected_outcome`.
@@ -167,12 +167,12 @@ A production CI release gate enforces four invariants on a **versioned eval data
 Offline golden suites catch known regressions before merge, but production traffic shifts over time. Pair offline CI gates with three online loops and explicit promotion thresholds (`SRC-022`):
 
 ```mermaid
-flowchart LR
-    CI["PR & Nightly CI Gate (Golden Suite)"] -->|"All checks pass"| SH["Shadow Testing (5%-10% Mirror)"]
-    SH -->|"Schema err < 0.1%, p95 <= +15%"| CA["Canary Rollout (1% -> 5% -> 25%)"]
-    CA -->|"Burn < 2x, Override <= +2%"| PR["Full Production Traffic"]
-    PR -->|"100% Escalations + 1%-2% Random"| GS["Human-Reviewed Golden Set"]
-    GS -->|"Versioned dataset_version"| CI
+flowchart TD
+    CI["PR & Nightly CI Gate<br/>(Golden Suite)"] -->|"All checks pass"| SH["Shadow Testing<br/>(5%-10% Mirror)"]
+    SH -->|"Schema err < 0.1%<br/>p95 <= +15%"| CA["Canary Rollout<br/>(1% -> 5% -> 25%)"]
+    CA -->|"Burn < 2x<br/>Override <= +2%"| PR["Full Production Traffic"]
+    PR -->|"100% Escalations<br/>+ 1%-2% Random"| GS["Human-Reviewed<br/>Golden Set"]
+    GS -->|"Versioned<br/>dataset_version"| CI
 ```
 
 - **Shadow testing:** Mirror `5%–10%` of live requests to the candidate prompt or model asynchronously without affecting user-visible responses; require schema-error rate `< 0.1%`, p95 latency delta `<= +15%`, and critical-slice agreement `>= 98%` against production before promoting.

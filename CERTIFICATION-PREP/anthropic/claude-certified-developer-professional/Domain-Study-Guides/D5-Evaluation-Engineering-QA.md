@@ -36,13 +36,13 @@ Think of production quality assurance as a **three-stage ratchet** that prevents
 3. **Task-Matched Online Measurement (`D5.3`):** Once shipped, measure live traffic with metrics tailored to the actual workload—because "helpful tone" does not measure whether an extraction pipeline emitted valid JSON or an agent actually solved the ticket.
 
 ```mermaid
-flowchart LR
-    G["Human-Labeled Golden Set"] --> J["Pairwise LLM Judge (Forward A/B + Swapped B/A)"]
-    J --> M["Compute Cohen's Kappa & First-Slot Win Rate"]
-    M --> D{"Kappa >= 0.70 and Skew <= 15%?"}
-    D -->|"No"| W["Withhold CI/CD Gating Authority; Fix Rubric / Randomize Order"]
-    D -->|"Yes"| C["Authorize CI/CD Release Gate"]
-    C --> L["Production Traffic (A/B + Stratified Sampling)"]
+flowchart TD
+    G["Human-Labeled<br/>Golden Set"] --> J["Pairwise LLM Judge<br/>(Forward + Swapped)"]
+    J --> M["Compute Cohen's Kappa<br/>& First-Slot Win Rate"]
+    M --> D{"Kappa >= 0.70 and<br/>Skew <= 15%?"}
+    D -->|"No"| W["Withhold CI/CD Gate;<br/>Fix Rubric / Randomize"]
+    D -->|"Yes"| C["Authorize CI/CD<br/>Release Gate"]
+    C --> L["Production Traffic<br/>(A/B + Stratified)"]
     L -->|"Failure Cohorts"| G
 ```
 
