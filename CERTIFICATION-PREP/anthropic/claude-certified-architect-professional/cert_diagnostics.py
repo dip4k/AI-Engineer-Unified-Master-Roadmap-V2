@@ -41,10 +41,15 @@ FOUNDRY_400_EXCLUSIONS: frozenset[str] = frozenset(
 )
 
 CACHE_TOKEN_FLOORS: dict[str, int] = {
-    "haiku_4_5": 2048,
-    "sonnet_4_5": 1024,
+    "haiku_5_5": 512,
+    "sonnet_5_5": 512,
+    "opus_5_5": 512,
+    "fable_5_2": 512,
     "sonnet_4_6": 1024,
-    "opus_4_5": 1024,
+    "sonnet_4_8": 1024,
+    "opus_4_7": 2048,
+    "haiku_4_5": 4096,
+    "opus_4_5": 4096,
     "opus_4_6": 4096,
     "compact_floor": 512,
 }

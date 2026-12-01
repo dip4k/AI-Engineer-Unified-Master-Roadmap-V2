@@ -140,9 +140,14 @@ class TestRetrievalAndCache(unittest.TestCase):
 
     def test_cache_token_floors_match_verified_constants(self) -> None:
         self.assertEqual(CACHE_TOKEN_FLOORS["compact_floor"], 512)
+        self.assertEqual(CACHE_TOKEN_FLOORS["sonnet_5_5"], 512)
         self.assertEqual(CACHE_TOKEN_FLOORS["sonnet_4_6"], 1024)
-        self.assertEqual(CACHE_TOKEN_FLOORS["haiku_4_5"], 2048)
+        self.assertEqual(CACHE_TOKEN_FLOORS["opus_4_7"], 2048)
+        self.assertEqual(CACHE_TOKEN_FLOORS["haiku_4_5"], 4096)
+        self.assertEqual(CACHE_TOKEN_FLOORS["opus_4_5"], 4096)
         self.assertEqual(CACHE_TOKEN_FLOORS["opus_4_6"], 4096)
+        self.assertFalse(validate_cache_floor("haiku_4_5", 2048))
+        self.assertTrue(validate_cache_floor("haiku_4_5", 4096))
         self.assertFalse(validate_cache_floor("opus_4_6", 2048))
         self.assertTrue(validate_cache_floor("opus_4_6", 4096))
 

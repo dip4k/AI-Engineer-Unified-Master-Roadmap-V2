@@ -214,21 +214,6 @@ Maintained by the Curriculum Architect / Orchestrator. Every stage transition, r
 
 ---
 
-## Checkpoint 13 — Stage 4.6 Visuals, Progressive Disclosure & Adaptive Flow Complete (2026-12-01)
-
-- **Parallel Visuals & Flow Refactor (6 Disjoint Writers):**
-  - Added **33 verified Mermaid diagrams** (`flowchart`, `sequenceDiagram`, `stateDiagram-v2`—quoted special labels, zero HTML tags) across `README.md`, `ROADMAP.md`, `00-LEARNING-GUIDE/Prerequisite-Map.md`, and all 15 modules (`M00`–`M14`).
-  - Added worked numerical/trace/before-after tables across `M00`–`M14` (e.g., 3-token prefill/decode trace in `M01`, prefix-layout table in `M03`, RRF/tenant trace in `M04`, `pass@k` vs. `pass^k` decay in `M07`, ZDR/retention matrix in `M08`, multi-window burn rates in `M09`, cache-aware ITPM spike in `M10`, WAL/replay trace in `M11`, 28x28 patch math in `M13`, 8B VRAM/TCO in `M14`) and minimal "Hello World" Python traces in `M01`, `M04`, `M06`, `M08`, and `M11`.
-  - Applied topic-driven adaptive ordering in `M08` (concrete Dual-LLM Quarantine + ABAC + MCP Pinning story and 12-line Python trace *before* OWASP lookup tables), cleaned mid-sentence `SRC-xxx` clutter across §§1–5, added narrative bridges, and fixed `M13`/`M14` Q&A distractor rationales.
-- **Independent Read-Only Review & Validation (All Exit 0):**
-  - `curriculum-reviewer` (`738aa841`): **`PASS`** across all 18 files (`33` Mermaid blocks, `0` HTML tags, progressive disclosure & Q&A verified).
-  - `python scripts/validate-links.py`: `files_scanned=49, links_checked=527, failures=0`
-  - `python scripts/validate-curriculum.py`: `core_files=17, modules_expected=15, authored_modules_checked=15, certs_expected=3, md_scanned=32, failures=0`
-  - `$env:NO_PROXY="127.0.0.1,localhost"; python scripts/verify-labs.py`: `py_files_checked=45, compile_failures=0, test_suites=15, test_cases_run=184, test_failures=0`
-- **Next:** Ready to begin **Stage 5 — Certification Prep Overlay (`CERTIFICATION-PREP/anthropic/` for `CCDV-F`, `CCDV-P`, `CCAR-P`)**.
-
----
-
 ## Checkpoint 11 — Stage 4.5 Quality, Fluency, Multi-Provider Parity & Agent-Gate Overhaul (2026-12-01)
 
 - **Parallel Audit & Source Expansion:**
@@ -290,5 +275,43 @@ Maintained by the Curriculum Architect / Orchestrator. Every stage transition, r
 - **Final Observed Validation (All Exit 0):**
   - `python scripts/validate-links.py`: `files_scanned=102, links_checked=988, failures=0`
   - `python scripts/validate-curriculum.py`: `core_files=17, modules_expected=15, authored_modules_checked=15, certs_expected=3, md_scanned=85, failures=0`
+  - `$env:NO_PROXY="127.0.0.1,localhost"; python scripts/verify-labs.py`: `py_files_checked=54, compile_failures=0, test_suites=18, test_cases_run=221, test_failures=0`
+- **Next:** Ready to begin **Stage 6 — Integrated Capstone (`CAPSTONE/Enterprise-Insurance-Claims-AI/`) & Portfolio (`PORTFOLIO/`)**.
+
+---
+
+## Checkpoint 15 — Stage 5.5 Certification Prep Depth, 6-Exam Expansion & 4-Part Rationales Complete (2026-12-01)
+
+- **Official Docs & Benchmark Verification:**
+  - Verified current Anthropic platform behavior (`https://platform.claude.com/` / `https://docs.anthropic.com/`) and exam-prep depth against `https://github.com/dip4k/claude_cert_architect_foundation_prep`: added parameter-driven cache invalidation (`effort`/`citations`/`tool_choice`), `ThinkingBlock` signature preservation, `stop_reason == "pause_turn"`, `tool_choice` `"auto"`/`"none"` with thinking, `isError` vs. `is_error` (`0` search hits = `isError: false`), `PreToolUse` (`deny > defer > ask > allow`, fail-closed timeout, tool-name-only matchers), `PostToolUse` output normalization, flat hub-and-spoke subagents (`[]` empty memory, `"Agent"` in `allowedTools`), `context: fork`, `Case Facts` pinning, `3-stage Edit Fallback`, `.mcp.json` (`${ENV_VAR}`) vs. `~/.claude.json`, and `dontAsk` vs. `bypassPermissions`.
+- **Content, Scenario & Mock-Exam Upgrades (`CCDV-F`, `CCDV-P`, `CCAR-P`):**
+  - Fixed `CCAR-P` cache-floor mismatches (`haiku-4-5` = `4,096`), `CCAR-P` `S6` compaction conflict (`compact-2026-09-04` + `clear_tool_uses_20250919`), and `CCDV-P` / `CCAR-P` `Mock-Exam-1.md` answer distributions; added **Exam Distractor Traps & Constraint-Flip Twisters** and **Look-Alike Pairs & Red-Flag Elimination Filters** across all three tracks.
+  - Rewrote all **63 scenarios** (`22` `CCDV-F`, `20` `CCDV-P`, `21` `CCAR-P`) into full multi-constraint case studies with key facts, winning decisions, 4-option distractor breakdowns, and follow-up twisters.
+  - Expanded each certification track to **6 full 35-item weighted mock exams** (`Mock-Exam-1.md`–`Mock-Exam-6.md`, `15` new exams) and upgraded all **724 items** across `21` question/mock files to 4-part rationales (**Domain & Main Topic**, **Why Correct**, **Why Other Options Are Incorrect** per letter, **When to Pick Which** exam hint).
+- **Agent & Handoff Governance Upgrade:**
+  - Updated `AGENTS.md`, `.agents/skills/curriculum-orchestration/SKILL.md`, `.claude/skills/curriculum-orchestration/SKILL.md`, `.claude/agents/certification-mapper.md`, `SESSION-HANDOFF.md`, and `WORKLOG.md` to codify the cert-prep quality contract, verified technical facts, and GitHub-portable link rule (zero local/absolute paths).
+- **Final Observed Validation (All Exit 0):**
+  - `python scripts/validate-links.py`: `files_scanned=117, links_checked=1027, failures=0`
+  - `python scripts/validate-curriculum.py`: `core_files=17, modules_expected=15, authored_modules_checked=15, certs_expected=3, md_scanned=100, failures=0`
+  - `$env:NO_PROXY="127.0.0.1,localhost"; python scripts/verify-labs.py`: `py_files_checked=54, compile_failures=0, test_suites=18, test_cases_run=221, test_failures=0`
+- **Next:** Ready to begin **Stage 6 — Integrated Capstone (`CAPSTONE/Enterprise-Insurance-Claims-AI/`) & Portfolio (`PORTFOLIO/`)**.
+
+---
+
+## Checkpoint 16 — Anthropic Certification Curriculum Quality Upgrade Complete & QA-Verified (2026-12-01)
+
+- **Baseline Audit & Blueprint Sync:**
+  - Verified all 3 scoped Anthropic certifications (`CCDV-F` v1.1 Dec 7, `CCDV-P` v1.0 Nov 2026, `CCAR-P` v1.1 Dec 7) against archived official PDFs and live docs; added missing Exam Logistics table to `CCDV-P/Exam-Blueprint.md` and updated stale singular mock-exam references in all three `README.md` files.
+  - Fixed `CCAR-P/cert_diagnostics.py` and `tests/test_cert_diagnostics.py` cache-floor constants (`haiku_4_5: 4096`, `opus_4_5: 4096`, `opus_4_7: 2048`, `sonnet_4_6/4_8: 1024`, `5.2/5.5: 512`), plus `Mock-Exam-1.md`, `Mock-Exam-3.md`, `Mock-Exam-6.md` (`M8` Haiku 5.5 `>100K` tier cliff), and `CCAR-P/Error-Notebook.md`.
+- **23 Domain Study Guides & 11 Supporting Files Upgraded:**
+  - Upgraded all 23 `Domain-Study-Guides/*.md` (`CCDV-F` D1–D8, `CCDV-P` D1–D8, `CCAR-P` D1–D7) to full 11-section human-expert guides with Named Skills + Objective Coverage Maps, Prerequisites, Mermaid Mental Models, deep skill explanations, progressive Python 3.12+ worked examples, 3+ Constraint-Flip Scenarios, 6-column Troubleshooting Tables, 5-column Confusion Matrices, Active Recall before Answer Keys, Mastery Checklists with remediation pointers, and `2026-12-01` Sources & Version Notes.
+  - Fixed `CCDV-F/D1` `PreToolUse` schema contradiction, `CCDV-F/D2` & `D5` duplicate paragraphs, `CCDV-F/D8` `~/.claude.json` typo, `CCDV-P/D1` & `CCAR-P/D1` `allowed_tools` snake_case, and `CCAR-P/D2` `5.5` model alignment.
+  - Upgraded `Diagnostics.md` (`CCDV-P` & `CCAR-P` with concrete artifacts and `Twister / Follow-Up` prompts), `Coverage-Matrix.md` (all skills `Covered` with `Mock-Exam-1..6` & `cert_diagnostics.py` mappings), `Error-Notebook.md` (remediation links), and `Pre-Exam-Refresher.md` (pacing cues + teach-back prompts).
+- **21 Question Banks & Mock Exams (724 Items) Debiased & Deduplicated:**
+  - Reduced single-select longest-option-is-correct rate from `92.9%–100.0%` down to `25.0%–32.3%` across all 21 files, rebalanced `A`/`B`/`C`/`D` keys in `CCDV-P` & `CCAR-P` (`Questions.md` & `Mock-Exam-1.md`), deduplicated `CCDV-P` `Mock-Exam-5.md` & `6.md` against `Mock-Exam-1.md`, added `4` `*(Select TWO)*` items per file in `CCAR-P`, and replaced strawman distractors while preserving 4-part rationales.
+- **Independent QA & Final Observed Validation (All Exit 0):**
+  - `cert-qa-reviewer` (`29fb3408`): **`PASS` (`5/5` across all 10 rubric categories** for `CCDV-F`, `CCDV-P`, and `CCAR-P`).
+  - `python scripts/validate-links.py`: `files_scanned=117, links_checked=1491, failures=0`
+  - `python scripts/validate-curriculum.py`: `core_files=17, modules_expected=15, authored_modules_checked=15, certs_expected=3, md_scanned=100, failures=0`
   - `$env:NO_PROXY="127.0.0.1,localhost"; python scripts/verify-labs.py`: `py_files_checked=54, compile_failures=0, test_suites=18, test_cases_run=221, test_failures=0`
 - **Next:** Ready to begin **Stage 6 — Integrated Capstone (`CAPSTONE/Enterprise-Insurance-Claims-AI/`) & Portfolio (`PORTFOLIO/`)**.

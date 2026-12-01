@@ -69,7 +69,7 @@ flowchart TD
 | **Quick Reference** | Printable parity tables (API vs Bedrock vs Vertex vs Foundry), retrieval, HITL | [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) |
 | **Pre-Exam Refresher** | 15–30 minute rapid revision + weak-area flashcards | [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) |
 | **Question Bank** | 30 weighted scenario questions with full A/B/C/D rationales | [Questions.md](./Question-Bank/Questions.md) |
-| **Mock Exam 1** | 35-item timed simulation + scoring rubric + A/B/C/D rationales | [Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) |
+| **Mock Exams (6 Sets)** | Six distinct 35-item timed simulations + scoring rubric + A/B/C/D rationales | [Mock 1](./Mock-Exams/Mock-Exam-1.md) · [2](./Mock-Exams/Mock-Exam-2.md) · [3](./Mock-Exams/Mock-Exam-3.md) · [4](./Mock-Exams/Mock-Exam-4.md) · [5](./Mock-Exams/Mock-Exam-5.md) · [6](./Mock-Exams/Mock-Exam-6.md) |
 | **Python Diagnostics** | Runnable stdlib constraint solver, idempotency guard, HITL gate, exam scorer | [cert_diagnostics.py](./cert_diagnostics.py) |
 | **Unit Tests** | 12 stdlib `unittest` checks verifying all diagnostic invariants | [test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) |
 
@@ -80,5 +80,5 @@ flowchart TD
 1. **Baseline & Blueprint:** Read [Exam-Blueprint.md](./Exam-Blueprint.md) and review [Coverage-Matrix.md](./Coverage-Matrix.md) to spot any core curriculum modules (`M00`–`M14`) you should revisit first.
 2. **Domain Mastery:** Work through Domain Guides `D1`–`D7` in weight order (`D3` 21%, `D1` 18%, `D4` 17%, `D5` 16%, `D2` 13%, `D7` 8%, `D6` 7%).
 3. **Applied Architecture & Diagnosis:** Solve [Scenarios.md](./Architecture-Scenarios/Scenarios.md) and [Diagnostics.md](./Decision-Tradeoffs/Diagnostics.md), and run `python -m unittest discover -s tests -t . -v` to experiment with [cert_diagnostics.py](./cert_diagnostics.py).
-4. **Timed Practice & Repair:** Complete [Questions.md](./Question-Bank/Questions.md), log every miss in [Error-Notebook.md](./Error-Notebook.md), and sit [Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) under a strict 60-minute pace (matching the 120-minute 70-item exam rate).
+4. **Timed Practice & Repair:** Complete [Questions.md](./Question-Bank/Questions.md), log every miss in [Error-Notebook.md](./Error-Notebook.md), and sit [Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) through [Mock-Exam-6.md](./Mock-Exams/Mock-Exam-6.md) under a strict 60-minute pace per set (matching the 120-minute 70-item exam rate).
 5. **Final Review:** Run through [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) and [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) the day before your exam.

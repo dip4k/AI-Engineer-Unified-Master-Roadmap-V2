@@ -7,240 +7,359 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 ## Domain 1: Solution Design and Architecture (`Q1`–`Q5`)
 
 **Q1.** A European insurer is building a claims-review assistant. Legal requires all customer inputs to remain inside the firm's existing AWS `eu-central-1` boundary. The platform team wants Anthropic to host the agent loop via Claude Managed Agents, and product wants day-one access to new Anthropic features. Which architecture satisfies the binding constraint?
-- **A.** Deploy on Amazon Bedrock in `eu-central-1` with a self-hosted Agent SDK loop, accepting marketplace feature lag and session-state ownership.
-- **B.** Deploy on the Anthropic API with Zero-Data Retention (`ZDR`) and Claude Managed Agents so inputs are never stored.
-- **C.** Deploy on Amazon Bedrock with Claude Managed Agents enabled through an AWS PrivateLink endpoint.
-- **D.** Deploy on the Anthropic API for day-one features and asynchronously replicate audit logs to AWS `eu-central-1`.
+- **A.** Deploy on Amazon Bedrock in `eu-central-1` with a self-hosted Agent SDK loop, accepting marketplace feature lag.
+- **B.** Deploy on the Anthropic API with Zero-Data Retention (`ZDR`) and Claude Managed Agents so customer inputs are never stored on disk.
+- **C.** Deploy on Amazon Bedrock in `eu-central-1` with Claude Managed Agents enabled through an AWS PrivateLink VPC endpoint.
+- **D.** Deploy on the Anthropic API for day-one feature access and asynchronously replicate audit logs to an S3 bucket in `eu-central-1`.
 
 **Q2.** A team migrates an Anthropic API agent that uses `Agent Skills`, `Programmatic Tool Calling`, and the `Files API` onto **Microsoft Foundry** to meet an Azure residency mandate. Every request fails immediately with HTTP `400`. What is the correct architectural response?
-- **A.** Increase exponential-backoff retries on the Foundry client wrapper to absorb transient `400` responses.
-- **B.** Refactor the agent to standard tool definitions and Azure Blob-backed retrieval on a self-hosted Agent SDK loop, because Foundry returns `400` on those excluded features.
-- **C.** Enable `ZDR` on Microsoft Foundry so the excluded beta headers are bypassed.
-- **D.** Switch the model string to `claude-sonnet-4-5-20250929`, which supports `Files API` on Foundry.
+- **A.** Increase exponential-backoff retries and circuit-breaker thresholds on the Foundry client wrapper to absorb the `400` responses.
+- **B.** Enable Zero-Data Retention (`ZDR`) on the Microsoft Foundry resource so excluded beta headers are bypassed at the gateway.
+- **C.** Switch the deployment model string to `claude-sonnet-4-5-20250929`, which supports the `Files API` on Microsoft Foundry.
+- **D.** Refactor to standard tool definitions and Azure Blob retrieval on a self-hosted Agent SDK loop.
 
 **Q3.** An enterprise document pipeline processes 10,000 standardized tax forms daily through four predictable stages: OCR intake, field extraction, tax-rule validation, and CRM update. Which architectural pattern best fits stated governance and cost constraints?
-- **A.** An open-ended autonomous agent loop where Claude decides which stages to run and in what order.
-- **B.** A deterministic workflow where Python code owns stage control flow and Claude executes bounded extraction/validation nodes.
-- **C.** A multi-agent swarm with dynamic peer-to-peer handoffs between four autonomous agents.
-- **D.** A pure prompt-only zero-shot call without schema validation.
+- **A.** An open-ended autonomous agent loop where Claude decides which pipeline stages to run and in what order on each form.
+- **B.** A multi-agent swarm with dynamic peer-to-peer handoffs between four autonomous agents sharing an open scratchpad.
+- **C.** A deterministic workflow where Python owns stage control flow and Claude executes bounded extraction/validation nodes.
+- **D.** A single-turn zero-shot prompt that extracts and validates all fields without intermediate schema checks or stage boundaries.
 
-**Q4.** A multi-step research orchestrator delegates to three subagents: `PolicySubagent`, `PricingSubagent`, and `InventorySubagent`. During an `InventorySubagent` timeout, the orchestrator catches the exception, returns `""`, and generates a final customer quote omitting out-of-stock warnings. What is the primary architectural flaw?
-- **A.** The orchestrator uses Sonnet instead of Opus.
-- **B.** Subagent boundaries lack typed synthesis contracts and explicit error propagation, causing silent partial-failure degradation.
-- **C.** The orchestrator should pass all raw system prompts to every subagent.
-- **D.** Inventory lookups should be moved into the system prompt.
+**Q4.** A multi-step research orchestrator delegates to three subagents: `PolicySubagent`, `PricingSubagent`, and `InventorySubagent`. During an `InventorySubagent` timeout, the orchestrator catches the exception, returns `""`, and generates a final customer quote omitting out-of-stock warnings. Which two architectural fixes address this failure? *(Select TWO)*
+- **A.** Enforce typed synthesis contracts with explicit failure/degraded status propagation across subagent boundaries.
+- **B.** Pass the orchestrator's entire raw conversation history and system prompt into every subagent call.
+- **C.** Propagate distributed OpenTelemetry (`OTel`) trace spans across orchestrator and subagent boundaries to surface timeout hops.
+- **D.** Upgrade the orchestrator model from `Sonnet 4.6` to `Opus 4.6` and raise `effort` to `"high"`.
 
 **Q5.** A retail bank evaluates two proposals under a `$0.05`/request cost ceiling and `2.5 s` `p95` SLA: Proposal X uses Opus for all queries (`$0.14`/request, `4.2 s` `p95`); Proposal Y routes 85% of queries to Haiku + cached RAG and escalates 15% complex disputes to Sonnet (`$0.03`/request, `1.6 s` `p95`). Which decision aligns with value-based architectural design?
-- **A.** Choose Proposal X because Opus maximizes raw capability regardless of SLA.
-- **B.** Choose Proposal Y because it meets both the cost ceiling and latency SLA while preserving quality on complex disputes.
-- **C.** Choose Proposal X and disable all evaluation suites to save money.
-- **D.** Choose Proposal Y but remove the Sonnet escalation path to cut cost further, ignoring dispute accuracy.
+- **A.** Choose Proposal X because Opus maximizes raw reasoning capability across every customer query regardless of SLA.
+- **B.** Choose Proposal Y because it meets both cost and latency SLAs while escalating complex disputes to Sonnet.
+- **C.** Choose Proposal X and route all traffic through the asynchronous Batch API to reduce per-request cost below `$0.05`.
+- **D.** Choose Proposal Y and remove the Sonnet escalation path so all 100% of queries run on Haiku for maximum margin.
 
 ---
 
 ## Domain 2: Claude Models, Prompting, and Context Engineering (`Q6`–`Q9`)
 
 **Q6.** After upgrading an application from Claude `4.5` to Claude `4.7`/`5.x`, production calls fail with HTTP `400`. The request payload includes `thinking={"type": "enabled", "budget_tokens": 2048}` and an assistant prefill message `{ "role": "assistant", "content": "{" }`. Which fix resolves both `400` errors?
-- **A.** Raise `budget_tokens` to `4096` and keep the assistant prefill.
-- **B.** Switch to `thinking={"type": "adaptive"}` with `output_config={"effort": "medium"}` and replace assistant prefill with `output_config={"format": ...}` structured output.
-- **C.** Remove `thinking` completely and double the temperature.
-- **D.** Move the `{` prefill into the user message.
+- **A.** Raise `budget_tokens` to `4096` to meet the newer model's minimum thinking floor and keep the `{` assistant prefill.
+- **B.** Remove `thinking` completely, set `temperature=0.0`, and instruct the model in the system prompt to emit valid JSON.
+- **C.** Move the `{` assistant prefill into the end of the `user` message and switch `thinking` to `{"type": "enabled", "budget_tokens": 1024}`.
+- **D.** Switch to `thinking={"type": "adaptive"}` with `output_config={"effort": "medium"}` and use `output_config={"format": ...}`.
 
 **Q7.** A legal-assistant prompt has a `3,200`-token static policy block, a `150`-token dynamic user profile, and `1,800` tokens of tool schemas. Currently, the user profile sits at the very top of the system prompt, and `cache_control: ephemeral` is placed after the static policy block. Cache hit rate is `0%`. Why?
-- **A.** Prompt caching is disabled on prompts longer than `4,000` tokens.
-- **B.** Dynamic user tokens appear *before* static content from token 0, invalidating the prefix on every user request.
-- **C.** Tool schemas cannot be cached.
-- **D.** Haiku requires `8,192` tokens minimum to cache.
+- **A.** Prompt caching is disabled whenever the combined `Tools` and `System` prefix exceeds `4,000` tokens.
+- **B.** Tool schemas cannot be included in a cached prefix and must always be sent after the user message.
+- **C.** Dynamic user tokens appear *before* static content from token 0, invalidating the prefix on every request.
+- **D.** `cache_control: ephemeral` only activates when `output_config={"effort": "low"}` is set alongside `Citations`.
 
 **Q8.** A support classifier running on `Haiku 4.5` has a `1,400`-token static system prompt and experiences `0%` cache hits despite placing static content first. What is the most likely cause?
-- **A.** `Haiku 4.5` has a `2,048`-token minimum cache floor, so `1,400` tokens silently miss the cache.
-- **B.** `Haiku 4.5` does not support prompt caching.
-- **C.** System prompts must be placed in the `assistant` role to cache.
-- **D.** `cache_control` only works with `Citations` enabled.
+- **A.** `Haiku 4.5` has a `4,096`-token minimum cache floor, so `1,400` tokens silently miss the cache.
+- **B.** `Haiku 4.5` does not support prompt caching on `system` prompts and only caches `messages` blocks.
+- **C.** System prompts must be placed after the first `user` turn in the `messages` array to trigger caching.
+- **D.** `cache_control` only triggers when `Citations` and `thinking` are both enabled in the same request.
 
 **Q9.** A 60-turn autonomous debugging agent accumulates `170k` tokens of raw test logs and loses track of the original bug reproduction steps. Which context-lifecycle combination best sustains accuracy?
-- **A.** Disable tool calls after turn 10.
-- **B.** Enable context editing to prune stale logs, trigger compaction (`compact-2026-01-12` or `compact-2026-09-04`), and externalize verified findings to a memory tool.
-- **C.** Repeat the entire system prompt in every user turn.
-- **D.** Switch to zero-shot prompting with `effort="low"`.
+- **A.** Enforce a hard turn cap of 10 turns and restart the debugging loop from scratch if the bug is unresolved.
+- **B.** Pair context editing (`clear_tool_uses_20250919`), `compact-2026-09-04`, and a memory tool.
+- **C.** Repeat the entire system prompt and original bug report inside every `user` turn so attention stays focused.
+- **D.** Switch to zero-shot prompting with `effort="low"` and disable all tool-output history in the SDK.
 
 ---
 
 ## Domain 3: Integration (`Q10`–`Q15`)
 
 **Q10.** An expense agent calls a `reimburse_employee` tool. During a `429` rate-limit spike, the client wrapper retries timed-out requests with exponential backoff, causing duplicate reimbursements. What is the right fix?
-- **A.** Increase the client HTTP timeout from 10 s to 60 s and reduce max retries.
-- **B.** Add a system prompt instruction telling Claude to check whether a payment already exists before retrying.
-- **C.** Attach a deterministic `idempotency_key` to each `reimburse_employee` call so the tool deduplicates replayed requests.
-- **D.** Route all real-time expense reimbursements through the asynchronous Batch API.
+- **A.** Increase the client HTTP timeout from 10 s to 60 s and cap automatic retries at one attempt per request.
+- **B.** Add a system prompt instruction telling Claude to query the ledger and verify no payment exists before retrying.
+- **C.** Attach a deterministic `idempotency_key` to each `reimburse_employee` call so the backend deduplicates replays.
+- **D.** Route all interactive expense reimbursements through the asynchronous Batch API with a 24-hour SLA.
 
 **Q11.** An HR assistant uses a single `MCP` server backed by a static admin service account token. A junior analyst asks the assistant for executive salary bands and receives them. What is the root cause and fix?
-- **A.** Missing OAuth 2.1 per-caller token propagation (`RFC 8707`) and server-side row-level authorization inside the `MCP` server.
-- **B.** The model temperature is too high.
-- **C.** The `MCP` server used `streamable_http_client` instead of `stdio`.
-- **D.** The system prompt lacked a polite refusal example.
+- **A.** The `temperature` parameter is too high, causing the model to ignore role boundaries; lower `temperature` to `0.0`.
+- **B.** The `MCP` server uses `streamable_http_client` instead of local `stdio` transport, bypassing local OS user permissions.
+- **C.** The system prompt lacks explicit few-shot refusal examples showing how to decline salary-band requests.
+- **D.** Missing OAuth 2.1 token propagation (`RFC 8707`) and server-side row authorization.
 
 **Q12.** A knowledge assistant queries `3.5 million` engineering docs that update nightly, with a strict `1.8 s` `p95` latency SLA. Which retrieval architecture should you select?
-- **A.** Full-corpus context loading with prompt caching.
-- **B.** Multi-turn agentic search using `grep` and file-read tools.
-- **C.** Pre-built hybrid `RAG` pipeline with **Contextual Retrieval**, reranking, and an abstention fallback.
-- **D.** Fine-tuning Haiku on the 3.5M documents every night.
+- **A.** Pre-built hybrid `RAG` with **Contextual Retrieval**, reranking, and an abstention fallback.
+- **B.** Full-corpus context loading into the `200k`–`1M` window with prompt caching refreshed every night.
+- **C.** Multi-turn agentic search using `grep` and file-read tools across the mounted document repository.
+- **D.** Nightly supervised fine-tuning of `Haiku 4.5` on the `3.5 million` updated engineering documents.
 
-**Q13.** An agent has `70` `MCP` tools totaling `42,000` tokens of JSON schemas loaded on every turn, causing high cost and tool-selection errors. What pattern solves this?
-- **A.** Progressive Discovery—load lightweight tool/Skill metadata first and fetch full schemas only for the active task domain, combined with least-privilege tool trimming.
-- **B.** Merge all 70 tools into one giant `execute_anything` shell tool.
-- **C.** Double `max_tokens` on the response.
-- **D.** Disable `OTel` tracing to save tokens.
+**Q13.** An agent has `70` `MCP` tools totaling `42,000` tokens of JSON schemas loaded on every turn, causing high cost and tool-selection errors. Which two patterns solve this? *(Select TWO)*
+- **A.** Collapse all 70 endpoints into a single untyped `execute_shell` tool with a natural-language command string.
+- **B.** Apply **Progressive Discovery**—load lightweight tool/Skill metadata first and fetch full schemas only for the active domain.
+- **C.** Increase `max_tokens` on the response and disable `OTel` tracing to reclaim context budget.
+- **D.** Enforce **least-privilege tool trimming** so each subagent receives only the tools required for its role.
 
 **Q14.** Three internal apps (Claude Code, a Python FastAPI service, and an internal CLI) need standardized, stateful access to the same Jira and PagerDuty integrations with per-user OAuth. Which connection mechanism fits best?
-- **A.** Copy-paste direct REST wrappers into all three codebases.
+- **A.** Maintain separate direct REST client wrappers inside each of the three codebases with local token caches.
 - **B.** Expose a shared **MCP server (`MCPServer` over Streamable HTTP)** with OAuth 2.1.
-- **C.** Embed Jira credentials inside each app's `CLAUDE.md`.
-- **D.** Use an Agent-to-Agent (`A2A`) handoff for every single Jira read.
+- **C.** Store shared Jira and PagerDuty service tokens in a central `CLAUDE.md` file imported by all three clients.
+- **D.** Route every individual Jira read and PagerDuty lookup through an Agent-to-Agent (`A2A`) negotiation hop.
 
 **Q15.** A scaled orchestrator-subagent system intermittently times out at `p99`, but engineering cannot tell which subagent or tool caused the delay. What instrumentation gap exists?
-- **A.** Missing distributed OpenTelemetry (`OTel`) trace propagation linking orchestrator spans, subagent spans, tool latencies, and token/cache metrics.
-- **B.** Missing `print()` statements in the system prompt.
-- **C.** Using Python `unittest` instead of `pytest`.
-- **D.** Failing to stack a second third-party OTel wrapper on top of `anthropic>=2.0`'s built-in tracing.
+- **A.** Missing `temperature=0.0` determinism across subagent calls, making latency profiles non-reproducible.
+- **B.** Using Python `unittest` instead of `pytest` for local integration tests, masking async event-loop stalls.
+- **C.** Missing distributed `OTel` trace propagation across orchestrator, subagent, and tool spans.
+- **D.** Failing to stack a second third-party OTel wrapper on top of `anthropic>=2.0`'s built-in SDK tracing.
 
 ---
 
 ## Domain 4: Evaluation, Testing, and Optimization (`Q16`–`Q20`)
 
 **Q16.** A RAG support bot passes 99% of JSON-schema and tone checks in CI, yet ships to production and fabricates non-existent warranty periods. Which evaluation dimension was missing?
-- **A.** Latency (`p95`)
-- **B.** Groundedness / faithfulness against retrieved source chunks
-- **C.** Token throughput per second
-- **D.** Cache hit rate
+- **A.** `p95` Time-to-First-Token (`TTFT`) latency percentiles under simulated production concurrency.
+- **B.** Output token throughput per second across `Haiku 4.5` and `Sonnet 4.6` worker pools.
+- **C.** Prompt cache hit rate across multi-turn customer support conversations in staging.
+- **D.** Groundedness / faithfulness against retrieved source chunks.
 
-**Q17.** A pairwise LLM-as-judge prefers Candidate B in 80% of evaluations, whereas human SMEs prefer Candidate A in 68% of cases. Inspection shows Candidate B is always placed second and is twice as long as Candidate A. Which biases are responsible?
-- **A.** Position bias and verbosity bias.
-- **B.** Hardware quantization bias and network jitter.
-- **C.** Prompt caching bias and compaction drift.
-- **D.** Tokenization bias only.
+**Q17.** A pairwise LLM-as-judge prefers Candidate B in 80% of evaluations, whereas human SMEs prefer Candidate A in 68% of cases. Inspection shows Candidate B is always placed second and is twice as long as Candidate A. Which two mitigations directly address the biases present? *(Select TWO)*
+- **A.** Randomize or swap `A/B` candidate presentation order across paired trials to neutralize **position bias**.
+- **B.** Switch the judge model from `Sonnet 4.6` to `Haiku 4.5` with `temperature=1.0` to increase scoring diversity.
+- **C.** Increase `max_tokens` on Candidate A so both responses hit the same token ceiling.
+- **D.** Use length-normalized rubric criteria and calibrate against human SMEs to neutralize **verbosity bias**.
 
 **Q18.** You have budget for `300` total model calls to compare Prompt A vs. Prompt B on a stochastic agentic task. Which experimental design yields the most interpretable comparison?
-- **A.** Run 300 distinct cases with 1 trial each on Prompt A only.
-- **B.** Run `50` representative paired cases with `3` trials per case on Prompt A and `3` trials per case on Prompt B (`50 * 3 * 2 = 300`) to separate configuration effect from run-to-run variance.
-- **C.** Run 150 cases on Prompt A today and 150 different cases on Prompt B next week.
-- **D.** Run 1 case 300 times.
+- **A.** Run 300 distinct representative cases with 1 trial each on Prompt A to establish a low-variance baseline.
+- **B.** Run `50` paired cases with `3` trials per case on both Prompt A and Prompt B (`50 * 3 * 2 = 300`).
+- **C.** Run 150 cases on Prompt A during week 1 and 150 newly collected production cases on Prompt B during week 2.
+- **D.** Run 1 high-complexity edge-case task 300 times (150 per prompt) to measure exact run-to-run variance.
 
 **Q19.** Traces for a failing RAG query show the retriever returned `top_k=3` irrelevant appendix chunks and missed the pricing table entirely; Claude then guessed a price. What is the root cause and primary fix?
-- **A.** Model mismatch; upgrade to Opus.
-- **B.** Retrieval failure; improve chunking with Contextual Retrieval, hybrid search, and add an explicit abstention rule when evidence is missing.
-- **C.** Prompt injection; add XML tags.
-- **D.** Rate-limit exhaustion; add idempotency keys.
+- **A.** Model capability mismatch; upgrade the generation step from `Sonnet 4.6` to `Opus 4.6` with `effort="high"`.
+- **B.** Prompt injection in the appendix chunks; wrap retrieved text in XML delimiters without changing retrieval.
+- **C.** Retrieval failure; improve chunking with Contextual Retrieval, hybrid search, and add an abstention rule.
+- **D.** Rate-limit exhaustion on the retriever; attach deterministic `idempotency_key` values to search calls.
 
 **Q20.** With `claude-sonnet-4-5-20250929` retiring on `2026-11-30`, your regression suite on `claude-sonnet-4-6` passes `95%` of cases and fails `5%` because `4.6` adds helpful markdown headers around JSON. What should you do?
-- **A.** Stay on `claude-sonnet-4-5-20250929` past retirement.
-- **B.** Migrate to `claude-sonnet-4-6`, enforce `output_config={"format": ...}` structured output so no markdown wrapper is emitted, and re-baseline the evals before `2026-11-30`.
-- **C.** Disable the 5% failing evals permanently.
-- **D.** Add an assistant prefill `{` on `claude-sonnet-4-6`.
+- **A.** Migrate to `claude-sonnet-4-6` with `output_config={"format": ...}` and re-baseline evals.
+- **B.** Request a permanent exception to stay on `claude-sonnet-4-5-20250929` past the `2026-11-30` retirement date.
+- **C.** Exclude the `5%` formatting-sensitive cases from the CI release gate so the migration passes before `2026-11-30`.
+- **D.** Add an assistant prefill `{` on `claude-sonnet-4-6` to force raw JSON output without markdown headers.
 
 ---
 
 ## Domain 5: Governance, Safety, and Risk Management (`Q21`–`Q25`)
 
 **Q21.** An account-change agent runs 6 steps: read request, lookup account, draft plan, update contact details (reversible), change billing plan (immediate pro-rated charge), and send confirmation email. Gating every step caused 4-hour queues. Which revision preserves safety without stalling acceptable-risk paths?
-- **A.** Remove all gates and rely on post-execution audit logs.
-- **B.** Keep a pre-execution HITL gate **only** on the billing plan change; let read/lookup/reversible contact updates run with audit logging, and constrain the confirmation email deterministically to the address already on file.
-- **C.** Gate only the draft plan step, then let all execution steps run unreviewed.
-- **D.** Replace gates with a model self-reported confidence threshold `>= 0.9`.
+- **A.** Remove all pre-execution gates and rely on post-execution audit logs and billing reversal workflows.
+- **B.** Gate only the draft-plan step for human review, then let all downstream execution steps run autonomously.
+- **C.** Replace human gates with a model self-reported confidence threshold requiring `confidence >= 0.90`.
+- **D.** Keep a pre-execution HITL gate **only** on the billing change; log reversible steps and pin the email target in code.
 
 **Q22.** An agent summarizes external vendor emails retrieved via `MCP` and has access to an `export_crm_csv` tool. What is the highest-priority security control against indirect prompt injection?
-- **A.** Ask the model in the system prompt to ignore malicious instructions in emails.
-- **B.** Remove `export_crm_csv` from the summarization agent (least privilege), delimit untrusted email data clearly, and enforce deterministic parameter/egress validation in code.
-- **C.** Increase `effort` to `"high"`.
-- **D.** Cache the untrusted email body.
+- **A.** Remove `export_crm_csv` from the summarization agent (least privilege), delimit untrusted emails, and validate egress in code.
+- **B.** Add a system-prompt instruction telling Claude to ignore any imperative commands found inside vendor email bodies.
+- **C.** Raise `output_config={"effort": "high"}` so the model reasons more carefully about malicious email instructions.
+- **D.** Place a prompt cache breakpoint after the untrusted email body so repeated vendor threads are isolated.
 
-**Q23.** A healthcare SaaS vendor must prove: (1) patient data is processed in the EU, (2) logs contain no `PII`, and (3) Tenant A cannot retrieve Tenant B's vectors. Which control set evidences all three?
-- **A.** Anthropic API with `ZDR` + shared vector index + system prompt "do not mix tenants."
-- **B.** Cloud marketplace EU region (`Bedrock`/`Vertex`/`Foundry`) + pre-logging `PII` redaction pipeline + per-tenant vector namespace and auth-context filtering.
-- **C.** `ZDR` + `bypassPermissions` + console logging.
-- **D.** Fine-tuning a shared model on all tenants' data.
+**Q23.** A healthcare SaaS vendor must prove: (1) patient data is processed in the EU, (2) logs contain no `PII`, and (3) Tenant A cannot retrieve Tenant B's vectors. Which two architectural controls are required to evidence all three? *(Select TWO)*
+- **A.** Deploy on the first-party Anthropic API with Zero-Data Retention (`ZDR`) and a single shared vector index.
+- **B.** Deploy in a cloud marketplace EU region (`Bedrock`/`Vertex`/`Foundry`) and enforce pre-logging `PII` redaction.
+- **C.** Enforce per-tenant vector namespaces with OAuth-derived `tenant_id` filtering at the retrieval layer.
+- **D.** Fine-tune a shared model nightly on all tenants' de-identified records with `bypassPermissions` enabled.
 
 **Q24.** When ranking deployment risks for a public-facing agent with an unauthenticated `search_web` tool and an unguarded `create_ticket` write tool, which risk ranks highest in exposure?
-- **A.** Indirect prompt injection + quota/token exhaustion via unauthenticated callers triggering unbounded loops and ticket spam.
-- **B.** Minor markdown formatting inconsistency.
-- **C.** Choosing `dataclass` over `TypedDict` in Python.
-- **D.** Slightly slower cold start on Monday mornings.
+- **A.** Indirect prompt injection + quota exhaustion from unauthenticated loops and ticket spam.
+- **B.** Minor markdown formatting inconsistency when rendering multi-bullet ticket summaries in the web UI.
+- **C.** Slight `p95` cold-start variance on Monday mornings when the container pool scales from zero.
+- **D.** Using `effort="medium"` instead of `effort="low"` on internal admin-only classification endpoints.
 
 **Q25.** An automated loan-prequalification eval shows a `14%` lower approval score for applicants from one zip-code region, even when prompts are identical. Inspection reveals historical training/retrieval examples under-represented that region and the judge rubric penalized regional phrasing. Which bias sources are present?
-- **A.** Data bias and evaluation-design bias.
-- **B.** Position bias and cache-floor bias.
-- **C.** Verbosity bias only.
-- **D.** Rate-limit bias.
+- **A.** Position bias in pairwise comparison and cache-floor mismatch on short regional prompts.
+- **B.** Data bias in the under-represented corpus and evaluation-design bias in the judge rubric.
+- **C.** Verbosity bias only, because regional applicants wrote slightly shorter free-text explanations.
+- **D.** Self-preference bias from using `Sonnet 4.6` to grade outputs generated by `Haiku 4.5`.
 
 ---
 
 ## Domain 6: Stakeholder Communication and Lifecycle Management (`Q26`–`Q27`)
 
 **Q26.** Sales discovery notes promise a client: "Our multi-hop Opus agent will deliver 100% factual accuracy with zero hallucinations at `< 400 ms` `p99` latency." How should the architect respond?
-- **A.** Sign off on the SLA and add a retry loop.
-- **B.** Flag both commitments as unsupportable; clarify measurable groundedness targets (`>= 98%` on golden set + human escalation) and align latency SLA with single-turn/tiered routing reality.
-- **C.** Replace Opus with Haiku and keep the "100% accuracy" promise.
-- **D.** Move the promise into a code comment.
+- **A.** Sign off on the SLA as written and add an automatic 3-retry verification loop to catch hallucinations.
+- **B.** Replace `Opus 4.6` with `Haiku 4.5` to hit `< 400 ms` `p99` while keeping the `"100% factual accuracy"` SLA.
+- **C.** Flag both guarantees as unsupportable; propose measurable groundedness targets (`>= 98%` + HITL) and realistic latency SLAs.
+- **D.** Set `temperature=0.0` and `output_config={"effort": "low"}` in the `ADR` to justify both commitments.
 
 **Q27.** An engineering team is handing off a Claude system to SRE. The package includes Dockerfiles and API keys, but lacks pinned model retirement dates, `429` fallback runbooks, and golden-eval release gates. What is the risk?
-- **A.** None; SRE only needs the Dockerfile.
-- **B.** Incomplete operational handoff—SRE cannot handle model deprecations, rate-limit incidents, or safe prompt/model updates without those runbooks and gates.
-- **C.** The system will automatically switch to Managed Agents.
-- **D.** `OTel` will generate runbooks automatically.
+- **A.** Incomplete operational handoff—SRE cannot safely manage model retirements, `429` spikes, or prompt updates.
+- **B.** Negligible risk; Dockerfiles and API keys give SRE everything needed to restart failing containers.
+- **C.** Moderate risk only if the team forgets to enable `OTel` tracing, which auto-generates `429` runbooks.
+- **D.** The platform will automatically fail over to Claude Managed Agents if a pinned model retires.
 
 ---
 
 ## Domain 7: Developer Productivity and Operational Enablement (`Q28`–`Q30`)
 
 **Q28.** One product team built a high-performing Claude Code workflow (Skills, hooks, subagents, `MCP` config). How should the platform team roll it out org-wide while keeping unattended runs safe?
-- **A.** Email a zip file of `.claude/` folders to all engineers.
-- **B.** Package the workflow as a versioned **plugin** in an internal **marketplace**, and enforce `MCP` allowlists, blocked commands, and audit hooks via **central managed settings**.
-- **C.** Enable `bypassPermissions` globally for all developers.
-- **D.** Disable all hooks so teams can customize freely.
+- **A.** Distribute a versioned `.claude/` archive via internal Slack and ask squads to copy it into each repository.
+- **B.** Enable `bypassPermissions` globally in org settings so unattended CI workflows never stall on prompts.
+- **C.** Remove all pre-tool hooks from the shared template so individual squads can customize tool access freely.
+- **D.** Package the workflow as an internal **marketplace plugin** and enforce `MCP` allowlists and hooks via **central managed settings**.
 
 **Q29.** Which Claude Code permission mode is safest for an unattended CI job that should only read files, run `unittest`, and suggest edits in `src/`?
-- **A.** `bypassPermissions`
-- **B.** `dontAsk` with an explicit allowlist of read, `unittest`, and `src/` edit tools, paired with pre-tool hooks blocking sensitive paths.
-- **C.** `default` (which hangs waiting for interactive stdin).
-- **D.** `plan` (if the CI job actually needs to write patch suggestions, `plan` blocks all edits).
+- **A.** `bypassPermissions` paired with a post-commit hook that reverts changes outside `src/` after execution.
+- **B.** `dontAsk` with an explicit allowlist of read, `unittest`, and `src/` edit tools, plus pre-tool hooks blocking sensitive paths.
+- **C.** `default` mode, which prompts interactively on `stdin` before each file edit in `src/`.
+- **D.** `plan` mode, which allows bounded edits in `src/` while blocking shell commands outside `unittest`.
 
 **Q30.** After adopting Claude Code, PR volume triples and two production incidents occur because engineers auto-merged large AI-generated diffs. Which control preserves human accountability?
-- **A.** Allow the CI bot to approve and merge its own PRs if `unittest` passes.
-- **B.** Enforce `CODEOWNERS` + named human reviewer sign-off (blocking bot self-approval), passing CI test/SAST gates, and structured change summaries.
-- **C.** Ban all AI-assisted coding tools.
-- **D.** Ask Claude to review its own PR and auto-merge on a "LGTM" response.
+- **A.** Allow the CI bot to approve and merge its own PRs whenever `unittest` and linter checks pass.
+- **B.** Configure a second Claude Code agent to review the first agent's diff and auto-merge on an `"LGTM"` verdict.
+- **C.** Enforce `CODEOWNERS` named human sign-off (blocking bot self-approval), CI/SAST gates, and change summaries.
+- **D.** Lower `temperature` to `0.0` during code generation and restrict PRs to `<= 200` lines without human review.
 
 ---
 
 ## 8. Answer Key & Option-by-Option Rationales
 
-- **Q1: A.** *A* satisfies the binding AWS `eu-central-1` residency constraint and accepts marketplace feature lag + self-hosted Agent SDK ownership. *B* violates processing residency (`ZDR` governs retention, not location). *C* is invalid because Managed Agents is unavailable on Bedrock. *D* still processes customer inputs outside the AWS boundary.
-- **Q2: B.** *B* correctly identifies Microsoft Foundry's HTTP `400` exclusions (`Agent Skills`, `PTC`, `Files API`, `Dynamic Filtering`) and refactors to supported patterns. *A* retries a deterministic `400`. *C* is false (`ZDR` does not unlock excluded features). *D* is false (`Files API` is excluded on Foundry regardless of model).
-- **Q3: B.** *B* matches predictable 4-stage pipelines to a deterministic workflow with bounded Claude nodes. *A* and *C* add unnecessary agentic cost/unpredictability. *D* lacks schema guarantees.
-- **Q4: B.** *B* pinpoints the missing typed subagent contract and silent exception swallowing. *A* cannot fix wrapper code dropping empty strings. *C* bloats subagent context. *D* cannot hold live inventory.
-- **Q5: B.** *B* satisfies both the `$0.05` cost ceiling and `2.5 s` SLA while preserving Sonnet accuracy on complex disputes. *A* breaks both ceilings. *C* removes quality visibility. *D* breaks dispute accuracy.
-- **Q6: B.** *B* uses `4.7+`/`5.x` adaptive thinking + `effort` and `output_config` structured output. *A* keeps `budget_tokens` and prefill (both return `400`). *C* degrades reasoning unnecessarily. *D* does not enforce JSON schema reliably.
-- **Q7: B.** *B* explains prefix-from-token-0 cache matching: dynamic tokens at the start bust the entire cache. *A* is false (`200k` context caches fine). *C* is false (tool schemas cache cleanly). *D* is false (`Haiku 4.5` floor is `2,048`, not `8,192`).
-- **Q8: A.** *A* cites the exact `Haiku 4.5` cache floor (`2,048` tokens). *B* is false. *C* and *D* are false.
-- **Q9: B.** *B* combines context editing, compaction (`compact-2026-01-12`/`compact-2026-09-04`), and external memory. *A* breaks multi-step debugging. *C* worsens bloat. *D* weakens reasoning.
-- **Q10: C.** *C* stops duplicate side effects deterministically via `idempotency_key` deduplication. *A* only reduces frequency. *B* relies on prompt instructions when retries happen in the client wrapper. *D* breaks synchronous tool semantics.
-- **Q11: A.** *A* fixes credential over-privilege via OAuth 2.1 `RFC 8707` per-caller tokens and server-side row auth. *B* and *C* do not enforce authorization. *D* is bypassable via prompt injection.
-- **Q12: C.** *C* fits `3.5M` docs + `1.8 s` SLA via Contextual Retrieval + hybrid RAG + abstention. *A* exceeds context window. *B* violates `1.8 s` SLA. *D* is slow, costly, and poor for factual lookup.
-- **Q13: A.** *A* uses Progressive Discovery + least-privilege trimming. *B* creates a dangerous unrestricted shell blast radius. *C* and *D* do not reduce input schema tokens.
-- **Q14: B.** *B* standardizes multi-client access with `MCPServer` over Streamable HTTP + OAuth 2.1. *A* duplicates integration logic. *C* exposes secrets. *D* adds unnecessary agent-to-agent overhead for simple reads.
-- **Q15: A.** *A* restores end-to-end distributed `OTel` span correlation. *B* and *C* do not trace distributed latency. *D* causes duplicate instrumentation because `anthropic>=2.0` ships built-in OTel tracing.
-- **Q16: B.** *B* identifies missing groundedness/faithfulness checks. *A*, *C*, and *D* measure performance/cost, not factual grounding.
-- **Q17: A.** *A* identifies position bias (always second) and verbosity bias (twice as long). *B*, *C*, and *D* do not explain systematic pairwise length/order skew.
-- **Q18: B.** *B* pairs 50 cases with 3 trials each per config (`300` calls total) to separate real config delta from variance. *A* compares nothing. *C* is unpaired. *D* tests only 1 case.
-- **Q19: B.** *B* correctly diagnoses retrieval failure from trace evidence and applies Contextual Retrieval + abstention. *A* cannot fix missing chunks. *C* and *D* address unrelated failure modes.
-- **Q20: B.** *B* completes migration before `2026-11-30` and enforces structured output (`output_config`) rather than brittle prose parsing. *A* risks outage at retirement. *C* hides regressions. *D* fails with `400` on `4.6+`.
-- **Q21: B.** *B* gates only the irreversible billing charge, uses deterministic constraints for email, and logs reversible edits. *A* leaves irreversible charges unguarded. *C* still stalls every request. *D* relies on unreliable self-reported confidence.
-- **Q22: B.** *B* removes unnecessary write/export privilege, delimits untrusted data, and validates egress in code. *A* is bypassable. *C* and *D* do not block tool misuse.
-- **Q23: B.** *B* satisfies EU processing residency, `PII`-free logs, and tenant isolation. *A* violates EU cloud residency (`ZDR` != residency) and lacks tenant vector isolation. *C* and *D* leak tenant data.
-- **Q24: A.** *A* ranks indirect injection + unauthenticated quota/write abuse highest in exposure. *B*, *C*, and *D* have negligible security/financial blast radius.
-- **Q25: A.** *A* identifies under-represented historical data (data bias) and rubric penalizing regional phrasing (evaluation-design bias). *B*, *C*, and *D* are unrelated.
-- **Q26: B.** *B* replaces unsupportable absolutes with measurable groundedness and realistic latency SLAs. *A* and *C* keep impossible promises. *D* hides the mismatch.
-- **Q27: B.** *B* identifies missing lifecycle, `429`, and eval-gate artifacts required for SRE operations. *A*, *C*, and *D* are false.
-- **Q28: B.** *B* distributes reusable workflows via versioned plugins/marketplace while locking security controls in managed settings. *A* creates drift. *C* and *D* remove safety guardrails.
-- **Q29: B.** *B* uses `dontAsk` with an explicit allowlist and hooks—safe for unattended CI edits. *A* disables all permission checks. *C* hangs in headless CI. *D* blocks edits completely.
-- **Q30: B.** *B* enforces human ownership via `CODEOWNERS`, named reviewers, and CI gates. *A* and *D* allow unreviewed bot merges. *C* sacrifices productivity unnecessarily.
+- **Q1: A.** **Domain 1 · Deployment Surface & Cloud Residency**
+  - **Why Correct:** Amazon Bedrock in `eu-central-1` keeps all model inference inside the mandated EU AWS boundary while using a self-hosted Agent SDK loop, accepting marketplace feature lag and session-state ownership.
+  - **Why Other Options Are Incorrect:** **B:** Zero-Data Retention (`ZDR`) on the Anthropic API governs retention duration rather than EU processing location. **C:** Claude Managed Agents is only available on the first-party Anthropic API and cannot be enabled on Amazon Bedrock. **D:** Replicating audit logs asynchronously to `eu-central-1` still processes customer inputs outside the AWS EU boundary.
+  - **When to Pick Which:** Pick a cloud marketplace (`Bedrock`/`Vertex`/`Foundry`) with a self-hosted Agent SDK whenever regional cloud residency is binding; pick Managed Agents on the Anthropic API only when first-party hosting is permitted.
+
+- **Q2: D.** **Domain 1 · Microsoft Foundry Feature Exclusions**
+  - **Why Correct:** Microsoft Foundry returns HTTP `400` on `Agent Skills`, `Programmatic Tool Calling`, `Files API`, and `Dynamic Filtering`, so the team must refactor to standard tool definitions and Azure Blob retrieval on a self-hosted Agent SDK loop.
+  - **Why Other Options Are Incorrect:** **A:** Exponential-backoff retries cannot resolve a deterministic HTTP `400` configuration error. **B:** Enabling `ZDR` does not unlock features that are excluded on the Foundry surface. **C:** `Files API` is excluded on Microsoft Foundry regardless of which Claude model string is selected.
+  - **When to Pick Which:** Pick standard tools plus cloud-native storage (`Azure Blob`/`S3`/`GCS`) on Foundry; use `Files API` or `Agent Skills` only when deploying on the first-party Anthropic API.
+
+- **Q3: C.** **Domain 1 · Workflows vs. Autonomous Agents**
+  - **Why Correct:** Because the four pipeline stages are fixed and predictable, Python code should own the control flow while Claude executes bounded extraction and validation nodes with lower cost and higher governance.
+  - **Why Other Options Are Incorrect:** **A:** An open-ended autonomous loop adds unnecessary latency, token cost, and non-determinism to a fixed four-stage pipeline. **B:** A dynamic multi-agent swarm introduces coordination overhead when stage ordering never changes. **D:** A single-turn zero-shot call without schema checks risks malformed downstream CRM updates.
+  - **When to Pick Which:** Pick a deterministic workflow when steps are known upfront; pick an autonomous agent loop only when the next action depends dynamically on intermediate tool outputs.
+
+- **Q4: A, C.** **Domain 1 · Subagent Contracts & Distributed Tracing** *(Select TWO)*
+  - **Why Correct:** Enforcing typed synthesis contracts with explicit failure/degraded status propagation (**A**) stops the orchestrator from silently dropping out-of-stock warnings, while propagating distributed `OTel` trace spans across subagent boundaries (**C**) makes timeout hops immediately visible.
+  - **Why Other Options Are Incorrect:** **B:** Passing the orchestrator's entire raw conversation history and system prompt into every subagent bloats context and causes cross-task distraction. **D:** Upgrading from `Sonnet 4.6` to `Opus 4.6` cannot fix orchestrator wrapper code that swallows exceptions as `""`.
+  - **When to Pick Which:** Pick typed failure/degraded status contracts plus distributed `OTel` tracing across subagent boundaries whenever partial failures must be surfaced; use graceful fallback summaries only when missing a subagent is explicitly acceptable.
+
+- **Q5: B.** **Domain 1 · Value-Based Architecture & Tiered Routing**
+  - **Why Correct:** Proposal Y (`$0.03`/request, `1.6 s` `p95`) satisfies both the `$0.05` cost ceiling and `2.5 s` SLA while escalating the complex 15% of disputes to Sonnet to preserve decision quality.
+  - **Why Other Options Are Incorrect:** **A:** Proposal X (`$0.14`/request, `4.2 s` `p95`) violates both the cost ceiling and latency SLA despite using Opus. **C:** The Batch API has a multi-hour asynchronous turnaround and violates the interactive `2.5 s` `p95` SLA. **D:** Removing the Sonnet escalation path cuts cost further but breaks accuracy on complex disputes.
+  - **When to Pick Which:** Pick tiered routing (`Haiku` + cached RAG with `Sonnet` escalation) when a single frontier model breaches cost or latency SLAs; use a single frontier model only when budgets allow and complexity is uniformly high.
+
+- **Q6: D.** **Domain 2 · Thinking & Structured Output Migration (`4.6+` / `5.x`)**
+  - **Why Correct:** Claude `4.7+`/`5.x` rejects `budget_tokens` and `4.6+` rejects assistant prefills with HTTP `400`, so migrating to `thinking={"type": "adaptive"}` with `output_config={"effort": "medium"}` and `output_config={"format": ...}` resolves both errors cleanly.
+  - **Why Other Options Are Incorrect:** **A:** Raising `budget_tokens` and keeping assistant prefill leaves both deprecated/unsupported parameters in place, continuing to trigger `400`. **B:** Removing `thinking` degrades reasoning quality, and prose instructions alone do not guarantee strict JSON schema conformance. **C:** Moving `{` into the user message does not enforce JSON schema conformance, and `budget_tokens` still triggers `400` on `4.7+`.
+  - **When to Pick Which:** Pick `adaptive` thinking + `effort` and `output_config={"format": ...}` on Claude `4.6+`/`5.x`; only use `budget_tokens` or assistant prefill on legacy `4.5` models before their retirement.
+
+- **Q7: C.** **Domain 2 · Prompt Cache Prefix Ordering**
+  - **Why Correct:** Anthropic prompt caching matches prefixes strictly from token 0, so placing a dynamic `150`-token user profile at the top of the system prompt invalidates the cache on every user request.
+  - **Why Other Options Are Incorrect:** **A:** Prompt caching works on prefixes well above `4,000` tokens up to the full context window. **B:** Tool schemas are fully cacheable when placed first in the `Tools -> System -> Messages` order. **D:** `cache_control: ephemeral` works independently of `effort` and `Citations`.
+  - **When to Pick Which:** Always order prompts `Tools -> Static System -> Static Context -> Dynamic User/Messages` with `cache_control: ephemeral` on static boundaries; place dynamic data first only if caching is not desired.
+
+- **Q8: A.** **Domain 2 · Model-Specific Cache Minimum Floors**
+  - **Why Correct:** When static content is already placed first, `0%` cache hits on a `1,400`-token prefix occur because `1,400` tokens falls below `Haiku 4.5`'s `4,096`-token minimum cache floor.
+  - **Why Other Options Are Incorrect:** **B:** `Haiku 4.5` supports prompt caching on `system` prompts once the static prefix meets its `4,096`-token floor. **C:** Static `system` prompts belong in the `system` parameter before `messages`, not after the first `user` turn. **D:** `cache_control` operates independently of `Citations` and `thinking`.
+  - **When to Pick Which:** Ensure static prefixes meet the model's floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`/`5`, `2,048` on `opus-4-7`, `4,096` on `opus-4-5`/`opus-4-6`/`haiku-4-5`); switch to `Sonnet 4.6` if your static prefix sits between `1,024` and `4,095` tokens.
+
+- **Q9: B.** **Domain 2 · Long-Horizon Context Lifecycle**
+  - **Why Correct:** Combining context editing (`clear_tool_uses_20250919`) to prune stale test logs, on-demand compaction (`compact-2026-09-04`, avoiding the `compact-2026-01-12` mutual-exclusion `400`), and an external memory tool preserves bug reproduction state across 60 turns.
+  - **Why Other Options Are Incorrect:** **A:** Capping at 10 turns and restarting from scratch destroys debugging progress on complex multi-step bugs. **C:** Repeating the entire system prompt in every user turn accelerates token bloat rather than curbing it. **D:** Switching to zero-shot prompting with `effort="low"` strips iterative debugging state and weakens reasoning.
+  - **When to Pick Which:** Pick context editing + `compact-2026-09-04` + memory tools for long multi-turn agents; use single-turn full-corpus caching only for short, stateless queries.
+
+- **Q10: C.** **Domain 3 · Tool Idempotency & Retry Safety**
+  - **Why Correct:** Attaching a deterministic `idempotency_key` to each `reimburse_employee` call lets the backend deduplicate replayed requests during `429` retry storms without blocking legitimate retries.
+  - **Why Other Options Are Incorrect:** **A:** Increasing the HTTP timeout and capping retries only reduces duplicate frequency rather than eliminating double-payments. **B:** System prompt instructions cannot prevent HTTP client-wrapper retries that happen outside the model loop. **D:** Routing real-time reimbursements through the asynchronous Batch API breaks interactive tool-call latency.
+  - **When to Pick Which:** Pick deterministic `idempotency_key` enforcement on every state-mutating tool; use Batch API only for offline, non-interactive workloads with multi-hour SLAs.
+
+- **Q11: D.** **Domain 3 · MCP Authorization & Per-User Token Propagation**
+  - **Why Correct:** Sharing a static admin service account token across all callers lets any user inherit admin privileges, so the `MCP` server must propagate per-caller OAuth 2.1 tokens (`RFC 8707`) and enforce server-side row-level authorization.
+  - **Why Other Options Are Incorrect:** **A:** Model `temperature` controls sampling randomness and has no effect on data access permissions. **B:** Switching between `streamable_http_client` and `stdio` changes transport, not per-user row-level authorization. **C:** Prompt-based refusal examples are easily bypassed via prompt injection.
+  - **When to Pick Which:** Pick OAuth 2.1 per-caller token propagation + server-side row auth for any multi-user `MCP` server; use a static service token only for single-tenant, non-sensitive public data.
+
+- **Q12: A.** **Domain 3 · Retrieval Architecture for Large Dynamic Corpora**
+  - **Why Correct:** At `3.5 million` documents with nightly updates and a `1.8 s` `p95` SLA, a pre-built hybrid `RAG` pipeline using Contextual Retrieval, reranking, and an abstention fallback meets both scale and latency targets.
+  - **Why Other Options Are Incorrect:** **B:** `3.5 million` documents far exceed any Claude context window, making full-corpus loading impossible. **C:** Multi-turn agentic `grep` and file reads cannot reliably finish within a `1.8 s` `p95` SLA. **D:** Nightly fine-tuning on `3.5M` docs is prohibitively slow, expensive, and unreliable for exact factual lookup.
+  - **When to Pick Which:** Pick pre-built hybrid RAG + Contextual Retrieval for large corpora (`>= 1M` tokens) or tight SLAs (`<= 2.5 s`); pick cached full-corpus context only when static docs fit `<= 60%` of the context window.
+
+- **Q13: B, D.** **Domain 3 · Progressive Discovery & Tool Trimming** *(Select TWO)*
+  - **Why Correct:** **Progressive Discovery** (**B**) loads lightweight tool/Skill metadata first and fetches full schemas only for the active task domain, while **least-privilege tool trimming** (**D**) ensures each subagent receives only the tools its role needs—cutting the `42,000`-token overhead and improving selection accuracy.
+  - **Why Other Options Are Incorrect:** **A:** Collapsing 70 tools into one unrestricted `execute_shell` tool creates a severe security blast radius. **C:** Increasing `max_tokens` expands output length and disabling `OTel` blinds observability without reducing input schema tokens.
+  - **When to Pick Which:** Pick Progressive Discovery + least-privilege trimming when tool schemas bloat context or degrade selection; load all schemas upfront only when a small, fixed toolset (`<= 5–10` tools) is always needed.
+
+- **Q14: B.** **Domain 3 · Shared MCP Server over Streamable HTTP**
+  - **Why Correct:** Exposing a shared `MCPServer` over Streamable HTTP with OAuth 2.1 standardizes Jira and PagerDuty access across Claude Code, FastAPI, and the CLI without duplicating integration or auth logic.
+  - **Why Other Options Are Incorrect:** **A:** Maintaining separate REST wrappers in three codebases duplicates auth handling, schemas, and maintenance. **C:** Storing shared service tokens in `CLAUDE.md` leaks credentials into source-controlled documentation. **D:** Using `A2A` handoffs for simple Jira reads adds unnecessary agent-to-agent orchestration overhead.
+  - **When to Pick Which:** Pick a shared `MCPServer` over Streamable HTTP when multiple clients need standardized, stateful, OAuth-scoped tool access; use direct internal SDK calls only for single-service, ultra-low-latency paths.
+
+- **Q15: C.** **Domain 3 · Distributed OpenTelemetry (`OTel`) Tracing**
+  - **Why Correct:** Intermittent `p99` timeouts across an orchestrator and subagents require distributed `OTel` trace propagation linking orchestrator spans, subagent spans, tool latencies, and token/cache metrics to pinpoint the slow hop.
+  - **Why Other Options Are Incorrect:** **A:** Setting `temperature=0.0` stabilizes token sampling, not network or tool-call latency profiles. **B:** Choosing `unittest` over `pytest` affects local test execution, not production distributed tracing. **D:** Stacking a second third-party OTel wrapper on `anthropic>=2.0` duplicates built-in SDK spans rather than fixing missing subagent correlation.
+  - **When to Pick Which:** Pick end-to-end distributed `OTel` trace context propagation for multi-agent/tool systems; rely on `anthropic>=2.0` built-in OTel spans alone only for simple single-hop calls.
+
+- **Q16: D.** **Domain 4 · Groundedness & Faithfulness Evaluation**
+  - **Why Correct:** Passing JSON-schema and tone checks only verifies format and style, whereas evaluating groundedness/faithfulness against retrieved source chunks catches fabricated warranty periods before release.
+  - **Why Other Options Are Incorrect:** **A:** `p95` TTFT latency measures response speed, not whether claims are supported by retrieved evidence. **B:** Token throughput measures generation speed and ignores factual accuracy. **C:** Cache hit rate tracks prefix reuse, not hallucinated outputs.
+  - **When to Pick Which:** Always include groundedness/faithfulness evals for RAG and citation-bearing systems; use schema/tone checks alone only for pure formatting or non-factual tasks.
+
+- **Q17: A, D.** **Domain 4 · LLM-as-Judge Biases (Position & Verbosity)** *(Select TWO)*
+  - **Why Correct:** Randomizing or swapping `A/B` candidate presentation order across paired trials (**A**) neutralizes **position bias**, and using length-normalized rubric criteria calibrated against human SMEs (**D**) neutralizes **verbosity bias**.
+  - **Why Other Options Are Incorrect:** **B:** Switching to `Haiku 4.5` with `temperature=1.0` adds scoring noise without fixing systematic order or length bias. **C:** Increasing `max_tokens` on Candidate A does not force Candidate A to match Candidate B's length or fix rubric skew.
+  - **When to Pick Which:** Pick randomized A/B position swapping and length-normalized rubrics whenever using pairwise LLM-as-judge; use deterministic assertions when outputs have an exact ground-truth answer.
+
+- **Q18: B.** **Domain 4 · Paired Variance-Aware Eval Design**
+  - **Why Correct:** Running `50` paired cases with `3` trials per case on both Prompt A and Prompt B (`300` calls total) isolates real configuration differences from run-to-run stochastic variance.
+  - **Why Other Options Are Incorrect:** **A:** Running 300 cases on Prompt A alone provides zero comparison data on Prompt B. **C:** Running different cases across different weeks confounds prompt differences with dataset and temporal drift. **D:** Running 1 case 300 times measures variance on a single input but cannot generalize across the distribution.
+  - **When to Pick Which:** Pick paired multi-trial evals (`cases * trials * configs`) for stochastic agentic comparisons; use single-trial sweeps only for deterministic `temperature=0` classification with zero tool variance.
+
+- **Q19: C.** **Domain 4 · Trace-Based Root Cause Isolation (Retrieval vs. Model)**
+  - **Why Correct:** Because traces show the retriever returned `top_k=3` irrelevant chunks and missed the pricing table, the root cause is retrieval failure—fixed by Contextual Retrieval, hybrid search, and an explicit abstention rule.
+  - **Why Other Options Are Incorrect:** **A:** Upgrading to `Opus 4.6` cannot recover a pricing table that was never retrieved into the context window. **B:** XML tags delimit untrusted text against prompt injection, not missing retrieval chunks. **D:** Idempotency keys prevent duplicate tool writes, not empty or irrelevant RAG results.
+  - **When to Pick Which:** Fix retrieval (chunking, hybrid search, reranking, abstention) whenever traces show missing evidence; upgrade the model tier only when evidence is present in context and reasoning still fails.
+
+- **Q20: A.** **Domain 4 · Model Retirement & Structured Output Migration**
+  - **Why Correct:** Migrating to `claude-sonnet-4-6` before the `2026-11-30` retirement date and enforcing `output_config={"format": ...}` eliminates markdown wrappers deterministically and re-baselines the eval suite safely.
+  - **Why Other Options Are Incorrect:** **B:** Staying on `claude-sonnet-4-5-20250929` past `2026-11-30` risks a hard production outage when the model retires. **C:** Excluding the 5% failing evals hides formatting regressions rather than fixing them. **D:** Assistant prefill `{` returns HTTP `400` on Claude `4.6+`.
+  - **When to Pick Which:** Pick `output_config={"format": ...}` + eval re-baselining before model retirement dates; never rely on prose formatting instructions or deprecated assistant prefills on `4.6+`.
+
+- **Q21: D.** **Domain 5 · Proportionality & HITL Gate Placement**
+  - **Why Correct:** Placing a pre-execution HITL gate strictly on the irreversible pro-rated billing change preserves safety while letting read/lookup/reversible steps run with audit logging and deterministic email-address constraints.
+  - **Why Other Options Are Incorrect:** **A:** Removing all gates leaves irreversible financial charges unguarded until after execution. **B:** Gating only the draft plan still stalls every request in a 4-hour queue while leaving final execution unreviewed. **C:** Model self-reported confidence is uncalibrated and cannot safely authorize billing mutations.
+  - **When to Pick Which:** Pick pre-execution HITL gates only for irreversible, high-stakes actions; use audit logging for reversible edits and deterministic code constraints for fixed parameters.
+
+- **Q22: A.** **Domain 5 · Indirect Prompt Injection & Least-Privilege Defense**
+  - **Why Correct:** Removing `export_crm_csv` eliminates the exfiltration capability entirely (least privilege), while delimiting untrusted email data and validating egress in code provides defense in depth.
+  - **Why Other Options Are Incorrect:** **B:** System-prompt instructions telling the model to ignore malicious email text are bypassable by crafted injections. **C:** Raising `effort` improves reasoning depth but does not enforce security boundaries. **D:** Caching untrusted email bodies reduces token cost without blocking tool hijacking.
+  - **When to Pick Which:** Always strip unnecessary write/export tools and validate parameters in code when processing untrusted external content; rely on delimiters alone only when no sensitive tools exist.
+
+- **Q23: B, C.** **Domain 5 · EU Residency, PII Redaction & Tenant Isolation** *(Select TWO)*
+  - **Why Correct:** Deploying in a cloud marketplace EU region (`Bedrock`/`Vertex`/`Foundry`) with pre-logging `PII` redaction (**B**) satisfies EU processing residency and clean logs, while per-tenant vector namespaces with OAuth-derived `tenant_id` filtering (**C**) isolate Tenant A from Tenant B.
+  - **Why Other Options Are Incorrect:** **A:** Anthropic API with `ZDR` does not guarantee EU processing residency, and a shared vector index without tenant filtering risks cross-tenant leakage. **D:** Fine-tuning a shared model on all tenants' data risks cross-tenant memorization, and `bypassPermissions` is an unrelated Claude Code setting.
+  - **When to Pick Which:** Pick cloud-marketplace EU deployment + code-enforced namespace/auth filtering + pre-log redaction for multi-tenant regulated SaaS; use `ZDR` on the Anthropic API only when retention—not regional residency—is the requirement.
+
+- **Q24: A.** **Domain 5 · Risk Ranking & Blast Radius**
+  - **Why Correct:** Unauthenticated access to `search_web` and an unguarded `create_ticket` write tool exposes the system to indirect prompt injection, unbounded token/quota exhaustion, and automated ticket spam.
+  - **Why Other Options Are Incorrect:** **B:** Minor markdown formatting inconsistency has negligible security or financial impact. **C:** Slight Monday cold-start variance affects latency mildly without creating security or cost-exhaustion risk. **D:** Adjusting `effort` on internal admin-only endpoints does not expose a public unauthenticated attack surface.
+  - **When to Pick Which:** Rank unauthenticated cost-amplification loops and unguarded write tools highest in risk triage; deprioritize cosmetic or internal latency items until exposure controls are in place.
+
+- **Q25: B.** **Domain 5 · Fairness, Data Bias & Evaluation-Design Bias**
+  - **Why Correct:** Under-representing the zip-code region in historical examples introduces data bias, and a judge rubric penalizing regional phrasing introduces evaluation-design bias.
+  - **Why Other Options Are Incorrect:** **A:** Position bias and cache-floor mismatch are unrelated to geographic under-representation or rubric phrasing penalties. **C:** Verbosity bias alone overlooks the under-represented historical corpus and rubric phrasing penalty. **D:** Self-preference bias refers to a judge favoring its own model family, not regional zip-code disparities.
+  - **When to Pick Which:** Audit both the retrieval/training corpus (data bias) and judge rubric criteria (evaluation-design bias) whenever subgroup scores diverge on identical inputs; check position/verbosity bias when judge preferences skew on length or order.
+
+- **Q26: C.** **Domain 6 · Stakeholder Expectation Calibration**
+  - **Why Correct:** Flagging both "100% factual accuracy" and `< 400 ms` `p99` for a multi-hop Opus agent as unsupportable lets the architect set measurable groundedness targets (`>= 98%` + human escalation) and realistic latency SLAs.
+  - **Why Other Options Are Incorrect:** **A:** Signing off on an impossible SLA and adding a retry loop worsens latency without achieving `100%` accuracy. **B:** Swapping Opus for Haiku lowers latency but still cannot deliver `100%` factual accuracy. **D:** Setting `temperature=0.0` and `effort="low"` reduces sampling variance without guaranteeing `100%` accuracy or `< 400 ms` multi-hop latency.
+  - **When to Pick Which:** Always challenge absolute accuracy guarantees and mismatched latency SLAs during discovery; propose probabilistic thresholds + HITL fallbacks instead.
+
+- **Q27: A.** **Domain 6 · Operational Handoff Readiness**
+  - **Why Correct:** Without pinned model retirement dates, `429` fallback runbooks, and golden-eval release gates, SRE cannot safely manage model deprecations, rate-limit incidents, or prompt/model updates in production.
+  - **Why Other Options Are Incorrect:** **B:** Dockerfiles and API keys alone are insufficient to operate an AI system through model retirements and `429` spikes. **C:** `OTel` collects telemetry but does not generate `429` incident runbooks or golden-eval gates. **D:** Self-hosted services do not automatically fail over to Managed Agents when a pinned model retires.
+  - **When to Pick Which:** Require runbooks, retirement calendars, and eval gates before SRE sign-off on any production system; lightweight handoffs are acceptable only for disposable internal prototypes.
+
+- **Q28: D.** **Domain 7 · Enterprise Claude Code Rollout & Governance**
+  - **Why Correct:** Packaging the workflow as a versioned plugin in an internal marketplace distributes reusable Skills/hooks cleanly, while central managed settings enforce `MCP` allowlists, blocked commands, and audit hooks across unattended runs.
+  - **Why Other Options Are Incorrect:** **A:** Distributing `.claude/` archives via Slack creates version drift and provides no central security enforcement. **B:** Enabling `bypassPermissions` globally removes all execution guardrails. **C:** Removing hooks strips critical audit and safety controls.
+  - **When to Pick Which:** Pick internal marketplace plugins for shared workflows + central managed settings for non-negotiable security controls; leave only local test/lint preferences in repo-level config.
+
+- **Q29: B.** **Domain 7 · Headless CI Permission Modes (`dontAsk` vs. `bypassPermissions`)**
+  - **Why Correct:** In headless CI that must edit `src/` and run `unittest`, `dontAsk` with an explicit tool allowlist and pre-tool hooks blocks unapproved tools and sensitive paths without hanging on stdin.
+  - **Why Other Options Are Incorrect:** **A:** `bypassPermissions` disables all permission checks, creating excessive blast radius before any post-commit hook runs. **C:** `default` mode waits for interactive stdin confirmation and hangs in unattended CI. **D:** `plan` mode blocks all file edits, preventing the job from writing patch suggestions in `src/`.
+  - **When to Pick Which:** Pick `dontAsk` + explicit allowlist when headless CI needs bounded edits; pick `plan` mode when CI should only read/analyze without editing files.
+
+- **Q30: C.** **Domain 7 · Human Accountability on AI-Generated PRs**
+  - **Why Correct:** Enforcing `CODEOWNERS` with named human reviewer sign-off (blocking bot self-approval), passing CI/SAST gates, and structured change summaries preserves human ownership as PR volume scales.
+  - **Why Other Options Are Incorrect:** **A:** Allowing the CI bot to approve and merge its own PRs removes human accountability for production changes. **B:** Asking a second Claude Code agent to approve the first agent's PR still lacks independent human sign-off. **D:** Setting `temperature=0.0` and capping line count does not replace human review accountability.
+  - **When to Pick Which:** Always pair AI code generation with `CODEOWNERS`, blocked bot self-approval, and CI/SAST gates; use automated triage bots only to summarize or label PRs for human reviewers.

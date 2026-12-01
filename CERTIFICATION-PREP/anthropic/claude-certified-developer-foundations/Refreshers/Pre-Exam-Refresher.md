@@ -33,3 +33,33 @@ Read this page right before sitting the exam. It targets the highest-yield decis
 | *Which Claude Code config wins in a conflict?* | Enterprise Managed Policy > `.claude/settings.local.json` > `.claude/settings.json` > `~/.claude/settings.json`. |
 | *When should you use the Message Batches API?* | Latency-tolerant bulk jobs (24h window, `50%` discount, 29d retention, no ZDR). |
 | *How do you renew `CCDV-F` after 12 months?* | Free, non-proctored renewal assessment on Anthropic Partner Academy before expiration. |
+
+---
+
+## 3. Domain-Weight Pacing Cues (120-Minute / 70-Item Live Exam)
+
+The top four domains (**D2**, **D1**, **D6**, **D5**) account for **64%** of your total score. Budget roughly **90 seconds per question** (`~105 minutes` for the first pass), reserving **15 minutes** at the end to review flagged `Select TWO` and multi-constraint architecture items.
+
+| Domain | Exam Weight | Expected Items (~70 Total) | Target Time Budget | Pacing & Triage Focus |
+|---|---|---|---|---|
+| **D2** Applications & Integration | `20%` | `~14` | `~21 min` | Highest weight: double-check SSE event names (`message_delta` vs `message_stop`), cloud parity (`Foundry`/`Bedrock`/`Vertex`), and `429`/`400` codes. |
+| **D1** Agents & Workflows | `17%` | `~12` | `~18 min` | Spot workflow-vs-agent cues (fixed steps vs open-ended), `PreToolUse` hooks (`on_failure="block"`), and `ThinkingBlock` signature preservation. |
+| **D6** Prompt & Context Engineering | `15%` | `~10–11` | `~16 min` | Watch for incompatible pairs (`output_config.format` + Citations; `compact-2026-01-12` + `context-management-2025-06-27`) and `/clear` vs `/compact`. |
+| **D5** Model Selection & Optimization | `12%` | `~8–9` | `~13 min` | Verify model cache floors (`512`/`1,024`/`2,048`/`4,096`), `Tools -> System -> Messages` ordering, and `adaptive` thinking on `4.7+`/`5.x`. |
+| **D4** Eval, Testing & Debugging | `10%` | `~7` | `~10 min` | Separate `pass@k` vs `pass^k`, isolate integration bugs before rewriting prompts, and verify judge calibration against golden sets. |
+| **D8** Tools & MCP | `10%` | `~7` | `~10 min` | Distinguish `MCPServer` vs `SKILL.md` vs custom tool, `isError: true` vs empty results, and `strict: true` schema limits. |
+| **D3** Claude Code | `8%` | `~5–6` | `~8 min` | Check settings precedence (`Managed Policy` > `settings.local.json` > `settings.json`), `CLAUDE.md` scoping, and headless `-p` flags. |
+| **D7** Security & Safety | `8%` | `~5–6` | `~9 min` | Eliminate any option relying on prompts alone for security; enforce server-side API proxies, workspace-scoped keys, and least-privilege hooks. |
+| **Review Buffer** | — | Flagged items | `~15 min` | Re-read `Select TWO` stems to confirm you selected **two** answers and checked every constraint flip. |
+
+---
+
+## 4. Teach-Back Prompts (Explain in 60 Seconds Without Notes)
+
+If you can explain each of these five mechanisms out loud in plain English, you are ready for the hardest scenario questions on `CCDV-F`:
+
+1. **Streaming Assembly & Truncation (`D2`):** Explain why stopping on `content_block_stop` breaks multi-block responses (such as adaptive thinking followed by text or tool use), and walk through how `message_delta.delta.stop_reason` and `message_stop` work together.
+2. **Layered Prompt Caching (`D5`):** Explain why prompt caching requires an exact prefix match, why placing `cache_control` after the user query yields `0%` cache reads, and how the `Tools -> System -> Messages` ordering and model token floors (`512` to `4,096`) determine actual cache hits.
+3. **Deterministic Guardrails vs. Prompts (`D1` / `D7`):** Explain why a system-prompt instruction cannot guarantee safety against indirect prompt injection, and describe how untrusted-content isolation plus a `PreToolUse` hook (`on_failure="block"`, exit code `2`) closes that gap.
+4. **Capability Mechanism Selection (`D8` / `D3`):** Contrast a **Skill** (`SKILL.md`), a **custom Messages API tool**, a **built-in tool**, and a remote **`MCPServer`** (`mcp>=2.3.0`), giving one concrete scenario where each is the only clean architectural choice.
+5. **Diagnosing `pass@k` vs. `pass^k` (`D4`):** Explain what it means when an agent scores `pass@4 = 0.92` but `pass^4 = 0.38`, and name two engineering fixes (one in the tool/harness layer, one in evaluation) that close the reliability gap.

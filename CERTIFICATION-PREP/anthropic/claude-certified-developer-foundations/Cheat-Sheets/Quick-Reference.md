@@ -34,5 +34,25 @@
 ## 5. Tools, MCP (`mcp>=2.3.0`) & Claude Code
 - **MCP Python SDK v2:** `from mcp.server import MCPServer` (renamed from `FastMCP`) and `streamable_http_client` (renamed from `streamablehttp_client`).
 - **Mechanism Choice:** **Skill** = portable procedural playbook (`SKILL.md`, no external I/O) | **Built-in Tool** = standard vendor-hosted capability | **Custom Tool** = single-app external logic | **MCP Server** = shared external I/O across multiple apps.
-- **Claude Code Precedence:** Enterprise Managed Policy > `.claude/settings.local.json` > `.claude/settings.json` & `./CLAUDE.md` > `~/.claude/settings.json` & `~/.claude/CLAUDE.md`.
-- **Hooks:** Deterministic enforcement (`PreToolUse` exit code `2` / `on_failure="block"`).
+- **Claude Code Precedence:** Enterprise Managed Policy > `.claude/settings.local.json` > `.claude/settings.json` & `./CLAUDE.md` (<200 lines + `@import`) > `~/.claude/settings.json` & `~/.claude/CLAUDE.md`.
+- **Hooks & Skills:** Deterministic enforcement (`PreToolUse` exit code `2` + `stderr` / `on_failure="block"`). Use **`context: fork`** in `SKILL.md` so noisy 30k-token log skills run in an isolated subagent sandbox; use **`.claude/rules/*.md`** with `paths:` globs for file-specific rules.
+- **Team vs. Personal MCP Config:** Commit shared MCP servers in **`.mcp.json`** with `${ENV_VAR}` expansion; keep personal servers in **`~/.claude.json`**.
+
+---
+
+## 6. Look-Alike Pairs & Red-Flag Elimination Filters
+
+| Look-Alike Pair | Exact Difference |
+|---|---|
+| **`isError` (MCP) vs. `is_error` (API)** | MCP uses camelCase (`isError`); Messages API `tool_result` uses snake_case (`is_error`). **0 search hits = `isError: false` (valid empty set), NOT an error.** |
+| **`Glob` vs. `Grep` vs. `Edit` Fallback** | `Glob` = file paths; `Grep` = text inside files; `Edit` requires unique anchor -> expand anchor -> `Read` + `Write` full file. |
+| **`--allowedTools` vs. `--tools` (CLI)** | `--allowedTools` auto-approves without prompting; `--tools` restricts which built-in tools exist. |
+| **`tool_choice`: `auto` / `any` / `tool`** | With extended thinking active, **only `auto` or `none`** is valid (`any` or forced `tool` returns `400`). |
+| **Fresh Reviewer vs. Same-Chat Review** | Never ask the same chat to review/fix its own code (confirmation bias); send final code + failed tests to a **fresh instance**. |
+
+**Cross Out Immediately (Red-Flag Distractors):**
+1. *"Write `CRITICAL: NEVER DO X` in bold in the prompt"* to enforce security/compliance (use deterministic `PreToolUse` hooks / app code).
+2. *"Use a 2nd LLM call to convert prose to JSON"* or *"Set `temperature: 0` to force JSON"* (force schema on 1st call via `output_config.format` / `tool_use` `strict: true`).
+3. *"Train an ML classifier to route tools"* or *"Merge `get_customer` and `lookup_order`"* (fix tool descriptions with formats, examples, and negative boundaries first).
+4. *"Return `[]` when an API times out"* or *"Mark 0 search results as `isError: true`"* (timeouts need an error flag + coverage note; 0 hits = valid empty set).
+5. *"Use Batch API `custom_id` to trigger live CRM lookups"* or *"Re-run all 50K batch items on 20 failures"* (pre-fetch CRM data; `custom_id` is a label; re-run only failed `custom_id`s).

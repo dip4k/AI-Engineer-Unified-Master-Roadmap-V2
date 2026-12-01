@@ -4,6 +4,20 @@ Every domain title, percentage weight, and named skill below is verified directl
 
 ---
 
+## 0. Exam Format, Scoring, and Policies (`v1.0`, Verified in PDF pp. 3, 12–15)
+
+| Policy Area | Official Specification |
+|---|---|
+| **Items** | **70** scenario-based multiple-choice and multiple-response items (**60 scored**, **10 unscored** pretest items mixed invisibly; each item states how many responses to select) |
+| **Duration** | **120 minutes** (~1.7 minutes per item) |
+| **Scoring** | Criterion-referenced scaled score **100–1,000**; passing cut score **720**; domain percentages shown for feedback only |
+| **Fee & Delivery** | **`$175 USD`**; proctored online (OnVUE) or Pearson VUE test center |
+| **Cancellation / Reschedule** | OnVUE: up to **1 hour** before appointment; Test center: up to **48 hours** before appointment |
+| **Retake Waiting Period** | **14 days** after 1st fail, **30 days** after 2nd fail, **90 days** after 3rd fail; max **4 attempts** in rolling 12 months |
+| **Renewal** | Valid **12 months**; free, non-proctored renewal assessment on Anthropic Partner Academy before expiration |
+
+---
+
 ## 1. Domain Weight Summary
 
 | Domain | Content Domain | Weight | Approximate Scored Items (of 60) | Named Skills |

@@ -2,7 +2,7 @@
 
 **Active Blueprint:** `Version 1.1` (Effective December 7, 2026) · **Exam Code:** `CCDV-F` · **Authoritative Archive:** [Foundations Exam Guide v1.1 (PDF)](../official-guides/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf)
 
-This directory is your complete, Python-first preparation suite for the **Claude Certified Developer – Foundations (`CCDV-F`)** credential. It pairs plain-language domain study guides with runnable Python 3.12+ diagnostics, realistic architecture scenarios, trace/log debugging labs, a 32-item weighted question bank, and a timed 35-item mock exam.
+This directory is your complete, Python-first preparation suite for the **Claude Certified Developer – Foundations (`CCDV-F`)** credential. It pairs plain-language domain study guides with runnable Python 3.12+ diagnostics, realistic architecture scenarios, trace/log debugging labs, a 32-item weighted question bank, and six timed 35-item mock exams.
 
 ---
 
@@ -33,7 +33,7 @@ flowchart LR
     HIGH --> CORE["3. Remaining Guides (D4 10%, D8 10%, D3 8%, D7 8%)"]
     CORE --> LABS["4. Scenarios.md, Diagnostics.md & cert_diagnostics.py"]
     LABS --> QB["5. Questions.md (32 Items) + Error-Notebook.md"]
-    QB --> MOCK["6. Mock-Exam-1.md (35 Items, 60 Min) & Pre-Exam-Refresher.md"]
+    QB --> MOCK["6. Mock-Exam-1..6.md (6x 35 Items, 60 Min) & Pre-Exam-Refresher.md"]
 ```
 
 ---
@@ -57,11 +57,11 @@ flowchart LR
 
 ### Practice, Diagnostics & Timed Simulation
 - [Scenario-Bank/Scenarios.md](./Scenario-Bank/Scenarios.md) — 22 realistic Foundations engineering scenarios with constraints, trade-offs, and model solutions.
-- [Artifact-Diagnostics/Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) — 10 log, trace, config, and Python-code debugging cases with root causes and rejected alternatives.
+- [Artifact-Diagnostics/Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) — 12 log, trace, config, and Python-code debugging cases with root causes and rejected alternatives.
 - [Cheat-Sheets/Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) — Printable 1-page reference for Messages API, streaming, caching floors, `MCPServer`, and Claude Code.
 - [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) — 15–30 minute final review checklist and rapid-fire flashcards.
 - [Question-Bank/Questions.md](./Question-Bank/Questions.md) — 32 weighted, scenario-driven items with full A/B/C/D rationales.
-- [Mock-Exams/Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) — 35-item timed simulation with scoring rubric and complete answer rationales.
+- **Mock Exams (`6` Full 35-Item Timed Simulations):** [Mock Exam 1](./Mock-Exams/Mock-Exam-1.md) · [Mock Exam 2](./Mock-Exams/Mock-Exam-2.md) · [Mock Exam 3](./Mock-Exams/Mock-Exam-3.md) · [Mock Exam 4](./Mock-Exams/Mock-Exam-4.md) · [Mock Exam 5](./Mock-Exams/Mock-Exam-5.md) · [Mock Exam 6](./Mock-Exams/Mock-Exam-6.md) — Each 60-minute weighted simulation includes `score_mock_exam()` scoring and full A/B/C/D rationales.
 
 ### Runnable Python 3.12+ Diagnostics
 - [cert_diagnostics.py](./cert_diagnostics.py) — Stdlib diagnostic tools for SSE stream parsing, layered cache-breakpoint validation, capability mechanism selection, adaptive thinking/prefill guards, and mock exam scoring.

@@ -33,7 +33,7 @@ flowchart LR
     B["Exam Blueprint & Coverage Matrix"] --> D1["Domain Guides (D1–D8)"]
     D1 --> S["20+ Production Scenarios & 10 Diagnostics"]
     S --> P["cert_diagnostics.py (12 unittest checks)"]
-    P --> Q["32-Item Question Bank & 35-Item Mock Exam"]
+    P --> Q["32-Item Question Bank & 6x 35-Item Mock Exams"]
     Q -->|"Score < 80% or weak domain"| E["Error Notebook & Pre-Exam Refresher"]
     E --> D1
 ```
@@ -63,7 +63,7 @@ flowchart LR
 - [Quick-Reference Cheat Sheet](./Cheat-Sheets/Quick-Reference.md) — Printable retry/stop-reason, judge-calibration, Zero Data Retention (`ZDR`), and worktree merge tables.
 - [Pre-Exam Refresher](./Refreshers/Pre-Exam-Refresher.md) — 15–30 minute final review and weak-area flashcards.
 - [Question Bank (`32` Items)](./Question-Bank/Questions.md) — Weighted scenario-driven items with full A/B/C/D rationales.
-- [Mock Exam 1 (`35` Items)](./Mock-Exams/Mock-Exam-1.md) — Timed 60-minute weighted simulation with scoring rubric and full A/B/C/D rationales.
+- **Mock Exams (`6` Full 35-Item Timed Simulations):** [Mock Exam 1](./Mock-Exams/Mock-Exam-1.md) · [Mock Exam 2](./Mock-Exams/Mock-Exam-2.md) · [Mock Exam 3](./Mock-Exams/Mock-Exam-3.md) · [Mock Exam 4](./Mock-Exams/Mock-Exam-4.md) · [Mock Exam 5](./Mock-Exams/Mock-Exam-5.md) · [Mock Exam 6](./Mock-Exams/Mock-Exam-6.md) — Each 60-minute weighted simulation includes `score_mock_exam()` scoring and full A/B/C/D rationales.
 
 ### Runnable Python Diagnostics (`unittest`)
 - [cert_diagnostics.py](./cert_diagnostics.py) and [tests/test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) — Python 3.12+ standard-library diagnostics covering stop-condition classification, Cohen's kappa and position-bias auditing, exfiltration triad guardrails, OTel duplicate-span detection, and worktree merge gates.

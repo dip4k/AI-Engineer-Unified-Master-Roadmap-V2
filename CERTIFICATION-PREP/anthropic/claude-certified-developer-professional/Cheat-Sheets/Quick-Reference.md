@@ -42,4 +42,23 @@ Printable single-page summary of the highest-yield `CCDV-P` production rules, AP
 - **Exfiltration Triad:** `Private Data Access` + `Untrusted Input` + `External Communication` = **deterministic controls required outside the model** (recipient allowlisting, tenant scoping, human approval gate). System-prompt warnings are never an enforceable boundary.
 - **Frameworks:** OWASP LLM `2026-08-04` (`LLM03:2026`, `LLM06:2026`, `LLM08:2026`), OWASP Agentic `ASI01`–`ASI10` (`2025-12-09`), OWASP MCP `MCP01`–`MCP10:2025`, NIST AI RMF (`GOVERN/MAP/MEASURE/MANAGE`).
 - **MCP `2026-07-28` (`mcp>=2.0.0`):** `FastMCP` -> `MCPServer` (`from mcp.server import MCPServer`); `streamablehttp_client` -> `streamable_http_client`; OAuth 2.1 + `RFC 8707`/`9207` + `Origin` validation + tool-schema hash pinning.
-- **Coding Fleet & Worktrees:** Isolate parallel agents via `--worktree`, block cross-worktree file overlaps before merge, start AI code review in **shadow mode** before gating, and enforce org-wide managed settings + MCP allowlists.
+- **Coding Fleet & Worktrees:** Isolate parallel agents via `--worktree`, block cross-worktree file overlaps before merge, start AI code review in **shadow mode** before gating, and enforce org-wide managed settings + MCP allowlists. Use **`context: fork`** in `SKILL.md` for noisy log skills, commit team MCP servers in **`.mcp.json`** with `${ENV_VAR}` expansion (personal in `~/.claude.json`), and send code to a **fresh reviewer instance** rather than asking the same chat to review its own bugs.
+
+---
+
+## 5. Look-Alike Pairs & Red-Flag Elimination Filters
+
+| Look-Alike Pair | Exact Difference |
+|---|---|
+| **`isError` (MCP) vs. `is_error` (API)** | MCP uses camelCase (`isError`); Messages API `tool_result` uses snake_case (`is_error`). **0 search hits = `isError: false` (valid empty set), NOT an error.** |
+| **`tool_choice` + Thinking (`400` Trap)** | When extended thinking is active, **only `"auto"` or `"none"`** is valid (`"any"` or forced `{"type": "tool", ...}` returns `400`). Changing `tool_choice`, `effort`, or `citations` mid-session invalidates cached blocks. |
+| **`Case Facts` vs. Rolling Compaction** | Pin exact IDs/amounts (`order_id`, `$149.99`) at the top outside compaction summaries so `$149.99` isn't rounded to `~$150`. |
+| **`--allowedTools` vs. `--tools` (CLI)** | `--allowedTools` skips approval prompts; `--tools` restricts which built-in tools exist. |
+| **`Glob` vs. `Grep` vs. `Edit` Fallback** | `Glob` = paths; `Grep` = file text; `Edit` requires unique anchor -> expand anchor -> `Read` + `Write` full file. |
+
+**Cross Out Immediately (Red-Flag Distractors):**
+1. *"Use `Idempotency-Key` on `POST /v1/messages`"* (`/v1/messages` does not support `Idempotency-Key`; deduplicate side effects in the tool gateway).
+2. *"Combine `compact-2026-01-12` + `context-management-2025-06-27`"* or *"Combine `output_config.format` + `Citations`"* (both combinations return `400`).
+3. *"Use a 2nd LLM call to convert prose to JSON"* or *"Ask Claude for a confidence score `< 85%` to filter hallucinations"* (force schema on 1st call with `output_config.format`/`strict: true`; audit `5–10%` random samples by document type).
+4. *"Average conflicting source numbers (`$1.2B` & `$1.4B` -> `$1.3B`)"* or *"Return `[]` on API timeout"* (show conflicting sources side-by-side with dates/citations; timeouts need `isError: true` + Coverage Note).
+5. *"Re-run all 50K Batch API items on 20 failures"* (re-run **only failed `custom_id`s**; `custom_id` is a tracking label, not a live tool trigger).
