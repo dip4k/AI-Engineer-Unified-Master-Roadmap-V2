@@ -1,0 +1,110 @@
+# AI Engineering Plain-Language Glossary
+
+This glossary defines core terms used across `M00`–`M14`, `P0`–`P6`, the Capstone, and `CERTIFICATION-PREP/`. Every entry explains **how the mechanism works first** in direct engineering language and notes the canonical owner module ([ROADMAP.md](../ROADMAP.md) §3).
+
+---
+
+## 1. Core AI/ML & LLM Inference (`M00`, `M01`, `M02`)
+
+- **Token & Subword Tokenization (BPE):** Before a model processes text, a tokenizer splits strings into integer IDs representing frequent character sequences (Byte-Pair Encoding). One English word averages roughly 1.3 tokens, while JSON punctuation, UUIDs, and non-English scripts consume more tokens. Token count—not character count—drives context limits, latency, and billing. (`M01`)
+- **Prefill vs. Decode:** LLM inference runs in two distinct phases. **Prefill** processes your entire input prompt in parallel to build internal key/value matrices (compute-bound, determines Time to First Token). **Decode** generates output tokens one by one sequentially, reading cached state on every step (memory-bandwidth-bound, determines Time Per Output Token). (`M01`, `M10`)
+- **KV Cache (Key-Value Cache):** During decode, attention layers avoid recomputing intermediate key and value vectors for every previous token by storing them in GPU VRAM. Memory grows linearly with sequence length and batch size, making KV cache—not model weights—the primary VRAM bottleneck in long-context serving. (`M01`, `M10`)
+- **Grouped-Query Attention (GQA):** An architectural optimization where multiple query heads share a smaller set of key/value heads, shrinking KV-cache VRAM footprint proportionally with minimal quality loss. (`M01`)
+- **Adaptive Thinking & `effort`:** On Claude `4.7+` and `5.x` models, `thinking={"type": "adaptive"}` lets the model allocate internal reasoning steps dynamically based on problem difficulty, steered by `output_config={"effort": "low" | "medium" | "high" | "max"}`. Passing legacy `budget_tokens` on `4.7+`/`5.x` raises a `400` error. (`M01`)
+- **Structured Outputs (`output_config.format` / `.parse(output_format=...)`):** Constrained decoding compiles your JSON Schema into a token-level state machine so the sampler only permits tokens that produce valid JSON matching the schema. In the Anthropic Python SDK (`>=2.14.0`), `messages.create()` accepts `output_config={"format": ...}`, while `messages.parse()` and `messages.stream()` use `output_format=PydanticModel`. (`M02`)
+- **Instruction Hierarchy:** Explicit priority ordering (`System > Developer > User > Tool/Retrieved Data`) that models are trained to follow so untrusted text inside documents or tool outputs cannot override system policies. (`M02`, `M08`)
+- **Data Leakage:** Any unintended path where information from the evaluation/test set (future timestamps, target-derived features, or duplicate records) leaks into training or threshold tuning, inflating offline scores while failing in production. (`M00`, `M01`, `M14`)
+- **Probability Calibration:** Aligning a classifier's predicted confidence score (such as `0.85`) with its true observed accuracy (`85%` correct) so downstream routing or human-escalation thresholds behave predictably. (`M01`, `M13`)
+
+---
+
+## 2. Context Engineering & Memory (`M03`)
+
+- **Attention Budget:** Even when a model supports a `200K` or `1M` token window, every extra token competes for attention weight across layers. Filling context with noisy logs or irrelevant chunks dilutes signal and degrades reasoning. (`M03`)
+- **Context Rot:** Progressive drop in recall and instruction-following accuracy as irrelevant, stale, or contradictory tokens accumulate inside a long conversation or retrieved prompt. (`M03`)
+- **Prompt Caching & Prefix Breakpoints:** Server-side caching of computed KV states for an exact prefix in `Tools -> System -> Messages` order. Cache reads cost roughly `0.1x` base input price (`5m` TTL writes cost `1.25x`; `1h` TTL writes cost `2x`). Anthropic enforces exact minimum token thresholds (`512` on `5.2`/`5.5`, `1,024` on `4.6`/`4.8`/`sonnet-5`, `2,048` on `4.7`, `4,096` on `opus-4.5`/`4.6`/`haiku-4.5`); prefixes below the floor are silently ignored without error. (`M03`, `M10`)
+- **Context Editing:** Surgical server-side pruning of bulky history blocks (such as `clear_tool_uses_20250919` or `clear_thinking_20251015` under `context-management-2025-06-27`) before sending the next turn. (`M03`)
+- **Compaction:** Summarizing older conversation turns into a dense continuation state (`compact-2026-01-12` threshold-triggered or `compact-2026-09-04` on-demand). Threshold compaction cannot be combined with context editing on the same request. (`M03`)
+- **CoALA Memory Taxonomy:** A 4-part agent memory model separating **Working Memory** (current prompt/scratchpad), **Episodic Memory** (past interaction trajectories), **Semantic Memory** (facts, documents, and policies), and **Procedural Memory** (prompts, skills, and tool definitions). (`M03`)
+
+---
+
+## 3. Data Engineering, Search & RAG (`M04`)
+
+- **Layout-Aware Parsing (`docling`):** Converting complex PDFs/tables/headings into structured Markdown or JSON trees (`DocumentConverter` + `HybridChunker`) so tables and multi-column layouts are not scrambled into unreadable text streams. (`M04`, `M13`)
+- **BM25 (Best Matching 25):** A fast lexical scoring algorithm based on term frequency, inverse document frequency, and document length normalization. Essential as a zero-GPU baseline and for exact matches (policy IDs, error codes, SKUs) where dense vectors miss. (`M04`)
+- **Dense Embeddings & Matryoshka Representation Learning (MRL):** Neural vectors that map text meaning into fixed coordinates so similar concepts sit close together. MRL-trained embeddings pack the coarsest meaning into earlier dimensions, allowing safe truncation (for example, `3072 -> 512` dims) or binary quantization with rescoring to cut RAM. (`M04`, `M10`)
+- **Contextual Retrieval:** Prepending a concise chunk-level summary generated from the whole parent document before indexing (combining embeddings + BM25), reducing retrieval failure rates while keeping generation cost low via prompt caching. (`M04`)
+- **Late Chunking:** Running a long-context embedding encoder over the entire document first—before pooling token vectors at chunk boundaries—so pronouns and cross-paragraph references retain document-wide context inside each chunk vector. (`M04`)
+- **Reciprocal Rank Fusion (RRF):** A rank-based merging formula `score = sum(1 / (k + rank_i))` (typically `k=60`) that combines lexical (BM25) and semantic (vector) result lists without fragile score normalization. (`M04`)
+- **HNSW Overfiltering & Iterative Scan / ACORN-1:** Standard Hierarchical Navigable Small World (HNSW) vector indexes traverse neighbors first and apply `WHERE tenant_id = ...` filters afterward; when a tenant owns `< 1%` of rows, the traversal may terminate with fewer than `K` results. Mitigations include `pgvector>=0.8.7` server `hnsw.iterative_scan` (`pgvector>=0.4.0,<0.6` Python client), `qdrant` filter-aware graph links, and `ACORN-1` two-hop filtered expansion. (`M04`)
+- **Cross-Encoder Reranking:** Scoring top-`N` candidate `(query, chunk)` pairs jointly through a transformer (`N=20–50`) after fast bi-encoder/BM25 retrieval, trading ~`50–150ms` of extra latency for substantially higher `nDCG@K`. (`M04`)
+- **Citations API:** Native Claude grounding feature that emits character-indexed (plain text, 0-based) or page-indexed (PDF, 1-based) source spans tied to supplied documents. Incompatible with `output_config.format` structured outputs on the same request. (`M04`, `M05`)
+- **GraphRAG vs. LazyGraphRAG:** GraphRAG pre-builds an entity/community graph at index time for global thematic queries (at roughly `~1,000x` indexing LLM cost). LazyGraphRAG defers community synthesis until query time via iterative deepening, cutting upfront indexing cost dramatically. (`M04`)
+- **CDC Sync & GDPR Tombstones:** Change Data Capture (CDC) streams database/storage updates incrementally into the vector/lexical index; GDPR erasure requires hard-deleting chunks plus writing verifiable deletion tombstones and scheduling vector index compaction so deleted embeddings are unrecoverable. (`M04`, `M08`)
+
+---
+
+## 4. APIs, Tool Calling & MCP `2026-07-28` (`M05`)
+
+- **Server-Sent Events (SSE):** Unidirectional HTTP streaming (`message_start` -> `content_block_delta` -> `message_stop`) used to render tokens incrementally. Because HTTP `200` headers are already sent when streaming begins, late failures arrive as in-band SSE error events (such as `529 overloaded_error`). (`M05`, `M09`)
+- **Async `202 Accepted` Request-Reply:** Returning `202 Accepted` with a job ID and status/webhook endpoint for slow multi-step AI tasks instead of holding an HTTP connection open past proxy/load-balancer timeouts. (`M05`)
+- **Application-Level Idempotency:** Using a client-generated idempotency key stored atomically in your own database/Redis before calling `/v1/messages` or side-effecting tools, because Anthropic's `/v1/messages` endpoint does not accept an `Idempotency-Key` header. (`M05`, `M11`)
+- **Language UI (LUI) Uncertainty UX:** Designing interfaces around probabilistic outputs—streaming progress indicators, inline source citations, explicit confidence/uncertainty cues, easy correction/undo flows, and graceful degradation when confidence is low. (`M05`)
+- **Model Context Protocol (`MCP 2026-07-28`):** An open protocol standardizing how AI applications connect to external tools, resources, and prompts. The `2026-07-28` spec shifts to a **stateless HTTP core** (`server/discover`, `Mcp-Method`/`Mcp-Name` headers), **Multi-Round Tool Requests (`MRTR`)** (allowing a tool to pause and ask for extra user input or approval via `input_required` + `requestState`), **OAuth 2.1** hardening using **Request for Comments 8707 (`RFC 8707`**, OAuth 2.0 Resource Indicators that bind tokens to a specific MCP server URL), **Request for Comments 9207 (`RFC 9207`**, Authorization Server Issuer Identification to prevent mix-up attacks), and **Client ID Metadata Document (`CIMD`**, letting OAuth clients publish metadata at an HTTPS URL instead of manual pre-registration), strict `Origin` validation, and **Specification Enhancement Proposal 2577 (`SEP-2577`**, deprecating legacy stateful server-initiated Sampling, Roots, and Logging in favor of stateless HTTP). (`M05`, `M08`)
+- **`MCPServer` vs. Legacy `FastMCP`:** In the official Python SDK `mcp[cli]>=2.3.0,<3`, `FastMCP` was renamed to `MCPServer` (`from mcp.server import MCPServer`) and `streamablehttp_client` was renamed to `streamable_http_client`. (`M05`)
+- **`tool_search` & Programmatic Tool Calling:** Dynamic tool discovery (`tool_search_tool_regex_20251119` / `_bm25_20251119`) avoids loading hundreds of tool schemas into every prompt; Programmatic Tool Calling lets Claude emit Python loops inside a sandboxed container to batch tool calls before returning final results (note: rejected with `400` on Microsoft Foundry). (`M05`)
+- **CodeAct:** An execution pattern where an agent writes and runs short typed Python code against a narrow sandboxed library instead of chaining dozens of fine-grained JSON tool calls across network round trips. (`M05`, `M06`)
+
+---
+
+## 5. Agents, Orchestration & Durability (`M06`, `M11`, `M12`)
+
+- **Workflow vs. Agent:** A **workflow** routes LLMs and tools along code-defined paths (predictable cost, latency, and auditability). An **agent** lets the model decide the next tool call inside a bounded loop until an exit condition or step/token budget stops it. Default to workflows when paths are known. (`M06`)
+- **State Machine & HITL `interrupt()`:** Modeling multi-step AI execution as explicit typed states and transitions. In `langgraph`, `interrupt()` pauses execution at a persisted checkpoint (`PostgresSaver`) so a human reviewer can inspect state and resume cleanly via `Command(resume=...)`. (`M06`)
+- **Write-Ahead Log (WAL)-Before-Side-Effect:** Recording the agent's intended action and idempotency token in durable storage *before* invoking an external write API (charge, email, claim payout) so crash recovery never double-executes or loses track of in-flight side effects. (`M11`)
+- **Deterministic Event-Sourced Replay (`temporalio`):** Reconstructing an interrupted workflow's in-memory state by replaying recorded event history through deterministic workflow code (`@workflow.defn`), while isolating all non-deterministic I/O and LLM calls inside idempotent `@activity.defn` steps. (`M11`)
+- **Saga Compensation:** Undoing previously completed multi-step side effects in reverse order via explicit compensating actions when a downstream step fails permanently. (`M11`)
+- **Subagent Context Isolation:** Running specialized child tasks in separate, clean context windows that return only a compact structured summary to the parent orchestrator, preventing tool-output bloat from poisoning main reasoning. (`M03`, `M06`, `M11`)
+- **Coding-Agent Hooks & `--worktree`:** Deterministic shell/script guardrails (`PreToolUse`, `PostToolUse` where exit code `2` blocks an action) paired with isolated `git worktree` checkouts (`--worktree`) so concurrent coding agents never collide on files or branch state. (`M12`)
+
+---
+
+## 6. Evaluation, Security & Governance (`M07`, `M08`)
+
+- **`pass@k` vs. `pass^k`:** `pass@k` measures the probability that *at least one* of `k` independent runs succeeds (useful for coding search/exploration). `pass^k` (pass-to-the-power-of-k) measures the probability that *all `k` runs* succeed—the real production reliability bar for customer-facing agents. (`M07`)
+- **IR Metrics (`Recall@K`, `MRR`, `nDCG@K`) & RAG Triad:** Retrieval quality measures whether relevant chunks appear in the top `K` (`Recall@K`), how early the first hit appears (`MRR`), and graded ranking order (`nDCG@K`, computed via `ranx`). End-to-end **RAG Triad** (`ragas 0.4.x`) checks **Context Relevance**, **Faithfulness / Groundedness** (claims supported by retrieved context), and **Answer Relevance**. (`M04`, `M07`)
+- **LLM-as-Judge Calibration & Cohen's $\kappa$:** Using a rubric-guided model grader whose scores are calibrated against human-labeled golden examples using Cohen's kappa ($\kappa$) while controlling for position, verbosity, and self-enhancement biases. (`M07`)
+- **Canary GUID:** A unique, non-public identifier embedded inside confidential system prompts or test fixtures so automated detectors can verify zero leakage into outputs or public training/evaluation sets. (`M07`, `M08`)
+- **OWASP LLM (`2026`), Agentic (`ASI01–10`) & MCP (`MCP01–10`) Taxonomies:** Standardized 2025/2026 risk catalogs covering prompt injection, `LLM03:2026` Excessive Agency, `LLM06:2026` Unbounded Consumption, `LLM08:2026` Hidden Context Exposure, Agentic "Least Agency" (`ASI01–10`), and MCP tool poisoning/rug pulls (`MCP01–10`). (`M08`)
+- **Dual-LLM Quarantine:** Isolating untrusted external content (emails, PDFs, web pages) inside a **Quarantined LLM** with zero tool permissions that emits only strict typed fields, preventing untrusted text from steering the **Privileged LLM** that holds tools. (`M08`)
+- **Attribute-Based Access Control (ABAC) & Security Trimming:** Enforcing user/tenant/clearance attributes inside the retrieval query *before* chunks ever enter the model's context window—never relying on prompt instructions to hide restricted records. (`M04`, `M08`)
+- **Tool Hash Pinning & Rug Pull Defense:** Recording cryptographic hashes of approved MCP tool schemas/descriptions at review time and blocking execution if a remote server silently mutates a description (`rug pull`) to inject hidden exfiltration instructions. (`M08`)
+- **Zero Data Retention (ZDR) & Enterprise Frontier Safeguards (EFS):** Contractual/API guarantees that prompts and completions are not persisted after inference—with critical operational exceptions (for example, Anthropic Message Batches retain data up to 29 days, and Covered Models / EFS safety pipelines carry specific retention/classification rules). (`M08`)
+- **NIST AI 600-1 & EU AI Act (`2026/1744`):** NIST's GenAI profile extending `GOVERN/MAP/MEASURE/MANAGE` to 12 GenAI risks, and the EU AI Act (`2024/1689` as amended by `2026/1744`, with Article 50 transparency obligations active August 2026 and Annex III high-risk deadlines moved to December 2027). (`M08`, `M13`)
+
+---
+
+## 7. SRE, Cost & Model Serving (`M09`, `M10`)
+
+- **TTFT, TPOT & ITL:** **Time to First Token (TTFT)** measures prefill + queue wait before the first byte streams. **Time Per Output Token (TPOT)** / **Inter-Token Latency (ITL)** measures steady-state decode speed between tokens. (`M01`, `M10`)
+- **Cache-Aware ITPM:** Input-tokens-per-minute quota accounting where cached read tokens are excluded or discounted differently from uncached input tokens—allowing much higher effective throughput when prompts hit cache. (`M03`, `M09`, `M10`)
+- **Token-Bucket Reservation & Settlement:** Acquiring an estimated token/cost budget from a shared Redis/atomic bucket *before* calling an LLM, then settling (refunding unused tokens or charging actual delta) after the response returns, preventing concurrent requests from blowing past quota or spend caps. (`M10`)
+- **Spend-Cap `429` vs. Quota `429` vs. Mid-Stream `529`:** A `429` with `enforced_spend_limit_reached` omits `retry-after` and must fail fast/circuit-break rather than retrying; a rate-limit `429` honors `retry-after` + exponential backoff with jitter; a mid-stream SSE `529` occurs after HTTP `200` and requires safe stream recovery/idempotency. (`M09`)
+- **OpenTelemetry GenAI Semantic Conventions (`v0.1.0`):** Standardized span attributes (`gen_ai.operation.name`, `gen_ai.usage.input_tokens`, `gen_ai.request.model`) defaulting to `NO_CONTENT` (no raw prompts/completions in telemetry without explicit opt-in and Collector PII redaction). Note: `anthropic>=2.0` emits built-in OTel spans by default—stacking `opentelemetry-instrumentation-genai-anthropic` without disabling one creates duplicate spans. (`M09`)
+- **Multi-Window Burn-Rate SLOs:** Google SRE alerting (`14.4x` burn over `5m`/`1h` for page; `6x` over `30m`/`6h` for ticket) that catches rapid outages immediately without paging on brief single-minute blips. (`M09`)
+- **Continuous Batching & PagedAttention (`vLLM`):** Iteration-level scheduling inserts new requests as soon as another finishes a token rather than waiting for the slowest sequence in a static batch, while **PagedAttention** stores KV caches in fixed non-contiguous VRAM blocks (like OS virtual memory pages), eliminating fragmentation and enabling prefix sharing (APC). (`M10`)
+- **Chunked & Disaggregated Prefill:** Splitting huge prompts into smaller prefill chunks so decode tokens aren't stalled (`chunked prefill`), or dedicating separate GPU pools to compute-bound prefill and bandwidth-bound decode (`disaggregated prefill`). (`M10`)
+- **Model Cascades & Semantic Caching:** Trying a fast/cheap model first and escalating only low-confidence or complex inputs (`FrugalGPT`/`RouteLLM`), paired cautiously with semantic caching—which must always be **tenant-scoped** and bypassed for dynamic/stateful queries to prevent cross-tenant leakage or stale actions. (`M10`)
+
+---
+
+## 8. Multimodal & Model Adaptation (`M13`, `M14`)
+
+- **Vision `28x28` Patch Math:** Claude splits images into `28x28`-pixel patches (~1 token per patch after resizing to model limits: `1568px` max edge / `1568` tokens on `<=4.6` vs. `2576px` / `4784` tokens on `4.7+`/`5.x`), while PDF visual limits depend on context window (`100` pages on `200K` models vs. `600` pages on `1M` models; `128MB` 1st-party vs. `32MB` Bedrock/Vertex). (`M13`)
+- **ASR Diarization & Turn-Taking (`Nova-3` vs. `Flux`):** Automatic Speech Recognition converts audio to text. Because Claude has no native audio/video file input, pipelines compose external ASR first—choosing batch/streaming transcription with speaker labels (`Deepgram Nova-3` `/v1/listen`) versus low-latency voice-agent turn-taking (`Deepgram Flux` `/v2/listen`, which does not provide diarization), and guarding against provider truncation limits (such as Gemini 30-minute diarization truncation). (`M13`)
+- **Multimodal Extraction Metrics (`WER`, `DER`, `ANLS*`, `TEDS`, `IoU`):** **Word Error Rate (`WER`)** and **Diarization Error Rate (`DER`)** score speech; **Average Normalized Levenshtein Similarity (`ANLS*`)** scores document field extraction; **Tree-Edit-Distance-based Similarity (`TEDS`)** scores HTML/Markdown table structure; **Intersection over Union (`IoU`)** scores bounding boxes. (`M13`)
+- **Biometric Privacy (`BIPA` & `GDPR` Art. 9):** Voiceprints and facial geometry used for unique identification constitute regulated biometric identifiers—requiring explicit written consent/release and strict retention schedules under Illinois `740 ILCS 14/` (`$1,000`/`$5,000` statutory damages) and `GDPR` Article 9. (`M08`, `M13`)
+- **Hidden PDF Prompt Injection:** Malicious instructions concealed in white-on-white text, tiny fonts, or PDF metadata/annotations that OCR or VLM ingestion reads alongside legitimate claim text, requiring structural extraction sanitization and Dual-LLM quarantine. (`M08`, `M13`)
+- **SFT, LoRA, QLoRA, DPO & GRPO:** **Supervised Fine-Tuning (SFT)** adjusts weights on curated `(prompt, ideal_response)` pairs; **LoRA** trains small low-rank adapter matrices alongside frozen base weights (`QLoRA` quantizes the frozen base to 4-bit to fit smaller GPUs); **Direct Preference Optimization (DPO)** aligns outputs using `(chosen, rejected)` pairs without a separate reward model; **GRPO** optimizes reasoning/verifiable tasks via group-relative rewards. (`M14`)
+- **Multi-LoRA Serving:** Hosting one shared frozen base model in GPU VRAM while dynamically swapping lightweight per-tenant or per-task LoRA adapters per request—delivering custom model specialization without paying for separate GPU replicas per adapter. (`M14`)

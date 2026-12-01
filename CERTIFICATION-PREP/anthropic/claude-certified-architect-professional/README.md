@@ -1,0 +1,84 @@
+# Claude Certified Architect – Professional (`CCAR-P`) Prep Hub
+
+This study suite prepares senior engineers, technical leads, and solution architects for the **Claude Certified Architect – Professional (`CCAR-P`)** certification using the active **Version 1.1 (Effective December 7, 2026)** exam blueprint. Every guide, architectural scenario, diagnostic case, and practice question is written in plain, direct engineering language and uses **Python 3.12+** for runnable architectural tooling and code examples.
+
+---
+
+## 1. Exam Logistics at a Glance (`v1.1 · Effective December 7, 2026`)
+
+| Attribute | Verified Exam Specification |
+|---|---|
+| **Credential & Code** | Claude Certified Architect – Professional (`CCAR-P`) |
+| **Active Blueprint** | Version 1.1 · Effective December 7, 2026 (Asset `1794946420`) |
+| **Item Count & Format** | **70** scenario-based multiple-choice items (**60 scored**, **10 unscored**); each item specifies how many responses to select |
+| **Time Limit** | **120 minutes** |
+| **Passing Standard** | Scaled score of **720** on a **100–1,000** scale (criterion-referenced) |
+| **Exam Fee** | **`$175 USD`** (Anthropic Partner Academy + Pearson VUE OnVUE or test center) |
+| **Prerequisites** | None required (`Claude Certified Architect – Foundations` is recommended preparation) |
+| **Validity & Renewal** | **12 months**; free, non-proctored on-time renewal assessment on Anthropic Partner Academy |
+| **Retake Policy** | Waiting periods of **14 / 30 / 90 days** after failed attempts (max 4 attempts per rolling 12-month period) |
+
+---
+
+## 2. Active Domain Weights (`100%`)
+
+| Domain | Content Domain | Weight | Study Guide |
+|---|---|---|---|
+| **Domain 1** | Solution Design and Architecture | **18%** | [D1-Solution-Design-and-Architecture.md](./Domain-Study-Guides/D1-Solution-Design-and-Architecture.md) |
+| **Domain 2** | Claude Models, Prompting, and Context Engineering | **13%** | [D2-Claude-Models-Prompting-and-Context-Engineering.md](./Domain-Study-Guides/D2-Claude-Models-Prompting-and-Context-Engineering.md) |
+| **Domain 3** | Integration | **21%** | [D3-Integration.md](./Domain-Study-Guides/D3-Integration.md) |
+| **Domain 4** | Evaluation, Testing, and Optimization | **17%** | [D4-Evaluation-Testing-and-Optimization.md](./Domain-Study-Guides/D4-Evaluation-Testing-and-Optimization.md) |
+| **Domain 5** | Governance, Safety, and Risk Management | **16%** | [D5-Governance-Safety-and-Risk-Management.md](./Domain-Study-Guides/D5-Governance-Safety-and-Risk-Management.md) |
+| **Domain 6** | Stakeholder Communication and Lifecycle Management | **7%** | [D6-Stakeholder-Communication-and-Lifecycle-Management.md](./Domain-Study-Guides/D6-Stakeholder-Communication-and-Lifecycle-Management.md) |
+| **Domain 7** | Developer Productivity and Operational Enablement | **8%** | [D7-Developer-Productivity-and-Enablement.md](./Domain-Study-Guides/D7-Developer-Productivity-and-Enablement.md) |
+
+---
+
+## 3. Architecture Decision Map
+
+In `CCAR-P`, most scenario questions test whether you can identify the **binding constraint** (such as cloud data residency, irreversible financial side effects, or tight latency Service Level Agreements (`SLAs`)) and accept the resulting architectural trade-off without pretending you can have everything for free.
+
+```mermaid
+flowchart TD
+    Req["Enterprise Requirement & SLA"] --> Res{"Hard Cloud Boundary Residency?"}
+    Res -- "Yes (Bedrock / Vertex / Foundry)" --> Cloud["Cloud Marketplace Surface: Accept feature lag + own agent runtime"]
+    Res -- "No (ZDR / First-Party OK)" --> API["Anthropic API: Full feature parity + optional Managed Agents"]
+    Cloud --> Ret{"Corpus Size & Latency Budget"}
+    API --> Ret
+    Ret -- "Fits in <=60% Window & Static" --> Full["Full-Corpus Context + Prompt Caching"]
+    Ret -- "Large Corpus or Tight SLA" --> RAG["Pre-Built Hybrid RAG + Contextual Retrieval"]
+    Ret -- "Dynamic Multi-Hop & Relaxed SLA" --> Agentic["Agentic Search with Tools"]
+    Full --> Gate{"Step Reversibility?"}
+    RAG --> Gate
+    Agentic --> Gate
+    Gate -- "Irreversible / High Stakes" --> HITL["Pre-Execution Human Approval Gate"]
+    Gate -- "Reversible or Constrainable" --> Auto["Deterministic Constraint + Audit Log"]
+```
+
+---
+
+## 4. Study Suite Navigation
+
+| Resource | Purpose | Link |
+|---|---|---|
+| **Official Blueprint** | All 7 domains, 39 exact named skills, and scoring/policy rules | [Exam-Blueprint.md](./Exam-Blueprint.md) |
+| **Coverage Matrix** | Maps every named skill to core modules `M00`–`M14` and prep artifacts | [Coverage-Matrix.md](./Coverage-Matrix.md) |
+| **Error Notebook** | Mistake-tracking template + 7 pre-populated high-yield Architect traps | [Error-Notebook.md](./Error-Notebook.md) |
+| **Architecture Scenarios** | 21 realistic enterprise architecture scenarios with ADRs and model solutions | [Scenarios.md](./Architecture-Scenarios/Scenarios.md) |
+| **Decision Trade-Offs** | 10 architecture, config, trace, and ADR diagnostic cases | [Diagnostics.md](./Decision-Tradeoffs/Diagnostics.md) |
+| **Quick Reference** | Printable parity tables (API vs Bedrock vs Vertex vs Foundry), retrieval, HITL | [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) |
+| **Pre-Exam Refresher** | 15–30 minute rapid revision + weak-area flashcards | [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) |
+| **Question Bank** | 30 weighted scenario questions with full A/B/C/D rationales | [Questions.md](./Question-Bank/Questions.md) |
+| **Mock Exam 1** | 35-item timed simulation + scoring rubric + A/B/C/D rationales | [Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) |
+| **Python Diagnostics** | Runnable stdlib constraint solver, idempotency guard, HITL gate, exam scorer | [cert_diagnostics.py](./cert_diagnostics.py) |
+| **Unit Tests** | 12 stdlib `unittest` checks verifying all diagnostic invariants | [test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) |
+
+---
+
+## 5. Recommended Study Sequence
+
+1. **Baseline & Blueprint:** Read [Exam-Blueprint.md](./Exam-Blueprint.md) and review [Coverage-Matrix.md](./Coverage-Matrix.md) to spot any core curriculum modules (`M00`–`M14`) you should revisit first.
+2. **Domain Mastery:** Work through Domain Guides `D1`–`D7` in weight order (`D3` 21%, `D1` 18%, `D4` 17%, `D5` 16%, `D2` 13%, `D7` 8%, `D6` 7%).
+3. **Applied Architecture & Diagnosis:** Solve [Scenarios.md](./Architecture-Scenarios/Scenarios.md) and [Diagnostics.md](./Decision-Tradeoffs/Diagnostics.md), and run `python -m unittest discover -s tests -t . -v` to experiment with [cert_diagnostics.py](./cert_diagnostics.py).
+4. **Timed Practice & Repair:** Complete [Questions.md](./Question-Bank/Questions.md), log every miss in [Error-Notebook.md](./Error-Notebook.md), and sit [Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) under a strict 60-minute pace (matching the 120-minute 70-item exam rate).
+5. **Final Review:** Run through [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) and [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) the day before your exam.

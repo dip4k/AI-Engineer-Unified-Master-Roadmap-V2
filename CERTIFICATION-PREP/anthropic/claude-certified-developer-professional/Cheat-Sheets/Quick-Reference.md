@@ -1,0 +1,45 @@
+# `CCDV-P` Quick-Reference Cheat Sheet
+
+Printable single-page summary of the highest-yield `CCDV-P` production rules, API invariants, and diagnostic tables.
+
+---
+
+## 1. Stop-Condition & Retry Decision Table (Domains 2 & 4)
+
+| Signal | Classification | Retry? | Correct Action |
+|---|---|---|---|
+| `429 rate_limit_error` / `529 overloaded_error` (or mid-stream SSE `529`) | Transient Capacity | **Yes** | Exponential backoff + jitter / cross-region fallback; log `request-id` |
+| `429 enforced_spend_limit_reached` | Billing Spend Cap | **No** | Trip circuit breaker, alert billing owner; retrying wastes budget |
+| `stop_reason == "max_tokens"` | Length Truncation | **No** | Raise `max_tokens` or chunk output; identical retry reproduces truncation |
+| `stop_reason == "refusal"` | Safety Refusal | **No** | Route to safety-handling path; retrying repeats refusal at extra cost |
+| `400` context length exceeded | Context Overflow | **No** | Compact (`compact-2026-09-04`) or trim context before retrying |
+
+---
+
+## 2. Claude API & Cloud Parity Invariants (Domains 1, 2, 6)
+
+- **Thinking & Effort (`4.7+`/`5.x`):** Use `thinking={"type": "adaptive"}` + `output_config={"effort": "low"|"medium"|"high"|"max"}`. Passing `budget_tokens` returns **`400`**.
+- **Assistant Prefill:** Removed on `4.6+` (returns **`400`**).
+- **Structured Outputs:** `output_config={"format": ...}` is GA on `.create()`; `output_format=PydanticModel` is active on `.parse()`/`.stream()` (`.parsed_output`). **Incompatible with Citations API.**
+- **Prompt Caching (`Tools -> System -> Messages`):** Four exact minimums: `512` (`5.2`/`5.5`), `1,024` (`sonnet-4-6`/`4.8`/`sonnet-5`), `2,048` (`opus-4-7`), `4,096` (`opus-4-5`/`4-6`/`haiku-4-5`). Read cost: `0.1x` (Haiku 5.5/4.x) or `0.05x` (Sonnet 5.5/Opus 5.5). Haiku 5.5 has a `<=100K` vs `>100K` pricing tier cliff.
+- **Compaction vs. Context Editing:** Never combine `compact-2026-01-12` (threshold) with `context-management-2025-06-27` (`clear_tool_uses_20250919`). Use `compact-2026-09-04` for on-demand compaction.
+- **Cloud Parity:** **Microsoft Foundry** returns `400` on dynamic filtering, Agent Skills, programmatic tool calling, and Files API. **Claude Managed Agents** is unavailable on Bedrock, Vertex AI, and Foundry.
+- **Model Retirements:** `claude-sonnet-4-5-20250929` retired `2026-11-30`; `claude-opus-4-5-20251101` retires `2027-01-22`.
+
+---
+
+## 3. OTel, ZDR & Judge Calibration (Domains 3 & 5)
+
+- **OTel Duplicate-Span Trap:** `anthropic>=2.14.0` ships built-in OTel tracing by default. Disable either built-in tracing or `opentelemetry-instrumentation-genai-anthropic` to avoid duplicate spans.
+- **ZDR Telemetry:** Keep OTel GenAI `v0.1.0` `NO_CONTENT` mode (no `gen_ai.input.messages`/`output.messages`); retain `gen_ai.request.id`, token/cache counts, and `stop_reason`.
+- **LLM-as-Judge Calibration:** Pairwise judges with position bias (`first_slot_win_rate` skewed from `0.50`) or low **Cohen's kappa** (`< 0.70`) must have gating authority **withheld** until order is randomized/swapped and agreement is re-verified against human labels.
+- **Ragas & Agent Metrics:** `ragas>=0.4.0` uses `ragas.metrics.collections` + `llm_factory` + `await scorer.ascore(...)` -> `.value`. Track `pass^k` (consistency across all `k` runs) alongside `pass@k`.
+
+---
+
+## 4. Security Triad & Fleet Operations (Domains 7 & 8)
+
+- **Exfiltration Triad:** `Private Data Access` + `Untrusted Input` + `External Communication` = **deterministic controls required outside the model** (recipient allowlisting, tenant scoping, human approval gate). System-prompt warnings are never an enforceable boundary.
+- **Frameworks:** OWASP LLM `2026-08-04` (`LLM03:2026`, `LLM06:2026`, `LLM08:2026`), OWASP Agentic `ASI01`–`ASI10` (`2025-12-09`), OWASP MCP `MCP01`–`MCP10:2025`, NIST AI RMF (`GOVERN/MAP/MEASURE/MANAGE`).
+- **MCP `2026-07-28` (`mcp>=2.0.0`):** `FastMCP` -> `MCPServer` (`from mcp.server import MCPServer`); `streamablehttp_client` -> `streamable_http_client`; OAuth 2.1 + `RFC 8707`/`9207` + `Origin` validation + tool-schema hash pinning.
+- **Coding Fleet & Worktrees:** Isolate parallel agents via `--worktree`, block cross-worktree file overlaps before merge, start AI code review in **shadow mode** before gating, and enforce org-wide managed settings + MCP allowlists.

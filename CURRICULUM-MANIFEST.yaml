@@ -1,0 +1,259 @@
+# Curriculum Manifest — AI Engineer Unified Master Roadmap V2
+# Status enum: not_started | researching | drafted | reviewing | needs_revision | validated | complete
+version: "2.0-locked"
+last_updated: "2026-12-01"
+current_stage: "stage_5_complete"
+curriculum_locked: true
+default_code_language: "python"
+python_version: "3.12+ (verified host: 3.14.7)"
+teaching_style: "plain-language, senior/lead engineering depth, easy to understand"
+
+orchestrator:
+  entry_points:
+    - AGENTS.md
+    - GEMINI.md
+    - CLAUDE.md
+  authoritative_specs:
+    - AI_Engineer_Unified_Master_Roadmap_V2.md
+    - Antigravity_Claude_Master_Curriculum_Generation_Instructions_V2.md
+
+governance_artifacts:
+  baseline_audit:
+    path: RESEARCH/BASELINE-AUDIT.md
+    status: complete
+  source_ledger:
+    path: RESEARCH/SOURCE-LEDGER.md
+    status: complete
+    source_count: 97
+  gap_audit:
+    path: RESEARCH/CURRICULUM-GAP-AUDIT.md
+    status: complete
+  worklog:
+    path: WORKLOG.md
+    status: active
+
+modules:
+  M00:
+    title: "Prerequisite Bridge & AI Engineering Setup"
+    tier: Diagnostic
+    proposed_path: "00-LEARNING-GUIDE/Prerequisite-Bridge/"
+    status: complete
+    batch: "Batch 1 (Foundations)"
+    owner: "module-author-M00"
+    dependencies: []
+    source_ids: [SRC-005, SRC-020, SRC-028, SRC-029]
+    review_status: passed
+    validation_status: passed
+
+  M01:
+    title: "AI/ML Literacy + LLM Foundations, Model Behavior & Inference"
+    tier: Core
+    proposed_path: "01-LLM-FOUNDATIONS/"
+    status: complete
+    batch: "Batch 1 (Foundations)"
+    owner: "module-author-M01"
+    dependencies: [M00]
+    source_ids: [SRC-001, SRC-002, SRC-003, SRC-004, SRC-005, SRC-028, SRC-029, SRC-030, SRC-031, SRC-033]
+    review_status: passed
+    validation_status: passed
+
+  M02:
+    title: "Prompt Engineering, Structured Outputs & Prompt Testing"
+    tier: Core
+    proposed_path: "02-PROMPT-ENGINEERING/"
+    status: complete
+    batch: "Batch 1 (Foundations)"
+    owner: "module-author-M02"
+    dependencies: [M01]
+    source_ids: [SRC-004, SRC-005, SRC-007, SRC-008, SRC-013, SRC-015, SRC-051]
+    review_status: passed
+    validation_status: passed
+
+  M03:
+    title: "Context Engineering, Context Assembly, State & Memory"
+    tier: Core
+    proposed_path: "03-CONTEXT-ENGINEERING/"
+    status: complete
+    batch: "Batch 2 (Context & Knowledge)"
+    owner: "module-author-M03"
+    dependencies: [M01, M02]
+    source_ids: [SRC-009, SRC-010, SRC-011, SRC-013, SRC-051, SRC-070, SRC-072]
+    review_status: passed
+    validation_status: passed
+
+  M04:
+    title: "Data Engineering for AI, Embeddings, Search, RAG & Knowledge Systems"
+    tier: Core
+    proposed_path: "04-RAG-AND-KNOWLEDGE-SYSTEMS/"
+    status: complete
+    batch: "Batch 2 (Context & Knowledge)"
+    owner: "module-author-M04"
+    dependencies: [M01, M03]
+    source_ids: [SRC-009, SRC-013, SRC-014, SRC-015, SRC-038, SRC-039, SRC-040, SRC-041, SRC-042, SRC-043, SRC-044, SRC-045, SRC-076, SRC-078]
+    review_status: passed
+    validation_status: passed
+
+  M05:
+    title: "AI Application Architecture, APIs, Tool Calling, Integrations & MCP"
+    tier: Core
+    proposed_path: "05-TOOLS-API-AND-MCP/"
+    status: complete
+    batch: "Batch 3 (Apps, Tools & Agents)"
+    owner: "module-author-M05"
+    dependencies: [M02, M03]
+    source_ids: [SRC-005, SRC-006, SRC-007, SRC-012, SRC-013, SRC-017, SRC-046, SRC-047, SRC-052, SRC-055]
+    review_status: passed
+    validation_status: passed
+
+  M06:
+    title: "AI Workflows, Agents & Orchestration"
+    tier: Core
+    proposed_path: "06-AGENTS-AND-ORCHESTRATION/"
+    status: complete
+    batch: "Batch 3 (Apps, Tools & Agents)"
+    owner: "module-author-M06"
+    dependencies: [M03, M04, M05]
+    source_ids: [SRC-004, SRC-010, SRC-013, SRC-017, SRC-018, SRC-048, SRC-050]
+    review_status: passed
+    validation_status: passed
+
+  M07:
+    title: "Evaluation, Testing & AI Quality Engineering"
+    tier: Core
+    proposed_path: "07-EVALUATION-ENGINEERING/"
+    status: complete
+    batch: "Batch 4 (Production Engineering)"
+    owner: "module-author-M07"
+    dependencies: [M02, M04, M06]
+    source_ids: [SRC-013, SRC-021, SRC-022, SRC-045, SRC-053, SRC-070, SRC-072]
+    review_status: passed
+    validation_status: passed
+
+  M08:
+    title: "AI Security, Safety, Privacy & Governance"
+    tier: Core
+    proposed_path: "08-AI-SECURITY-AND-GOVERNANCE/"
+    status: complete
+    batch: "Batch 4 (Production Engineering)"
+    owner: "module-author-M08"
+    dependencies: [M04, M05, M06]
+    source_ids: [SRC-021, SRC-023, SRC-042, SRC-046, SRC-051, SRC-054, SRC-055, SRC-056, SRC-057, SRC-066, SRC-078]
+    review_status: passed
+    validation_status: passed
+
+  M09:
+    title: "Observability, Reliability, SRE & Incident Response"
+    tier: Core
+    proposed_path: "09-OBSERVABILITY-AND-SRE/"
+    status: complete
+    batch: "Batch 4 (Production Engineering)"
+    owner: "module-author-M09"
+    dependencies: [M05, M06, M07, M08]
+    source_ids: [SRC-005, SRC-012, SRC-013, SRC-020, SRC-023, SRC-052, SRC-058, SRC-059, SRC-069]
+    review_status: passed
+    validation_status: passed
+
+  M10:
+    title: "Cost, Latency, Performance, Model Serving & Scaling"
+    tier: Engineering
+    proposed_path: "10-COST-LATENCY-AND-SCALE/"
+    status: complete
+    batch: "Batch 5 (Scale & Advanced Systems)"
+    owner: "module-author-M10"
+    dependencies: [M01, M04, M06, M09]
+    source_ids: [SRC-001, SRC-002, SRC-003, SRC-009, SRC-012, SRC-020, SRC-021, SRC-030, SRC-033, SRC-040, SRC-060]
+    review_status: passed
+    validation_status: passed
+
+  M11:
+    title: "Advanced Agents, Durable Execution, Memory & Multi-Agent Systems"
+    tier: Advanced
+    proposed_path: "11-ADVANCED-AGENTS-AND-DURABILITY/"
+    status: complete
+    batch: "Batch 5 (Scale & Advanced Systems)"
+    owner: "module-author-M11"
+    dependencies: [M06, M08, M09, M10]
+    source_ids: [SRC-010, SRC-011, SRC-017, SRC-018, SRC-048, SRC-049, SRC-050, SRC-052]
+    review_status: passed
+    validation_status: passed
+
+  M12:
+    title: "Coding Agents, AI-Assisted SDLC & Agent Fleets"
+    tier: Engineering/Advanced
+    proposed_path: "12-CODING-AGENTS-AND-AI-SDLC/"
+    status: complete
+    batch: "Batch 5 (Scale & Advanced Systems)"
+    owner: "module-author-M12"
+    dependencies: [M05, M06, M07, M08]
+    source_ids: [SRC-018, SRC-019, SRC-022, SRC-054, SRC-070, SRC-072]
+    review_status: passed
+    validation_status: passed
+
+  M13:
+    title: "Multimodal AI Applications"
+    tier: Core awareness + lab
+    proposed_path: "13-MULTIMODAL-AI/"
+    status: complete
+    batch: "Batch 6 (Multimodal & Specialization)"
+    owner: "module-author-M13"
+    dependencies: [M01, M02, M04, M05, M07]
+    source_ids: [SRC-013, SRC-015, SRC-016, SRC-034, SRC-035, SRC-036, SRC-037, SRC-038, SRC-054, SRC-057, SRC-065, SRC-067, SRC-068]
+    review_status: passed
+    validation_status: passed
+
+  M14:
+    title: "Model Adaptation, Fine-Tuning & Open-Weight Models"
+    tier: Optional specialization
+    proposed_path: "14-MODEL-ADAPTATION/"
+    status: complete
+    batch: "Batch 6 (Multimodal & Specialization)"
+    owner: "module-author-M14"
+    dependencies: [M01, M04, M07, M10]
+    source_ids: [SRC-029, SRC-032, SRC-033, SRC-077]
+    review_status: passed
+    validation_status: passed
+
+certifications:
+  convention: "CERTIFICATION-PREP/<provider>/<cert-slug>/ (guides archived in <provider>/official-guides/)"
+  anthropic:
+    official_guides_archive: "CERTIFICATION-PREP/anthropic/official-guides/"
+    CCDV-F:
+      title: "Claude Certified Developer - Foundations"
+      proposed_path: "CERTIFICATION-PREP/anthropic/claude-certified-developer-foundations/"
+      code_language: "python"
+      style: "plain-language, easy to understand"
+      primary_blueprint: "v1.1 Effective 2026-12-07 (70 items, Asset 1794946771)"
+      legacy_blueprint_delta: "v1.0 Effective July 2026 through 2026-12-06 (superseded; archived PDF only)"
+      status: complete
+      owner: "certification-mapper-CCDV-F"
+      source_ids: [SRC-027, SRC-063, SRC-064]
+      blueprint_version_verified: true_from_archived_local_pdf
+    CCDV-P:
+      title: "Claude Certified Developer - Professional"
+      proposed_path: "CERTIFICATION-PREP/anthropic/claude-certified-developer-professional/"
+      code_language: "python"
+      style: "plain-language, easy to understand"
+      blueprint_version: "v1.0 (Nov 2026, 70 items, Asset 1794947325)"
+      status: complete
+      owner: "certification-mapper-CCDV-P"
+      source_ids: [SRC-024, SRC-027]
+      blueprint_version_verified: true_from_archived_local_pdf
+    CCAR-P:
+      title: "Claude Certified Architect - Professional"
+      proposed_path: "CERTIFICATION-PREP/anthropic/claude-certified-architect-professional/"
+      code_language: "python"
+      style: "plain-language, easy to understand"
+      primary_blueprint: "v1.1 Effective 2026-12-07 (70 items, Asset 1794946420)"
+      legacy_blueprint_delta: "v1.1 Effective Nov 2026 through 2026-12-06 (superseded; archived PDF only)"
+      status: complete
+      owner: "certification-mapper-CCAR-P"
+      source_ids: [SRC-025, SRC-026, SRC-027]
+      blueprint_version_verified: true_from_archived_local_pdf
+
+capstone:
+  title: "Enterprise Insurance Claims AI"
+  proposed_path: "CAPSTONE/Enterprise-Insurance-Claims-AI/"
+  code_language: "python"
+  status: not_started
+  owner: "capstone-and-labs-team"
+  ladder_milestones: [P0, P1, P2, P3, P4, P5, P6]

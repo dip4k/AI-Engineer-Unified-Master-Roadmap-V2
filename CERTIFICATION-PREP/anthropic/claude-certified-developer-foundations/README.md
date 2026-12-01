@@ -1,0 +1,68 @@
+# Claude Certified Developer – Foundations (`CCDV-F`) Study Hub
+
+**Active Blueprint:** `Version 1.1` (Effective December 7, 2026) · **Exam Code:** `CCDV-F` · **Authoritative Archive:** [Foundations Exam Guide v1.1 (PDF)](../official-guides/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf)
+
+This directory is your complete, Python-first preparation suite for the **Claude Certified Developer – Foundations (`CCDV-F`)** credential. It pairs plain-language domain study guides with runnable Python 3.12+ diagnostics, realistic architecture scenarios, trace/log debugging labs, a 32-item weighted question bank, and a timed 35-item mock exam.
+
+---
+
+## 1. Exam Logistics at a Glance
+
+| Attribute | Verified Detail (`v1.1`, Effective Dec 7, 2026) |
+|---|---|
+| **Credential & Code** | Claude Certified Developer – Foundations (`CCDV-F`) |
+| **Total Items** | **70 items** (60 scored, 10 unscored pretest items mixed invisibly) |
+| **Item Format** | Scenario-based multiple-choice and multiple-response items (each states how many options to select) |
+| **Time Limit** | **120 minutes** (~1.7 minutes per item) |
+| **Passing Standard** | Scaled score of **720** on a **100–1,000** scale (criterion-referenced) |
+| **Fee & Delivery** | **`$125 USD`**; proctored via Pearson VUE (OnVUE online or test center), registered through Anthropic Partner Academy |
+| **Validity & Renewal** | **12 months**; free non-proctored on-time renewal assessment on Partner Academy |
+| **Retake Policy** | Waiting periods of **14 / 30 / 90 days** after 1st / 2nd / 3rd failed attempt (max 4 attempts in 12 months) |
+| **Cancel / Reschedule** | Up to **1 hour** before OnVUE online appointments; up to **48 hours** before test center appointments |
+| **Code Profile** | Repository examples use **Python 3.12+** (`anthropic>=2.14.0`, `claude-agent-sdk`, `mcp>=2.3.0`, stdlib `unittest`) |
+
+---
+
+## 2. Recommended Study Path
+
+Work through the highest-weight domains first (`Domain 2: 20%`, `Domain 1: 17%`, `Domain 6: 15%`, `Domain 5: 12%`—together **64%** of the scored exam), then complete the remaining four domains (`4`, `8`, `3`, `7`), practice diagnostics, and sit the timed mock.
+
+```mermaid
+flowchart LR
+    BP["1. Exam-Blueprint.md & Coverage-Matrix.md"] --> HIGH["2. High-Weight Guides (D2 20%, D1 17%, D6 15%, D5 12%)"]
+    HIGH --> CORE["3. Remaining Guides (D4 10%, D8 10%, D3 8%, D7 8%)"]
+    CORE --> LABS["4. Scenarios.md, Diagnostics.md & cert_diagnostics.py"]
+    LABS --> QB["5. Questions.md (32 Items) + Error-Notebook.md"]
+    QB --> MOCK["6. Mock-Exam-1.md (35 Items, 60 Min) & Pre-Exam-Refresher.md"]
+```
+
+---
+
+## 3. Complete Suite Navigation
+
+### Blueprint, Mapping & Tracking
+- [Exam-Blueprint.md](./Exam-Blueprint.md) — All 8 domains, exact weights, and all 24 named skills from the `v1.1` official guide.
+- [Coverage-Matrix.md](./Coverage-Matrix.md) — Skill-by-skill mapping to core modules (`M00`–`M14`), domain guides, scenarios, diagnostics, and questions.
+- [Error-Notebook.md](./Error-Notebook.md) — Mistake-tracking template plus 8 pre-populated high-yield `CCDV-F` traps.
+
+### Domain Study Guides (`100%` Blueprint Coverage)
+1. [D1: Agents and Workflows (17%)](./Domain-Study-Guides/D1-Agents-and-Workflows.md)
+2. [D2: Applications and Integration (20%)](./Domain-Study-Guides/D2-Applications-and-Integration.md)
+3. [D3: Claude Code (8%)](./Domain-Study-Guides/D3-Claude-Code.md)
+4. [D4: Eval, Testing, and Debugging (10%)](./Domain-Study-Guides/D4-Eval-Testing-and-Debugging.md)
+5. [D5: Model Selection and Optimization (12%)](./Domain-Study-Guides/D5-Model-Selection-and-Optimization.md)
+6. [D6: Prompt and Context Engineering (15%)](./Domain-Study-Guides/D6-Prompt-and-Context-Engineering.md)
+7. [D7: Security and Safety (8%)](./Domain-Study-Guides/D7-Security-and-Safety.md)
+8. [D8: Tools and MCP (10%)](./Domain-Study-Guides/D8-Tools-and-MCP.md)
+
+### Practice, Diagnostics & Timed Simulation
+- [Scenario-Bank/Scenarios.md](./Scenario-Bank/Scenarios.md) — 22 realistic Foundations engineering scenarios with constraints, trade-offs, and model solutions.
+- [Artifact-Diagnostics/Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) — 10 log, trace, config, and Python-code debugging cases with root causes and rejected alternatives.
+- [Cheat-Sheets/Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) — Printable 1-page reference for Messages API, streaming, caching floors, `MCPServer`, and Claude Code.
+- [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) — 15–30 minute final review checklist and rapid-fire flashcards.
+- [Question-Bank/Questions.md](./Question-Bank/Questions.md) — 32 weighted, scenario-driven items with full A/B/C/D rationales.
+- [Mock-Exams/Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) — 35-item timed simulation with scoring rubric and complete answer rationales.
+
+### Runnable Python 3.12+ Diagnostics
+- [cert_diagnostics.py](./cert_diagnostics.py) — Stdlib diagnostic tools for SSE stream parsing, layered cache-breakpoint validation, capability mechanism selection, adaptive thinking/prefill guards, and mock exam scoring.
+- [tests/test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) — 13 `unittest` verification cases (`python -m unittest discover -s tests -t . -v`).
