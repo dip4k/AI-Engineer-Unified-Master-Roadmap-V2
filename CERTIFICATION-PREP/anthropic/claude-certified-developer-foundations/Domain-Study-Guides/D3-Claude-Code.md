@@ -36,9 +36,9 @@ For **enforced settings**, Claude Code resolves conflicts through a **strict pre
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

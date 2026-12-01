@@ -382,14 +382,14 @@ def validate_curriculum(root: Path) -> tuple[list[str], dict[str, int]]:
 
             block_lines = diagram_body.strip().splitlines()
             header = block_lines[0].strip() if block_lines else ""
-            if header.startswith(("flowchart", "graph")):
-                if "htmlLabels: false" not in fm_text:
+            if header.startswith(("flowchart", "graph", "stateDiagram")):
+                if not re.search(r"^\s{2}htmlLabels:\s*false\b", fm_text, re.MULTILINE):
                     errors.append(
-                        f"{rel_posix}:{block_line}: Flowchart Mermaid block must set flowchart.htmlLabels: false in frontmatter"
+                        f"{rel_posix}:{block_line}: Mermaid block must set top-level config.htmlLabels: false in frontmatter"
                     )
                 if re.search(r"<br\s*/?>", diagram_body, re.IGNORECASE):
                     errors.append(
-                        f"{rel_posix}:{block_line}: Flowchart with htmlLabels: false must use \\n instead of <br/>"
+                        f"{rel_posix}:{block_line}: Mermaid block with htmlLabels: false must use \\n instead of <br/>"
                     )
             if header in ("flowchart LR", "graph LR"):
                 arrows = len(re.findall(r"-->|-.->|==>", diagram_body))

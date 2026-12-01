@@ -83,9 +83,9 @@ Anthropic's *Demystifying evals for AI agents* defines five core primitives and 
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD
@@ -176,9 +176,9 @@ Offline golden suites catch known regressions before merge, but production traff
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

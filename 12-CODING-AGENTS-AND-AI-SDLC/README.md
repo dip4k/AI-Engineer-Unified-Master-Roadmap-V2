@@ -101,6 +101,7 @@ Here is a worked settings-precedence trace showing how conflicting layers resolv
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
 ---
 stateDiagram-v2

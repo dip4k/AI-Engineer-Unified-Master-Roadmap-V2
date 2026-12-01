@@ -32,9 +32,9 @@ Shipping a Claude application without systematic evaluations means guessing whet
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

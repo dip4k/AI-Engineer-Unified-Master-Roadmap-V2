@@ -69,9 +69,9 @@ Anthropic's Messages streaming API uses Server-Sent Events (SSE) over HTTP:
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

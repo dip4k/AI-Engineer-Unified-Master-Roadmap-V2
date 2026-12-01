@@ -70,9 +70,9 @@ Always climb the complexity ladder from lowest operational tax to highest:
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD
@@ -135,9 +135,9 @@ Instead of dedicating one GPU deployment per fine-tuned adapter, `vLLM` loads a 
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

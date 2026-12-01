@@ -36,9 +36,9 @@ Each module has **one canonical owner** for its core topics; downstream modules 
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

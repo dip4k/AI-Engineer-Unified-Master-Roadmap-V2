@@ -80,9 +80,9 @@ Anthropic prompt caching (`GA`) caches the `KV` prefix up to explicit `cache_con
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

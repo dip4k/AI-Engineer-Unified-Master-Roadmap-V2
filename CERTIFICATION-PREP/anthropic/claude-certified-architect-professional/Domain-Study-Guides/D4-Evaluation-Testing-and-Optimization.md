@@ -47,9 +47,9 @@ When a Claude system fails in production, **never guess at prompt edits first**.
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

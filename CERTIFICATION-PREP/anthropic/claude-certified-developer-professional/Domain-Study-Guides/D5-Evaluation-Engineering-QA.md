@@ -38,9 +38,9 @@ Think of production quality assurance as a **three-stage ratchet** that prevents
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

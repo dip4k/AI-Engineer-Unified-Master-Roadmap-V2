@@ -31,9 +31,9 @@ Follow the four-stage readiness loop below: map your core curriculum gaps first,
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

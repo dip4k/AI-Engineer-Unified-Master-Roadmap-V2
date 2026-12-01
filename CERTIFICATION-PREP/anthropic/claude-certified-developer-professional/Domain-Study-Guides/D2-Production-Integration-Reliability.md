@@ -37,9 +37,9 @@ A resilient Claude integration treats every response and error as a **typed sign
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

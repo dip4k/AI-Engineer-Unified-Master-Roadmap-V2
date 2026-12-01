@@ -85,9 +85,9 @@ When a global `TracerProvider` is registered, `anthropic` (`v1.14.0+` through `2
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD
@@ -108,9 +108,9 @@ Defense-in-depth telemetry scrubbing runs in the OTel Collector pipeline before 
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

@@ -45,9 +45,9 @@ Every Domain 1 architecture decision flows from **binding constraints downward**
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

@@ -73,13 +73,14 @@ Production documents (PDFs, DOCX, HTML) contain multi-column layouts, nested hea
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
 ---
 stateDiagram-v2
     [*] --> Active : "Ingest or CDC upsert"
-    Active --> Active : "CDC version > current<br/>(supersede old chunks)"
-    Active --> Tombstoned : "gdpr_delete() sets<br/>tombstoned=True"
-    Tombstoned --> Compacted : "compact_tombstones()<br/>physical purge"
+    Active --> Active : "CDC version > current\n(supersede old chunks)"
+    Active --> Tombstoned : "gdpr_delete() sets\ntombstoned=True"
+    Tombstoned --> Compacted : "compact_tombstones()\nphysical purge"
     Compacted --> [*]
 ```
 
@@ -97,9 +98,9 @@ When a chunk is isolated from its parent document (e.g., *"The deductible is $25
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

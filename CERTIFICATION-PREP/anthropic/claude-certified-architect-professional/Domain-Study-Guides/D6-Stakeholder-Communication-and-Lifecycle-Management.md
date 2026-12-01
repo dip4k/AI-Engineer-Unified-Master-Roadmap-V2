@@ -43,9 +43,9 @@ Your mental model for Domain 6 follows a three-stage lifecycle chain:
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

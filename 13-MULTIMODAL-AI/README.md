@@ -106,9 +106,9 @@ The following routing flow shows how an insurance claims intake gateway classifi
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

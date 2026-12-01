@@ -49,9 +49,9 @@ The diagram below shows how a single workflow routes actions by **reversibility*
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

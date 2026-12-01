@@ -36,9 +36,9 @@ Observability in Claude systems balances **debuggability** against **data minimi
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

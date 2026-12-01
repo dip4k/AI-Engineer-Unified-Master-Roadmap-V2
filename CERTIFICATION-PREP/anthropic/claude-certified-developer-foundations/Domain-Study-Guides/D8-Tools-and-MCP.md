@@ -32,9 +32,9 @@ Tools and Model Context Protocol (`MCP`) servers turn Claude from a text generat
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD
@@ -93,9 +93,9 @@ In the official MCP Python SDK (`mcp>=2.0.0` / `2.3.0`, aligning with MCP spec `
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

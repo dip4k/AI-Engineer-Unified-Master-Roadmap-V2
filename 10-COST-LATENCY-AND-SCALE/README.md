@@ -133,9 +133,9 @@ Verified Claude 5.5 per-1M-token USD pricing:
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

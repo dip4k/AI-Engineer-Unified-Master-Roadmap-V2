@@ -41,9 +41,9 @@ Instead, an architect splits the ecosystem into two cleanly bounded layers:
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

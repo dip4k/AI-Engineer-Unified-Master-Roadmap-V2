@@ -35,9 +35,9 @@ In a **workflow**, your application code defines the exact sequence of steps in 
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

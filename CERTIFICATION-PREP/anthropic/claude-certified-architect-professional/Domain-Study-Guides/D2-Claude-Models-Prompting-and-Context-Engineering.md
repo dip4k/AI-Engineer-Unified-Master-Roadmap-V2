@@ -45,9 +45,9 @@ Think of Claude's context window as a **strictly ordered, finite attention budge
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

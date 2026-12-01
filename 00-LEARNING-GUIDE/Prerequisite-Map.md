@@ -26,9 +26,9 @@ Dependencies below match [CURRICULUM-MANIFEST.yaml](../CURRICULUM-MANIFEST.yaml)
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

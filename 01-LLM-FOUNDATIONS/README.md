@@ -94,9 +94,9 @@ During **prefill**, the GPU processes hundreds or thousands of input tokens in a
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD
@@ -144,9 +144,9 @@ In standard **MHA**, every query head has its own K/V head ($H_{kv} = H_q$, e.g.
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

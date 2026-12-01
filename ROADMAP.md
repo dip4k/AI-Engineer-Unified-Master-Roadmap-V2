@@ -99,9 +99,9 @@ This schedule reconciles V2's 24–32 week timeline to explicitly include `M00`,
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD

@@ -69,9 +69,9 @@ Wallace et al. (*The Instruction Hierarchy*) formalize why models must prioritiz
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
   flowchart:
-    htmlLabels: false
     padding: 16
 ---
 flowchart TD
@@ -123,15 +123,16 @@ When application-side Pydantic validation catches an unenforced constraint or cr
 ```mermaid
 ---
 config:
+  htmlLabels: false
   fontFamily: "Arial, sans-serif"
 ---
 stateDiagram-v2
     [*] --> Generate
-    Generate --> PydanticValidate: "Structured JSON<br/>emitted"
-    PydanticValidate --> Accepted: "Bounds and rules<br/>pass"
-    PydanticValidate --> RepairRetry: "Validation fails<br/>(attempts < max)"
-    RepairRetry --> Generate: "Append user-turn<br/>error feedback"
-    PydanticValidate --> Fallback: "Validation fails<br/>(attempts >= max)"
+    Generate --> PydanticValidate: "Structured JSON\nemitted"
+    PydanticValidate --> Accepted: "Bounds and rules\npass"
+    PydanticValidate --> RepairRetry: "Validation fails\n(attempts < max)"
+    RepairRetry --> Generate: "Append user-turn\nerror feedback"
+    PydanticValidate --> Fallback: "Validation fails\n(attempts >= max)"
     Accepted --> [*]
     Fallback --> [*]
 ```
