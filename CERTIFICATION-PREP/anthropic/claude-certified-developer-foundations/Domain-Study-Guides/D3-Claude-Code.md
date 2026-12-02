@@ -125,10 +125,10 @@ Because `./CLAUDE.md` is loaded into **every** session's context window, keep it
 | `/clear` | Wipes conversation history when switching to an **unrelated** task so stale debugging context does not bias the next task. |
 | `/compact` | Summarizes older turns in place to free context window space while continuing the **same** long task. |
 | `/permissions`, `/mcp`, `/context`, `/cost`, & `/model` | Inspects or updates active tool permissions, connected `MCP` servers, context-window usage, session cost, or the active Claude model mid-session. |
-| `--continue` (`-c`) / `--resume` (`-r`) | Resumes the most recent session in the current directory (`--continue`) or lets you pick/specify a prior session ID (`--resume`). |
+| `--continue` (`-c`) / `--resume` (`-r`) | Resumes the most recent session in the current directory (`--continue`), or opens an interactive picker (`--resume` with no arg) or resumes by **session ID**, **`/rename` name**, or **`.jsonl` transcript path** (pair with `--from-pr <num\|url>` for PR-linked sessions). |
 | `--worktree` (`-w`) | Spins up an isolated Git worktree so parallel Claude Code sessions can edit and test branches without file collisions. |
 | `-p` (`--print`) | Runs **headless / non-interactive mode** for Continuous Integration (`CI`) scripts (for example, `claude -p "Review diff" --output-format json`). Pair with `--json-schema '{...}'` to enforce strict structured JSON output directly from the CLI. |
-| `--fork-session` | Branches a resumed session (`--resume <id> --fork-session`) into a new session ID without mutating the original conversation history. |
+| `--fork-session` | Branches a resumed session (`--resume <id\|name\|path> --fork-session`) into a new session ID without mutating the original conversation history. |
 | `--bare`, `--max-turns`, & `--max-budget-usd` | Hardens unattended `CI` runs: `--bare` skips local hooks, skills, plugins, and `CLAUDE.md` for reproducible execution; `--max-turns` and `--max-budget-usd` cap agent loops and spend. |
 | `--allowedTools` | Auto-approves matching tool patterns for the session without prompting (e.g., `--allowedTools "Read,Bash(python -m unittest *)"`). |
 | `--tools` | Restricts which built-in tools exist in the session at all (e.g., `--tools "Read,Grep,Glob"` disables `Edit` and `Bash`). |
@@ -271,6 +271,71 @@ claude -p "Inspect failing tests and summarize root causes." \
   --allowedTools "Read,Grep,Glob,Bash(python -m unittest *)" \
   --permission-mode dontAsk
 ```
+
+### Example 1B: Session Management Scenarios (Commands, Effects, and Response Output)
+
+Instead of guessing which flag or slash command fits a workflow, use these concrete session-management commands and check what each one does to your conversation state and workspace:
+
+```bash
+# 1. Continue the most recent session in the current directory (preserves full context)
+claude --continue
+# Short form: claude -c
+
+# 2. Resume a prior session: interactive picker (no arg), by session ID, by /rename name, or by .jsonl transcript path
+claude --resume                              # Opens interactive session picker
+claude --resume sess_01J9X8K2                # Resumes directly by session ID (short form: claude -r sess_01J9X8K2)
+claude --resume "auth-refactor"              # Resumes a session previously named with /rename auth-refactor
+claude --resume /path/to/transcript.jsonl    # Loads directly from a saved .jsonl transcript file
+claude --from-pr 142                         # Opens picker filtered to sessions linked to PR #142 (or PR URL)
+
+# 3. Fork a resumed session to test an alternative approach without mutating the original history
+claude --resume sess_01J9X8K2 --fork-session -p "Try refactoring with async generators instead."
+
+# 4. Run two parallel sessions in the same repo without file collisions (creates isolated Git worktrees)
+claude --worktree feature-oauth
+# In a second terminal: claude -w fix-billing-webhook
+
+# 5. Reproducible headless CI run that ignores local CLAUDE.md, hooks, skills, and plugins
+claude -p "Run schema validation and return JSON." \
+  --bare \
+  --permission-mode dontAsk \
+  --max-turns 4 \
+  --max-budget-usd 0.50 \
+  --output-format json
+
+# 6. Register MCP servers by scope (project -> ./.mcp.json; user/local -> ~/.claude.json)
+claude mcp add --scope project postgres-readonly -- uvx mcp-server-postgres --readonly
+claude mcp add --scope user personal-notes -- uv run notes_mcp.py
+claude mcp list
+
+# 7. Restrict tools completely (--tools "") or block dangerous subcommands (--disallowedTools)
+claude -p "Explain this function" --tools "" --permission-mode dontAsk
+claude -p "Run tests" --allowedTools "Read,Bash(python -m unittest *)" --disallowedTools "Bash(rm *)" --permission-mode dontAsk
+```
+
+Inside an interactive session, use `/clear` when switching to an **unrelated** task (wipes history so stale debugging context cannot bias the new task), `/compact` when continuing the **same** long task (summarizes older turns in place to free tokens), and `/context` or `/cost` to inspect remaining window space and spend. After a `git rebase` or major rewrite, **do not** resume an old session silently—start a fresh session with a concise summary so stale line numbers do not mislead edits.
+
+#### What Headless `claude -p --output-format json` Returns & What to Check
+
+When a `CI` script runs `claude -p ... --output-format json`, stdout emits a single JSON result object once the agent loop finishes (whereas `--output-format stream-json --verbose` emits one `NDJSON` object per event ending with `"type": "result"`):
+
+```json
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 4820,
+  "num_turns": 3,
+  "result": "No SQL injection issues found in src/api/orders.py.",
+  "session_id": "sess_01J9X8K2",
+  "total_cost_usd": 0.0114
+}
+```
+
+**What your `CI` script or Python harness should check:**
+- **Check `is_error` and `subtype`:** Verify `is_error is False` and `subtype == "success"` (not `"error_max_turns"` or `"error_during_execution"`).
+- **Capture `session_id` for follow-ups:** Store `session_id` if a subsequent pipeline step needs `--resume <session_id>` or `--fork-session`.
+- **SDK parity (`claude-agent-sdk`):** In Python, pass `resume=session_id` (and `fork_session=True` to branch) inside `ClaudeAgentOptions(resume=session_id, fork_session=True)` to achieve the exact same session-resume and fork behavior programmatically.
 
 ### Example 2: Production `.claude/settings.json` (Permissions + Exit-Code-2 Hook), `.mcp.json`, `SKILL.md`, and Plugin Manifest
 

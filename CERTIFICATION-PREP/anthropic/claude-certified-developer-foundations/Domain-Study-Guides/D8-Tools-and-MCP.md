@@ -269,6 +269,28 @@ def build_tool_result(tool_use_id: str, order_id: str, db_rows: list[dict[str, s
     }
 ```
 
+#### Sample Messages API `tool_use` -> `tool_result` Round-Trip
+
+In a multi-turn Messages API loop, Claude pauses with `stop_reason: "tool_use"`, and your next `user` turn must echo every `tool_use.id` in a matching `tool_result` block:
+
+```json
+// Assistant response (stop_reason == "tool_use")
+{
+  "stop_reason": "tool_use",
+  "content": [
+    {"type": "tool_use", "id": "toolu_01N8", "name": "get_order_status", "input": {"order_id": "ORD-10492"}}
+  ]
+}
+
+// Next user turn returned by your harness (0 hits -> snake_case is_error: false)
+{
+  "role": "user",
+  "content": [
+    {"type": "tool_result", "tool_use_id": "toolu_01N8", "is_error": false, "content": "{\"count\": 0, \"orders\": []}"}
+  ]
+}
+```
+
 ✅ **Why this works & edge cases:**
 - `strict: true` + `additionalProperties: false` prevents Claude from inventing extra keys.
 - Returning `is_error: False` with `{"count": 0, "orders": []}` prevents retry loops when an order simply does not exist.
@@ -352,6 +374,29 @@ async def call_remote_orders_mcp(server_url: str, bearer_token: str) -> dict:
                 "content": [c.text for c in result.content if hasattr(c, "text")],
             }
 ```
+
+#### Sample MCP `CallToolResult` Payloads & Parsing Checklist
+
+When `client.call_tool(...)` returns from `MCPServer`, inspect `result.isError` (camelCase in MCP) and parse `result.content` safely:
+
+```json
+// Valid empty search result (isError: false prevents retry loops)
+{
+  "isError": false,
+  "content": [{"type": "text", "text": "{\"count\": 0, \"orders\": []}"}]
+}
+
+// Validation failure (isError: true with structured recovery guidance)
+{
+  "isError": true,
+  "content": [{"type": "text", "text": "{\"category\": \"validation\", \"isRetryable\": false, \"action\": \"Provide customer_id matching CUST-<digits>.\"}"}]
+}
+```
+
+**What to check when parsing tool & MCP responses:**
+- **Casing boundary:** Check `result.isError` on MCP `CallToolResult`, and emit `is_error` (snake_case) when forwarding into a Messages API `tool_result` block.
+- **Empty set vs. failure:** Verify `isError` is `False` when `count == 0` so the model does not loop retrying an empty search.
+- **`tool_use_id` & `stop_reason`:** In multi-turn loops, match every `ToolUseBlock.id` to a `tool_result` before any `text` block, and continue looping until `stop_reason == "end_turn"`.
 
 *(Note: If you use the low-level `mcp` session API instead of `Client(transport)`, unpack the transport context manager and pass `(read_stream, write_stream)` into `ClientSession(read_stream, write_stream)`.)*
 

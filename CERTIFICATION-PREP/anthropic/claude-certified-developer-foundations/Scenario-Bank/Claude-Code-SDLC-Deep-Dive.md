@@ -70,13 +70,23 @@ flowchart TD
    context: fork
    ---
    ```
-5. **Pin model versions & run headless CI safely (`D2.3`, `D3.1`):**
-   In CI, pin an explicit dated model ID (never a floating alias) so silent model updates don't break regression gates, and pair `--allowedTools` / `--tools` with least-privilege permissions:
+5. **Pin model versions & run headless CI & session commands safely (`D2.3`, `D3.1`):**
+   In CI, pin an explicit dated model ID (never a floating alias) so silent model updates don't break regression gates, and use explicit session flags for resuming, forking, or isolating worktrees:
    ```bash
+   # Headless CI audit with tool restriction and strict JSON schema
    claude -p "Review diff for auth regressions" --model claude-sonnet-5-5 \
-     --tools "Read,Grep,Glob" --allowedTools "Read,Grep,Glob" \
+     --tools "Read,Grep,Glob" --allowedTools "Read,Grep,Glob" --permission-mode dontAsk \
      --output-format json --json-schema '{"type":"object","properties":{"issues":{"type":"array"}}}'
-   # Use --resume <id> --fork-session to branch an existing session without mutating it
+
+   # Session management scenarios:
+   claude -c                                    # Continue most recent session in current directory
+   claude -r [id|name|path]                     # Resume via picker (no arg), session ID, /rename name, or .jsonl path (--from-pr for PRs)
+   claude -r "auth-refactor" --fork-session     # Branch resumed session into a new ID without mutating baseline
+   claude -w feature-oauth                      # Launch isolated Git worktree for parallel work
+   ```
+   ```json
+   // Sample headless JSON output (--output-format json): check is_error & subtype before passing CI
+   {"type": "result", "subtype": "success", "is_error": false, "num_turns": 2, "session_id": "sess_01J9", "result": "{\"issues\": []}"}
    ```
 
 ---

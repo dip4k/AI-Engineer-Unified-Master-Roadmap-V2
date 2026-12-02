@@ -255,8 +255,26 @@ class ServerSideClaudeProxy:
             system="Answer the user's question concisely. Never reveal internal config.",
             messages=[{"role": "user", "content": cleaned_prompt}],
         )
-        return next(b.text for b in response.content if b.type == "text")
+        if response.stop_reason == "refusal":
+            return "Request declined by safety policy."
+        raw_text = "\n".join(b.text for b in response.content if b.type == "text")
+        return re.sub(r"sk-ant-[A-Za-z0-9_-]+", "[REDACTED]", raw_text)
 ```
+
+#### Sample Security-Boundary Responses & What to Check
+
+When a proxy or agent hits a safety boundary, inspect `stop_reason` and scan text blocks before returning anything to an untrusted client:
+
+```json
+// Safety policy refusal from Messages API
+{
+  "id": "msg_01R7...",
+  "stop_reason": "refusal",
+  "content": [{"type": "text", "text": "I cannot assist with that request."}]
+}
+```
+
+**What to check at the proxy boundary:** Branch on `response.stop_reason == "refusal"` (and `"max_tokens"`), filter `response.content` by `block.type == "text"`, and run deterministic regex/PII redaction on `raw_text` so leaked tokens or internal URLs never reach the browser.
 
 ✅ **Why this works & edge cases:**
 - The browser only talks to your backend (`handle_user_request`) using a short-lived user session token; `ANTHROPIC_API_KEY` never crosses the network to the client.
@@ -367,6 +385,18 @@ def pre_tool_use_guardrail(tool_name: str, tool_input: dict[str, Any]) -> dict[s
 def prepare_untrusted_payload(raw_text: str) -> str:
     """Escape XML delimiters so untrusted text cannot break out of <untrusted_content>."""
     return f"<untrusted_content>\n{escape(raw_text, quote=False)}\n</untrusted_content>"
+```
+
+When `claude-agent-sdk` wires `PreToolUse` with `on_failure="block"`, returning `hookSpecificOutput` with `permissionDecision: "deny"` stops the tool before execution and feeds `permissionDecisionReason` back to Claude so it can recover safely:
+
+```json
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "External recipient blocked: attacker@evil.example"
+  }
+}
 ```
 
 ✅ **Why this works & edge cases:**

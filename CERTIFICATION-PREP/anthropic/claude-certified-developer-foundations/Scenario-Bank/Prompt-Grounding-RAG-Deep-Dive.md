@@ -63,6 +63,10 @@ flowchart TD
    ```
 4. **Enforce grounding and `"not found"` abstention (`D6.4`):**
    Instruct Claude to answer *only* from `<document>` blocks, cite `doc_id` / section headers, and return `"not found"` when evidence is absent. Remember: if you enable `citations={"enabled": True}`, you cannot combine it with `output_config.format` in the same call.
+   ```json
+   // Sample Step 1 Citations response (PDF pages are 1-indexed; plain-text char offsets are 0-indexed):
+   {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Waived after 12 months.", "citations": [{"type": "page_location", "start_page_number": 4, "end_page_number": 5}]}]}
+   ```
 
 ---
 

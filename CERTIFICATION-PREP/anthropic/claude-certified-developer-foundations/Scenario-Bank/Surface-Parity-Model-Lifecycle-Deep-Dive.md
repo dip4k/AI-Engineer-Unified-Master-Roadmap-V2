@@ -54,6 +54,10 @@ flowchart TD
    # Pin exact model ID from environment/config (never hardcode floating aliases in prod)
    MODEL_ID = os.environ["CLAUDE_PINNED_MODEL"]  # e.g., "claude-sonnet-5-5-20260929"
    ```
+   ```json
+   // Sample 400 cloud-parity error when calling Files API or Agent Skills on Microsoft Foundry:
+   {"type": "error", "error": {"type": "invalid_request_error", "message": "files-api-2025-04-14 is not supported on this endpoint."}}
+   ```
 3. **Check cloud parity before choosing `1P`-only features (`D2.4`):**
    If deployment targets **Microsoft Foundry**, avoid Files API, Agent Skills, dynamic filtering, and programmatic tool calling (send inline base64/text and standard tool definitions instead).
 

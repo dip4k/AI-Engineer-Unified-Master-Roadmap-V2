@@ -383,6 +383,33 @@ if __name__ == "__main__":
     print(extract_invoice(sample))
 ```
 
+#### Sample Non-Streaming Response Message (`ParsedMessage`)
+
+When `client.messages.parse()` (or `client.messages.create()`) returns HTTP `200`, the response object contains the full block list, `stop_reason`, and `usage` telemetry:
+
+```json
+{
+  "id": "msg_01K4...",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-sonnet-5-5",
+  "stop_reason": "end_turn",
+  "content": [
+    {"type": "thinking", "thinking": "Vendor is Acme Cloud Inc., total is 1250.00, status is Pending PO.", "signature": "EqoBCkgI..."},
+    {"type": "text", "text": "{\"vendor\":\"Acme Cloud Inc.\",\"total_usd\":1250.0,\"requires_review\":true}"}
+  ],
+  "parsed_output": {"vendor": "Acme Cloud Inc.", "total_usd": 1250.0, "requires_review": true},
+  "usage": {
+    "input_tokens": 185,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 74
+  }
+}
+```
+
+Notice that `content[0]` is a `thinking` block, not `text`—this is why indexing `response.content[0].text` fails whenever adaptive thinking is enabled. Always verify `response.stop_reason == "end_turn"` before trusting `response.parsed_output`.
+
 ✅ **Why this works:** `.parse(output_format=InvoiceSummary)` merges `output_format` into `output_config["format"]` alongside `effort` under the hood, enforces the JSON schema via constrained decoding, and populates `.parsed_output` directly.
 ⚠️ **Edge case:** Do not enable Citations alongside structured outputs (`output_config={"format": ...}` or `output_format=`), or the API will return HTTP `400`.
 
@@ -464,6 +491,46 @@ def call_with_resilience(
 - Text is accumulated across all content blocks until `message_stop`, and `stop_reason` is captured from `message_delta`.
 - `400 BadRequestError`, `401`, `403`, and `enforced_spend_limit_reached` fail immediately without wasting quota or causing a retry storm.
 - Transient `429`, `529`, and timeouts back off exponentially with random jitter.
+
+#### Sample Full `SSE` Wire Sequence & Multi-Turn Parsing Checklist
+
+In streaming mode, **a full response is defined by reaching `message_stop` without a mid-stream `event: error`**, after collecting `stop_reason` from `message_delta`. Here is what arrives on the wire for a two-block (`thinking` + `text`) response:
+
+```text
+event: message_start
+data: {"type":"message_start","message":{"id":"msg_01S9","role":"assistant","usage":{"input_tokens":140}}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Checking retry rules..."}}
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}    <-- Block 0 ended; stream is NOT finished!
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Retry transient 429s with jitter."}}
+event: content_block_stop
+data: {"type":"content_block_stop","index":1}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":42}}
+
+event: message_stop
+data: {"type":"message_stop"}    <-- Terminal event: full response is complete
+```
+
+**What to check when parsing responses or managing a multi-turn session:**
+1. **Terminal boundary:** Never break on `content_block_stop`; require `message_stop` (and discard partial buffers if `event: error` arrives).
+2. **`stop_reason` branching:** Read `stop_reason` from `message_delta` (streaming) or `response.stop_reason` (non-streaming). Only `"end_turn"` means Claude finished normally; `"tool_use"` requires executing tools and sending a `user` turn with `tool_result` blocks, `"pause_turn"` requires replaying the assistant turn unchanged, and `"max_tokens"` signals truncation.
+3. **Multi-turn alternation & IDs:** Keep `messages` strictly alternating (`user -> assistant -> user`), preserve `ThinkingBlock` objects verbatim, and answer **every** `tool_use_id` in the immediate next `user` turn before any `text` block.
+4. **Full token accounting & `429` body inspection:** Sum `usage.input_tokens + cache_creation_input_tokens + cache_read_input_tokens`. On HTTP `429`, inspect `error.type`—retry `"rate_limit_error"` with jittered backoff, but **halt immediately** on `"enforced_spend_limit_reached"`:
+   ```json
+   // Retryable 429 vs. non-retryable 429 (halt & alert billing):
+   {"type": "error", "error": {"type": "rate_limit_error", "message": "Rate limit exceeded."}}
+   {"type": "error", "error": {"type": "enforced_spend_limit_reached", "message": "Spend limit reached."}}
+   ```
 
 *(For a pure-stdlib unit-testable `SSE` parser used by the repo's verification suite, see [`cert_diagnostics.py`](../cert_diagnostics.py) `parse_sse_stream`.)*
 

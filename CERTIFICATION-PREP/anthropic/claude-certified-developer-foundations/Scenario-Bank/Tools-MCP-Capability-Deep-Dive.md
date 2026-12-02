@@ -67,6 +67,10 @@ flowchart TD
 
    # Client connects via streamable_http_client("https://mcp.internal/mcp", http_client=oauth_httpx)
    ```
+   ```json
+   // Sample MCP CallToolResult: 0 hits = isError: false (camelCase in MCP; snake_case is_error in Messages API)
+   {"isError": false, "content": [{"type": "text", "text": "{\"count\": 0, \"matches\": []}"}]}
+   ```
 4. **Gate mutating tools, treat `ToolAnnotations` as untrusted, & use `tool_search` at scale (`D8.1`):**
    Keep read-only tools (`check_stock`) automatic, gate mutating tools (`reserve_inventory`, `delete_record`) behind human approval or a `PreToolUse` policy hook, and enable **`tool_search`** when exposing `45+` tools. Note that MCP **`ToolAnnotations`** (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) are **advisory UI/agent hints only**—never trust third-party annotations as a security boundary.
 

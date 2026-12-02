@@ -58,6 +58,10 @@ flowchart TD
    pass_at_k = any(trial.passed for trial in trials)   # Exploratory coding
    pass_hat_k = all(trial.passed for trial in trials)  # Production reliability
    ```
+   ```json
+   // Sample Tier 3 LLM-as-judge response: check stop_reason == "end_turn" & handle "UNKNOWN"
+   {"stop_reason": "end_turn", "content": [{"type": "text", "text": "{\"verdict\":\"FAIL\",\"reason\":\"Missing refund policy citation.\"}"}]}
+   ```
 4. **Isolate integration vs. model failures before upgrading models (`D4.2`, `D5.2`):**
    If a streaming UI renders blank responses (`break` on `content_block_stop`) or a model invents `tax_id` because the schema forbids `null`, upgrading from Haiku to Opus will not fix it. Always run your pinned golden set before and after any model release upgrade to catch silent behavior drift.
 

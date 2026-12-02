@@ -106,6 +106,20 @@ response = client.beta.messages.create(
 )
 ```
 
+When `clear_tool_uses_20250919` or compaction runs on a multi-turn session, inspect `response.context_management` (or `compaction` content blocks) and `response.stop_reason`, and always append `response.content` unchanged so any `ThinkingBlock` or compaction state stays intact across turns:
+
+```json
+{
+  "stop_reason": "end_turn",
+  "content": [{"type": "text", "text": "Summarized the 3 failing tests; order ORD-10492 ($149.99) remains pinned."}],
+  "context_management": {
+    "applied_edits": [
+      {"type": "clear_tool_uses_20250919", "cleared_tool_uses": 4, "cleared_input_tokens": 31200}
+    ]
+  }
+}
+```
+
 **Why valid is better:** `compact-2026-01-12` is API-incompatible with `clear_tool_uses_20250919` in the same request (`HTTP 400`); pairing pruning with `compact-2026-09-04` clears bloated tool payloads without triggering a server error.
 
 | Beta / Parameter | What It Means | Accepted Values & Compatibility |
@@ -327,6 +341,33 @@ def parse_defensively(raw_text: str) -> ClaimDecision:
 ✅ **Why this works & edge cases:**
 - `escape(raw_document, quote=False)` turns `</document>` inside user text into `&lt;/document&gt;`, preventing delimiter breakout.
 - `parse_defensively()` handles both ` ```json ` and plain ` ``` ` fences safely and converts any schema drift into a controlled `ValueError` rather than crashing downstream code silently.
+
+#### Sample Two-Step Citations Response & Parsing Check
+
+When running the two-step **Citations-then-JSON** pipeline (because `output_config.format` and Citations cannot share one call), Step 1 returns `TextBlock` items carrying a `citations` array before Step 2 extracts `ClaimDecision`:
+
+```json
+{
+  "stop_reason": "end_turn",
+  "content": [
+    {
+      "type": "text",
+      "text": "The termination fee is waived after 12 months.",
+      "citations": [
+        {
+          "type": "page_location",
+          "cited_text": "Section 4.2: Termination fees are waived after 12 months.",
+          "document_index": 0,
+          "start_page_number": 4,
+          "end_page_number": 5
+        }
+      ]
+    }
+  ]
+}
+```
+
+**What to check when parsing:** Verify `stop_reason == "end_turn"`, check `citations` coordinate types (`page_location` uses **1-indexed** `start_page_number`/`end_page_number` for PDFs, whereas `char_location` uses **0-indexed** `start_char_index`/`end_char_index` for plain text), and pass the grounded text into Step 2's `.parse(output_format=ClaimDecision)` or `parse_defensively()`.
 
 ### 5.3 TypeScript Parity (`@anthropic-ai/sdk`): `output_config.format` & Defensive Parsing
 

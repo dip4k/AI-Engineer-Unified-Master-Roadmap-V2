@@ -383,6 +383,36 @@ def query_with_layered_cache(policy_text: str, user_question: str) -> dict[str, 
     }
 ```
 
+#### Sample Cache Write vs. Cache Read `usage` Responses
+
+Compare `response.usage` across Turn 1 (cold cache write) and Turn 2 (warm cache hit) for the exact same `Tools -> System -> Messages` prefix:
+
+```json
+// Turn 1 (Cache Write): cache_creation_input_tokens > 0, cache_read_input_tokens == 0
+{
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 60,
+    "cache_creation_input_tokens": 1350,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 88
+  }
+}
+
+// Turn 2 (Cache Hit): cache_creation_input_tokens == 0, cache_read_input_tokens == 1350 (0.05x on Sonnet 5.5)
+{
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 64,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 1350,
+    "output_tokens": 79
+  }
+}
+```
+
+**What to check when parsing `usage`:** Sum `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` for total prompt size; if `cache_creation_input_tokens` and `cache_read_input_tokens` are both `0`, your prefix is below the model's minimum token floor (`512` on `5.5`) or your breakpoint sits after changing user text.
+
 ⚠️ **Edge cases:**
 - If `system` alone is under `512` tokens on `sonnet-5-5`, the first breakpoint will not activate unless `tools + system >= 512`. Combine `tools` and `system` or ensure the cumulative prefix before the first breakpoint meets the model's floor.
 - For multi-turn chat, move the second `cache_control` marker onto the latest stable message block on each turn (maximum 4 `cache_control` breakpoints per request).
@@ -421,6 +451,24 @@ def submit_cached_batch(policy_text: str, tickets: list[dict[str, str]]) -> str:
     batch = client.messages.batches.create(requests=requests)
     return batch.id
 ```
+
+When polling `client.messages.batches.retrieve(batch_id)` until `processing_status == "ended"`, each line in the downloaded JSONL results file has a `custom_id` and a `result` envelope:
+
+```json
+{
+  "custom_id": "tenant_a::ticket_101",
+  "result": {
+    "type": "succeeded",
+    "message": {
+      "stop_reason": "end_turn",
+      "content": [{"type": "text", "text": "billing"}],
+      "usage": {"input_tokens": 42, "cache_read_input_tokens": 1200, "output_tokens": 4}
+    }
+  }
+}
+```
+
+Check `result.type == "succeeded"` (handling `"errored"`, `"canceled"`, or `"expired"` separately) and verify `message.stop_reason == "end_turn"` before attributing `message.usage` to `custom_id`.
 
 For polyglot TypeScript services using `@anthropic-ai/sdk`, the exact same batch and adaptive-thinking structure applies:
 

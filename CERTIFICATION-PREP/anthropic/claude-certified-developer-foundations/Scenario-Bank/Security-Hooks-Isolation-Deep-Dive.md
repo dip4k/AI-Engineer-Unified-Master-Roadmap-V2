@@ -61,6 +61,10 @@ flowchart TD
    echo "Blocked: run python -m unittest before git push." >&2
    exit 2
    ```
+   ```json
+   // Agent SDK PreToolUse denial payload returned to Claude (paired with on_failure="block"):
+   {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Blocked: run python -m unittest before git push."}}
+   ```
 4. **Shape MCP responses, pin schemas, & isolate API keys (`D7.3`, `D8.1`):**
    Return only minimal actionable fields from MCP tools and pin third-party MCP tool-schema hashes. Never embed `ANTHROPIC_API_KEY` in mobile/browser clients (even Base64/XOR-obfuscated) or share `sk-ant-admin01-...` keys across microservices—route clients through an authenticated **server-side proxy** and use per-service, environment-isolated **workspace-scoped keys**.
 

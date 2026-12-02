@@ -60,6 +60,17 @@ flowchart TD
    )
    async with ClaudeSDKClient(options=options) as client:
        await client.query("Investigate us-east-1 timeout using read-only log_worker.")
+       async for msg in client.receive_response():
+           if isinstance(msg, AssistantMessage):
+               # Filter by block type (ThinkingBlock may appear at index 0)
+               texts = [b.text for b in msg.content if isinstance(b, TextBlock)]
+           elif isinstance(msg, ResultMessage):
+               # Terminal message constitutes the full response
+               assert not msg.is_error, msg.result
+   ```
+   ```python
+   # Sample ResultMessage yielded at completion (do not stop on first AssistantMessage):
+   ResultMessage(subtype="success", is_error=False, num_turns=3, session_id="sess_01J9...", result="Timeout traced to us-east-1 DB pool.")
    ```
 3. **Isolate noisy exploration in worker subagents (`D1.3`):**
    When an incident-triage agent reads 14 log files (`~112K` tokens) into its main `messages` array, attention on the user's original filter (`"us-east-1 only"`) collapses. Delegate file/log reading to a **read-only subagent** that returns a 200-token structured summary.

@@ -326,7 +326,13 @@ Use `query()` when you need a quick, stateless one-shot agent run without multi-
 
 ```python
 import asyncio
-from claude_agent_sdk import ClaudeAgentOptions, query
+from claude_agent_sdk import (
+    AssistantMessage,
+    ClaudeAgentOptions,
+    ResultMessage,
+    TextBlock,
+    query,
+)
 
 
 async def main() -> None:
@@ -335,16 +341,71 @@ async def main() -> None:
         max_turns=3,
         allowed_tools=["Read", "Glob"],
     )
+    final_result: str | None = None
     async for message in query(
         prompt="List the Python files in src/ and summarize the entry point.",
         options=options,
     ):
-        print(message)
+        if isinstance(message, AssistantMessage):
+            for block in message.content:
+                if isinstance(block, TextBlock):
+                    print(block.text)
+        elif isinstance(message, ResultMessage):
+            if message.is_error:
+                raise RuntimeError(f"Agent failed ({message.subtype}): {message.result}")
+            final_result = message.result
+            print(f"Done in {message.num_turns} turns (session={message.session_id})")
+
+    if final_result is None:
+        raise RuntimeError("Stream ended without a terminal ResultMessage.")
 
 
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+
+#### Sample SDK Response Sequence & What Constitutes a Full Response
+
+Even for a single prompt, `query()` yields a **sequence of typed messages** as the agent runs tools internally—not a single message. A response is **only complete when `ResultMessage` arrives** (stopping on the first `AssistantMessage` misses tool-execution turns and final synthesis):
+
+```python
+# 1. Session initialization metadata (first message)
+SystemMessage(subtype="init", data={"session_id": "sess_01J9...", "tools": ["Read", "Glob"]})
+
+# 2. Intermediate assistant turn requesting a tool (NOT the end of the response)
+AssistantMessage(
+    content=[
+        ThinkingBlock(thinking="I should list Python files in src/ first.", signature="EqoBCkgI..."),
+        ToolUseBlock(id="toolu_01A", name="Glob", input={"pattern": "src/**/*.py"}),
+    ]
+)
+
+# 3. SDK executes Glob and feeds the result back as a UserMessage
+UserMessage(
+    content=[ToolResultBlock(tool_use_id="toolu_01A", content="src/main.py\nsrc/config.py", is_error=False)]
+)
+
+# 4. Final assistant message after reading src/main.py
+AssistantMessage(
+    content=[TextBlock(text="Found 2 Python files. `src/main.py` initializes the FastAPI app.")]
+)
+
+# 5. Terminal ResultMessage (constitutes the full, completed agent response)
+ResultMessage(
+    subtype="success",
+    is_error=False,
+    num_turns=2,
+    session_id="sess_01J9...",
+    total_cost_usd=0.0042,
+    result="Found 2 Python files. `src/main.py` initializes the FastAPI app.",
+)
+```
+
+**What to check when parsing or running a multi-turn `claude-agent-sdk` session:**
+- **Wait for `ResultMessage`:** Treat `AssistantMessage` turns as intermediate progress; only `ResultMessage` confirms the loop finished and reports `is_error`, `subtype` (`"success"`, `"error_max_turns"`, `"error_max_budget_usd"`, `"error_during_execution"`), `num_turns`, `total_cost_usd`, and `session_id`.
+- **Filter blocks by class (`isinstance`):** Inside `AssistantMessage.content`, always check `isinstance(block, TextBlock)` or `isinstance(block, ToolUseBlock)` because `ThinkingBlock` often appears at index `0`.
+- **Save `session_id` for multi-turn resume/fork:** Capture `message.session_id` from `ResultMessage` (or `SystemMessage`) when you plan to continue with `ClaudeSDKClient` or `ClaudeAgentOptions(resume=session_id, fork_session=True)`.
+- **Quarantine untrusted reads with `AgentDefinition(tools=[])`:** Pass `agents={"reader": AgentDefinition(description="...", prompt="...", tools=[])}` in `ClaudeAgentOptions` when a subagent must summarize untrusted inputs with zero callable tools.
 
 ✅ **Why this works:** `query()` manages a single-turn async stream with an explicit read-only `allowed_tools` allowlist (`Read`, `Glob`) and a tight `max_turns=3` ceiling.
 ⚠️ **Edge case:** If you later need interactive follow-ups, custom in-process Python tools, or `PreToolUse`/`Stop` hooks, `query()` is the wrong primitive—upgrade to `ClaudeSDKClient`.
@@ -556,6 +617,46 @@ def run_raw_messages_loop(
 ```
 
 ✅ **Why this works:** Appending `resp.content` directly preserves every `ThinkingBlock` (`type="thinking"`, `signature`) byte-for-byte, preventing HTTP `400` signature errors, while `tool_results` are collected in order and returned in `snake_case` (`is_error: True` on failure).
+
+#### Sample Raw Messages API Responses & Multi-Turn Parsing Checklist
+
+In a raw Messages API loop, each `client.messages.create()` call returns **one `Message` object**. A multi-turn agent response is **not** finished until `resp.stop_reason == "end_turn"`:
+
+```json
+// Intermediate turn (stop_reason == "tool_use"): loop MUST continue
+{
+  "id": "msg_01X9...",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-sonnet-4-6",
+  "stop_reason": "tool_use",
+  "content": [
+    {"type": "thinking", "thinking": "I need to look up order ORD-104.", "signature": "EqoBCkgI..."},
+    {"type": "tool_use", "id": "toolu_01B7", "name": "lookup_order", "input": {"order_id": "ORD-104"}}
+  ],
+  "usage": {"input_tokens": 412, "output_tokens": 96}
+}
+
+// Final turn (stop_reason == "end_turn"): full response is ready
+{
+  "id": "msg_01XA...",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-sonnet-4-6",
+  "stop_reason": "end_turn",
+  "content": [
+    {"type": "thinking", "thinking": "Order ORD-104 is shipped.", "signature": "ErUBCkgI..."},
+    {"type": "text", "text": "Order ORD-104 has shipped and is scheduled for delivery tomorrow."}
+  ],
+  "usage": {"input_tokens": 580, "output_tokens": 64}
+}
+```
+
+**What to check on every turn in a raw multi-turn session:**
+1. **`resp.stop_reason`:** Branch on `"tool_use"`, `"pause_turn"`, `"end_turn"`, `"max_tokens"`, and `"refusal"`—never assume HTTP `200` means a complete answer.
+2. **Verbatim `ThinkingBlock` preservation:** Append `{"role": "assistant", "content": resp.content}` unchanged; modifying or dropping `signature` causes HTTP `400`.
+3. **1-to-1 `tool_use_id` matching:** Every `tool_use` block in `resp.content` must receive a matching `tool_result` block in the immediate next `user` turn **before** any `text` block, keeping strict `user -> assistant -> user` alternation.
+4. **Block-type filtering:** Extract text with `[b.text for b in resp.content if b.type == "text"]` instead of `resp.content[0].text`.
 
 > **Model note (`claude-sonnet-4-6` vs. `claude-sonnet-5-5`):** Example 3 pins `claude-sonnet-4-6` to show explicit `thinking={"type": "enabled", "budget_tokens": 1024}` history replay on Claude 4.x integrations; for new greenfield agents, prefer `claude-sonnet-5-5` (as in Examples 1–2), which enforces the same verbatim `ThinkingBlock` invariant.
 

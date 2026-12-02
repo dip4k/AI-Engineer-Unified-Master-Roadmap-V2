@@ -17,6 +17,12 @@ Use each case study below to practice spotting the **binding constraint**, recal
 > 10. [Indirect Prompt Injection, Hooks & Credential Security (`D1.2`, `D7.1`–`D7.3`, `D8.1`)](./Security-Hooks-Isolation-Deep-Dive.md)
 > 11. [Tools, MCP Servers & Capability Selection (`D8.1`–`D8.3`)](./Tools-MCP-Capability-Deep-Dive.md)
 
+### 📋 Quick Wire-Format & Session-Command Reference (`S01`–`S19`)
+When diagnosing a scenario trace or choosing an implementation fix, verify against these exact response and CLI contracts:
+- **Raw Messages API (`D1` / `D2` / `D8`):** A full response requires `HTTP 200` + `stop_reason == "end_turn"` (not `"max_tokens"`, `"tool_use"`, `"pause_turn"`, or `"refusal"`). Filter `response.content` by `block.type` (never `content[0].text`), replay `ThinkingBlock` signatures verbatim, and pair every `tool_use.id` with a `tool_result` (`is_error: false` on 0 search hits) in the next `user` turn. In `SSE` streaming, only **`message_stop`** ends the stream and **`message_delta`** carries `stop_reason`.
+- **`claude-agent-sdk` (`D1` / `D7`):** `query()` and `ClaudeSDKClient.receive_response()` stream `SystemMessage` -> `AssistantMessage` -> `UserMessage` -> **`ResultMessage`** (check `not msg.is_error`, `msg.num_turns`, `msg.session_id`, `msg.result`). `PreToolUse` hooks return `hookSpecificOutput.permissionDecision` (`"deny"`/`"allow"`/`"ask"`/`"defer"`), whereas `Stop` hooks return `{"decision": "block", "reason": "..."}`.
+- **Claude Code Session & CI Commands (`D3`):** `claude -c` (`--continue`) resumes the latest session in cwd; `claude -r [id|name|path]` (`--resume`) opens the picker or resumes by ID, `/rename` name, or `.jsonl` path (`--from-pr <num|url>` for PRs; add `--fork-session` to branch without mutating the original); `claude -w <name>` (`--worktree`) isolates parallel branches; `/clear` resets for an unrelated task vs. `/compact` for the same long task; `claude -p "..." --bare --permission-mode dontAsk --output-format json` emits `{"type": "result", "subtype": "success", "is_error": false, "session_id": "..."}`.
+
 ---
 
 ## Domain 1: Agents and Workflows (`S01`–`S04`)

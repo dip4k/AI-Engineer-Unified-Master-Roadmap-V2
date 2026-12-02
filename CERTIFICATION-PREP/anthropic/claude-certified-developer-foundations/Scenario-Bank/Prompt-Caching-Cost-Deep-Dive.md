@@ -70,6 +70,10 @@ flowchart TD
        messages=[{"role": "user", "content": dynamic_user_query}],
    )
    ```
+   ```json
+   // Sample Turn 2 cache-hit usage: sum all 3 input counters; verify cache_read_input_tokens > 0
+   {"stop_reason": "end_turn", "usage": {"input_tokens": 64, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1800, "output_tokens": 79}}
+   ```
 
 ### Worked Cost Trace: 100 Requests (`1,800` Static + `200` Dynamic Tokens)
 

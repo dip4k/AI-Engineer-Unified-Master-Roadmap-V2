@@ -59,6 +59,13 @@ flowchart TD
        elif event.type == "message_stop":
            break
    ```
+   ```text
+   // Sample SSE wire sequence: only message_stop ends the response
+   event: content_block_stop   data: {"type":"content_block_stop","index":0}          <-- thinking block ended (keep reading!)
+   event: content_block_delta  data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"..."}}
+   event: message_delta        data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":42}}
+   event: message_stop         data: {"type":"message_stop"}                          <-- terminal event
+   ```
 2. **Never parse partial JSON after mid-stream `event: error`:**
    If a stream emits `event: error` (`overloaded_error`, `529`) and never sends `message_stop`, discard the partial buffer, log `request-id`, and retry with exponential backoff + jitter.
 3. **Distinguish `429` causes before retrying:**

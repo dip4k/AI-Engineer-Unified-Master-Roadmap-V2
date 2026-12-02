@@ -30,7 +30,7 @@ Real `CCDV-F` questions rarely test whether you recognize a feature name—they 
 | **`settings.json` Override vs. `CLAUDE.md` Concatenation** | `settings.json` resolves by **strict override** (`Enterprise Managed Policy > CLI Flags > .claude/settings.local.json > .claude/settings.json > ~/.claude/settings.json`, where `deny > ask > allow`), whereas `CLAUDE.md` **concatenates** instructions across levels. |
 | **`--allowedTools` vs. `--tools` (CLI)** | `--allowedTools` pre-approves matching tools without prompting, while `--tools` restricts which built-in tools exist in the session at all. |
 | **`dontAsk` vs. `bypassPermissions`** | `dontAsk` auto-denies any tool not explicitly allowlisted (making it safe for Continuous Integration (`CI`)), whereas `bypassPermissions` skips all prompts and should only run inside ephemeral isolated sandboxes. |
-| **`/compact` vs. `/clear` (and `--fork-session`)** | Use `/compact` to summarize older turns in the **same** task, and use `/clear` to wipe history when switching to an **unrelated** task. Use `--resume <id> --fork-session` to branch a session without mutating the original history. |
+| **`/compact` vs. `/clear` (and `--fork-session`)** | Use `/compact` to summarize older turns in the **same** task, and use `/clear` to wipe history when switching to an **unrelated** task. Use `--resume <id\|name\|path> --fork-session` to branch a session without mutating the original history (`--resume` accepts no arg for picker, session ID, `/rename` name, or `.jsonl` path; `--from-pr` filters by PR). |
 | **`.claude/rules/*.md` vs. `SKILL.md` vs. Plugin** | `.claude/rules/*.md` (`paths:` globs) auto-loads only for matching file paths, `SKILL.md` (`context: fork`) is a lazy-loaded procedural workflow, and a **Plugin** (`.claude-plugin/plugin.json`) packages Skills, Hooks, Commands, and `.mcp.json` for multi-team distribution. |
 
 ### Domain 4: Eval, Testing & Debugging (`10%`)
@@ -121,3 +121,15 @@ If an option contains any of these phrases, cross it out right away:
 | **D6** | Strict JSON + span Citations API | Pass `output_config.format` + `citations=True` together | These features are incompatible in one request (**`HTTP 400`**). | Use a **2-step pipeline**: cite first, then extract JSON. |
 | **D7** | Summarizing untrusted URLs safely | Disable URLs, or warn in `system` prompt | Disabling breaks the product, and prompt warnings can be bypassed. | Use a **tool-less quarantine subagent**, `html.escape`, and `PreToolUse`. |
 | **D8** | Shared inventory REST API across 3 apps | Local `stdio` `FastMCP` or `SKILL.md` | `FastMCP` is legacy `1.x`, `stdio` is local-only, and Skills lack live I/O. | Deploy a shared **`MCPServer`** over **Streamable HTTP** with OAuth 2.1 and `Origin` checks. |
+
+---
+
+## 5. Wire-Format & Response-Shape Quick Diffs
+
+| Shape / Boundary | Correct Form (`CCDV-F v1.1`) | Common Bug / Distractor |
+|---|---|---|
+| **SDK Stream Completion (`D1`)** | Wait for **`ResultMessage`** (`is_error`, `num_turns`, `result`, `session_id`). | Exiting on the first `AssistantMessage` or indexing `content[0].text`. |
+| **Streaming `SSE` (`D2`)** | Loop until **`message_stop`**; read `stop_reason` from **`message_delta`**. | Breaking on `content_block_stop` (drops `text` after `thinking` block `0`). |
+| **Hook Return Schemas (`D1`)** | `PreToolUse` -> `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", ...}}` · `Stop` -> `{"decision": "block", "reason": "..."}`. | Returning `{"decision": "block"}` from `PreToolUse`. |
+| **Tool Error Flag (`D8`)** | MCP `CallToolResult` -> **`isError`** (camelCase) · Messages API `tool_result` -> **`is_error`** (snake_case); `0` hits = `false` in both. | Mixing `isError`/`is_error` or returning `true` on `0` search hits. |
+| **Citations Offsets (`D6`)** | PDF -> **`page_location`** (**1-indexed** `start_page_number`) · Plain text -> **`char_location`** (**0-indexed** `start_char_index`). | Treating PDF page numbers as 0-indexed or combining Citations with `output_config.format` (`HTTP 400`). |

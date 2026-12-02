@@ -72,6 +72,17 @@ flowchart TD
    messages.append({"role": "assistant", "content": assistant_msg.content})
    messages.append({"role": "user", "content": tool_results})
    ```
+   ```json
+   // Sample assistant response requiring parallel tool execution (loop MUST continue):
+   {
+     "stop_reason": "tool_use",
+     "content": [
+       {"type": "tool_use", "id": "toolu_1", "name": "lookup_order", "input": {"order_id": "ORD-101"}},
+       {"type": "tool_use", "id": "toolu_2", "name": "get_policy", "input": {"topic": "refund"}}
+     ]
+   }
+   ```
+   *What to check on every turn:* `assistant_msg.stop_reason` (`"end_turn"` vs. `"tool_use"` vs. `"max_tokens"` vs. `"refusal"`), verbatim `ThinkingBlock` preservation in `assistant_msg.content`, and 1-to-1 `tool_use_id` matching (`toolu_1` and `toolu_2`) in the next `user` turn before any `text` block.
 3. **Design clean human-escalation boundaries (`D1.1`, `D8.1`):**
    For customer support or financial ops, keep read-only lookups automatic (`lookup_order`), gate mutating/high-value actions (`issue_refund` `> $500`) behind `PreToolUse` approval, and escalate unresolvable cases with a structured handoff (`ticket_id`, `customer_id`, `reason`, `attempted_tools`).
 

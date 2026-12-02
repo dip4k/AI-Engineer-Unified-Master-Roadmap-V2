@@ -89,6 +89,10 @@ flowchart TD
    if abs(delta) >= 0.02:
        retry_prompt = f"Doc:\n{doc_text}\nBad JSON:\n{raw_json}\nFix delta: {delta:.2f}"
    ```
+   ```json
+   // Sample .parse() / output_config.format response: verify stop_reason == "end_turn" before reading parsed_output
+   {"stop_reason": "end_turn", "content": [{"type": "thinking", "thinking": "..."}, {"type": "text", "text": "{\"vendor\":\"Acme\",\"tax_id\":null}"}], "parsed_output": {"vendor": "Acme", "tax_id": null}}
+   ```
 
 ### Worked Trace: 50,000-Invoice Overnight Backlog vs. Live `ZDR` Intake
 

@@ -323,6 +323,29 @@ if __name__ == "__main__":
 - If a judge flips its preference from `"A"` to `"B"` when the presentation order is swapped, `debiased_pairwise_winner` returns `"TIE"` instead of letting position bias corrupt your benchmark.
 - ⚠️ **Edge case:** Pin the exact judge model snapshot in `CI` so a silent alias update cannot shift κ over time.
 
+#### Sample Calibrated Judge Response & What to Check When Parsing
+
+When your Tier 3 judge runs via `output_config.format` (with an `"UNKNOWN"` escape hatch for under-specified transcripts), inspect the full `Message` response before recording a verdict:
+
+```json
+{
+  "id": "msg_01J4...",
+  "model": "claude-haiku-4-5-20251001",
+  "stop_reason": "end_turn",
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"verdict\": \"FAIL\", \"dimension\": \"groundedness\", \"reason\": \"Claimed refund approved, but retrieved_chunks is empty.\"}"
+    }
+  ]
+}
+```
+
+**What to check when parsing judge responses:**
+- **Verify `stop_reason == "end_turn"`:** If `stop_reason == "max_tokens"`, the judge JSON is truncated—raise `max_tokens` rather than counting it as `"FAIL"`.
+- **Filter by `block.type == "text"`:** Never index `content[0].text` blindly when thinking is enabled on the judge model.
+- **Handle `"UNKNOWN"` explicitly:** Route `"UNKNOWN"` verdicts to human review or flag missing trace context instead of coercing them into `"PASS"` or `"FAIL"`.
+
 ### Example 3: Precision, Recall, and F1 for Guardrail & Classifier Evals
 
 Use Python 3.12+ to evaluate a policy guardrail or classifier against human-labeled ground truth so false positives and false negatives are tracked explicitly:

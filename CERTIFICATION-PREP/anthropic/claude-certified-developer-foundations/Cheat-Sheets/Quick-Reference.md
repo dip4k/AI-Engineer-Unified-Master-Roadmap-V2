@@ -92,3 +92,70 @@
 > 3. ❌ *"Train an ML classifier to route tools"* or *"Merge `get_customer` and `lookup_order`"* → Fix **tool descriptions + formats + examples** first.
 > 4. ❌ *"Return `[]` when an API times out"* or *"Mark 0 search results as `isError: true`"* → Timeouts need **`isError: true`**; 0 hits = **`isError: false`**.
 > 5. ❌ *"Use Batch API `custom_id` for live CRM lookups"* or *"Re-run all 50K items on 20 failures"* → Pre-fetch data; re-submit **only failed `custom_id`s**.
+
+---
+
+## 💻 9. High-Yield Code, Response & CLI Patterns (`D1`–`D8`)
+
+### A. Messages API Response, `SSE` Terminal Check & Token Accounting (`D2`, `D5`)
+```python
+# Non-streaming: branch on stop_reason and filter blocks by type (never content[0].text)
+if response.stop_reason == "tool_use":
+    calls = [b for b in response.content if b.type == "tool_use"]
+elif response.stop_reason == "end_turn":
+    text = "".join(b.text for b in response.content if b.type == "text")
+
+# Pre-flight token count (zero inference cost) & full usage accounting
+pre_tokens = client.messages.count_tokens(model="claude-sonnet-5-5", messages=messages).input_tokens
+total_in = (
+    response.usage.input_tokens
+    + (response.usage.cache_creation_input_tokens or 0)
+    + (response.usage.cache_read_input_tokens or 0)
+)
+# tool_choice modes: "auto" | "none" | "any" | {"type": "tool", "name": "..."}
+# (with thinking enabled, ONLY "auto" or "none" is valid; add "disable_parallel_tool_use": True for <=1 call/turn)
+```
+- **What constitutes a full response:** HTTP `200` + `stop_reason == "end_turn"` (non-streaming), or reaching **`message_stop`** without a mid-stream `event: error` while capturing `stop_reason` from **`message_delta`** (streaming).
+- **`429` error body check:** Retry `error.type == "rate_limit_error"` with jitter; **never** retry `"enforced_spend_limit_reached"`.
+
+### B. `claude-agent-sdk` Stream, Subagent & Hook Return Shapes (`D1`, `D7`)
+```python
+# Full response = terminal ResultMessage (do not stop on first AssistantMessage)
+# Subtypes: "success" | "error_max_turns" | "error_max_budget_usd" | "error_during_execution"
+async for msg in client.receive_response():
+    if isinstance(msg, AssistantMessage):
+        texts = [b.text for b in msg.content if isinstance(b, TextBlock)]
+    elif isinstance(msg, ResultMessage):
+        assert not msg.is_error and msg.subtype == "success", msg.result
+
+# Tool-less quarantine subagent vs. PreToolUse/Stop hook return shapes:
+quarantine = AgentDefinition(description="...", prompt="...", tools=[])
+# PreToolUse (use on_failure="block" on HookMatcher):
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "..."}}
+# Stop:
+{"decision": "block", "reason": "Run unit tests before finishing."}
+```
+
+### C. Claude Code Session, MCP & Headless `CI` Commands (`D3`)
+```bash
+claude -c                                    # Continue most recent session in current directory
+claude -r [id|name|path]                     # Resume via picker (no arg), session ID, /rename name, or .jsonl path (--from-pr for PRs)
+claude -r "auth-refactor" --fork-session     # Branch resumed session into new ID without mutating original
+claude -w feature-oauth                      # Isolated Git worktree for parallel editing
+claude mcp add --scope project orders -- uv run orders_mcp.py   # Writes ./.mcp.json (--scope user/local writes ~/.claude.json)
+claude -p "Audit diff" --bare --tools "Read,Grep" --allowedTools "Read,Grep" --permission-mode dontAsk --output-format json
+claude -p "Stream audit" --permission-mode dontAsk --output-format stream-json --verbose  # --verbose required with -p + stream-json
+# JSON output fields to check: {"type":"result","subtype":"success","is_error":false,"session_id":"..."}
+```
+- **Interactive commands:** `/clear` (new unrelated task) · `/compact` (summarize same long task) · `/rename <name>` · `/context`, `/cost`, `/permissions`, `/mcp`.
+
+### D. MCP `CallToolResult`, `tool_search` & Context Betas (`D6`, `D8`)
+```python
+# MCP CallToolResult (camelCase isError) vs. Messages API tool_result (snake_case is_error); 0 hits = false
+{"isError": False, "content": [{"type": "text", "text": "{\"count\": 0, \"orders\": []}"}]}
+{"type": "tool_result", "tool_use_id": "toolu_01N8", "is_error": False, "content": "{\"count\": 0}"}
+
+# Large tool catalog (45+ tools): defer specialist schemas & keep >= 1 core tool non-deferred
+tools = [{"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"}, core_tool, {**spec_tool, "defer_loading": True}]
+# Test local MCP server interactively: npx @modelcontextprotocol/inspector
+```
