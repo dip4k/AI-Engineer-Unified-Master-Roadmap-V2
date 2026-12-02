@@ -96,9 +96,9 @@ When an agent runs `k` independent trials on a task:
 ### 4.2 LLM-as-Judge Engineering (`D5.2`)
 
 #### Why Raw Percent Agreement Fails
-Suppose two raters (a human expert and an LLM judge) label 100 responses as `PASS` or `FAIL`, and 90% of responses in the dataset are `PASS`. Even a broken judge that blindly outputs `PASS` for every item achieves **90% raw agreement**. **Cohen's kappa ($\kappa$)** corrects for chance agreement:
+Suppose two raters (a human expert and an LLM judge) label 100 responses as `PASS` or `FAIL`, and 90% of responses in the dataset are `PASS`. Even a broken judge that blindly outputs `PASS` for every item achieves **90% raw agreement**. **Cohen's kappa (κ)** corrects for chance agreement:
 $$\kappa = \frac{p_o - p_e}{1 - p_e}$$
-where $p_o$ is observed agreement and $p_e$ is expected agreement by chance. A commonly used gating bar in practice (and in `cert_diagnostics.py`) is $\kappa \ge 0.70$ before granting `CI/CD` release-gating authority.
+where `p_o` is observed agreement and `p_e` is expected agreement by chance. A commonly used gating bar in practice (and in `cert_diagnostics.py`) is `κ >= 0.70` before granting `CI/CD` release-gating authority.
 
 #### Systematic Judge Biases and How to Mitigate Them
 1. **Position Bias:** Pairwise judges systematically prefer whichever candidate sits in Slot 1 (or Slot 2). *Mitigation:* Run every comparison in **both forward `(A, B)` and swapped `(B, A)` order** (or randomize slot order across runs). Measure **first-slot win rate** and **position flip rate** (how often the judge picks a different winner when swapped). If first-slot skew exceeds tolerance (e.g., `> 15%` from `50%`), withhold gating authority.
@@ -174,7 +174,7 @@ for finding in report.findings:
 ```
 
 **Why this works & edge cases:**
-- In `samples`, the judge picked Slot 1 (`"A"` in forward order, `"B"` in swapped order) on `item-3`, revealing position sensitivity. On small samples (`n < 30`), confidence intervals on $\kappa$ are wide; in production, calibrate on at least `100–200` stratified human-labeled pairs and reject any judge with `gate_authorized=False`.
+- In `samples`, the judge picked Slot 1 (`"A"` in forward order, `"B"` in swapped order) on `item-3`, revealing position sensitivity. On small samples (`n < 30`), confidence intervals on κ are wide; in production, calibrate on at least `100–200` stratified human-labeled pairs and reject any judge with `gate_authorized=False`.
 - Notice that `pass^5 = 0.84^5 = 0.418`: even an 84% single-trial agent fails **nearly 60% of 5-step workflows**.
 
 ---
@@ -309,10 +309,10 @@ def evaluate_online_event(event: LiveTraceEvent) -> tuple[bool, str]:
 
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
-| `CI/CD` judge approves broken prompts; users complain of regressions | Position bias, uncalibrated rubric, or low $\kappa$ | Forward `(A, B)` vs. swapped `(B, A)` win rates; $\kappa$ on human set | Uncalibrated judge with high slot-1 skew or chance-level agreement | Swap pairs `(A, B)` & `(B, A)`, anchor rubric, withhold gating until $\kappa \ge 0.70$ | Increasing judge `max_tokens` or temperature instead of calibrating against human labels |
+| `CI/CD` judge approves broken prompts; users complain of regressions | Position bias, uncalibrated rubric, or low κ | Forward `(A, B)` vs. swapped `(B, A)` win rates; κ on human set | Uncalibrated judge with high slot-1 skew or chance-level agreement | Swap pairs `(A, B)` & `(B, A)`, anchor rubric, withhold gating until `κ >= 0.70` | Increasing judge `max_tokens` or temperature instead of calibrating against human labels |
 | Golden set scores `99%` while production CSAT drops | Suite saturation, prompt overfitting/contamination, or coverage gap | Age of golden items; overlap with few-shot examples; prod failure cohorts | Eval suite no longer reflects production difficulty or distribution | Separate regression vs. capability suites; ingest prod failures into held-out set | Lowering the pass threshold or removing failing production cohorts as "outliers" |
 | End-to-end `RAG` score drops from `0.85` to `0.60` after chunking change | Retriever miss (`Recall@K` drop) or generator ignoring context | `ranx` `Recall@K`/`nDCG@K` vs. `ragas` `Faithfulness` | Stage-isolated failure (e.g., retriever missing key chunks vs. hallucination) | Score retrieval and generation independently before tuning prompts or embeddings | Rewriting the system prompt when `Recall@K` actually dropped |
-| Agent passes `pass@5 = 0.95` in evals but fails half of live runs | High per-step variance (`pass^k` collapse) | Single-trial success rate $p$ and `pass^k = p^k` across $k$ trials | Workflow requires `all-k` consistency (`pass^k`), not `any-1` (`pass@k`) | Stabilize tool schemas, reduce stochastic steps to code, gate on `pass^k` | Reporting `pass@5` to justify an unattended autonomous rollout |
+| Agent passes `pass@5 = 0.95` in evals but fails half of live runs | High per-step variance (`pass^k` collapse) | Single-trial success rate `p` and `pass^k = p^k` across `k` trials | Workflow requires `all-k` consistency (`pass^k`), not `any-1` (`pass@k`) | Stabilize tool schemas, reduce stochastic steps to code, gate on `pass^k` | Reporting `pass@5` to justify an unattended autonomous rollout |
 | Online `A/B` test shows `2%` higher thumbs-up, but extraction pipeline errors spike | Generic helpfulness metric masks structured-output or tool failures | Schema validation logs, `tool_error_rate`, task-stratified cohorts | Wrong online metric matched to an extraction/agentic workload | Track schema validity & field `F1` for extraction; `tool_error_rate` for agents | Using one universal "helpfulness" LLM judge for every production endpoint |
 
 ---
@@ -323,7 +323,7 @@ def evaluate_online_event(event: LiveTraceEvent) -> tuple[bool, str]:
 |---|---|---|---|---|
 | **Regression Suite** | **Capability Suite** | Regression blocks `CI/CD` (~100% pass); capability tracks frontier progress (40%–80%) | Scenario asks whether a hard 55% benchmark should block routine hotfixes | **Regression = Guardrail; Capability = Compass** |
 | **`pass@k`** | **`pass^k`** | `pass@k` = at least 1 of `k` succeeds; `pass^k` = all `k` trials succeed | Scenario contrasts exploration/coding vs. unattended production reliability | **`@` = At least one; `^` = Power (all `k`)** |
-| **Raw Percent Agreement** | **Cohen's Kappa ($\kappa$)** | Raw agreement ignores chance agreement on imbalanced labels; $\kappa$ corrects for it | Scenario shows `90%` agreement on a `90% PASS` dataset | **Kappa kills the "always say PASS" cheat** |
+| **Raw Percent Agreement** | **Cohen's Kappa (κ)** | Raw agreement ignores chance agreement on imbalanced labels; κ corrects for it | Scenario shows `90%` agreement on a `90% PASS` dataset | **Kappa kills the "always say PASS" cheat** |
 | **Position Bias** | **Judge Drift** | Position bias = slot-order preference on one judge; drift = score shift across judge model versions | Swap `(A, B)`/`(B, A)` -> position bias; upgrade `sonnet-4-6` -> `sonnet-5-5` -> drift | **Order = Position; Version = Drift** |
 | **Contamination** | **Saturation** | Contamination = tuning on or leaking test items; saturation = suite is too easy (~99%) to differentiate models | Engineers inspecting failed golden items to write few-shot fixes = contamination | **Contamination = Cheating; Saturation = Outgrown** |
 
@@ -348,7 +348,7 @@ Explain to a staff engineer in 3 sentences why a `99%` golden-set pass rate is o
 ---
 
 ### Active Recall Answer Key
-1. **A1:** **No.** When `88%` of labels are `PASS`, a trivial judge that always outputs `PASS` gets `88%` raw agreement ($\kappa = 0.0$). Compute **Cohen's kappa** and check forward/swapped `(A, B)`/`(B, A)` position skew before granting gating authority.
+1. **A1:** **No.** When `88%` of labels are `PASS`, a trivial judge that always outputs `PASS` gets `88%` raw agreement (`κ = 0.0`). Compute **Cohen's kappa** and check forward/swapped `(A, B)`/`(B, A)` position skew before granting gating authority.
 2. **A2:** Measure **retrieval** with `Recall@K` / `nDCG@K` (e.g., via `ranx`) and **generation grounding** with `ragas` `Faithfulness` (unsupported-claim rate).
 3. **A3:** **Re-calibrate the judge** against your human-labeled golden set. Upgrading a judge model introduces **judge drift** across versions.
 4. **A4:** **No.** Unattended production workflows require `pass^k` reliability (`all k` succeed), not `pass@k` (`at least 1` succeeds).
@@ -373,6 +373,6 @@ Explain to a staff engineer in 3 sentences why a `99%` golden-set pass rate is o
 |---|---|---|
 | `CCDV-P` Domain 5 weight (`12%`) and 3 named skills (`v1.0`) | **Official requirement** | [CCDV-P Exam Guide PDF](../../official-guides/Claude_Certified_Developer-Professional_Exam_Guide.pdf) (`SRC-024`) |
 | Agent evaluation taxonomy (`Task`/`Trial`/`Transcript`/`Outcome`/`Grader`), capability vs. regression evals | **Officially documented behavior** | [Anthropic: Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) (`SRC-022`) |
-| `pass^k` vs. `pass@k` ($\tau$-bench) and LLM judge position/verbosity/self-enhancement biases (MT-Bench) | **Officially documented behavior** / **Research standard** | [MT-Bench (`arXiv:2306.05685`)](https://arxiv.org/abs/2306.05685) (`SRC-053`) |
+| `pass^k` vs. `pass@k` (τ-bench) and LLM judge position/verbosity/self-enhancement biases (MT-Bench) | **Officially documented behavior** / **Research standard** | [MT-Bench (`arXiv:2306.05685`)](https://arxiv.org/abs/2306.05685) (`SRC-053`) |
 | `ragas>=0.4.0` (`ragas.metrics.collections`, `llm_factory`, `await scorer.ascore(...)` -> `.value`) and `ranx` IR metrics | **Officially documented behavior** | [Ragas Documentation](https://docs.ragas.io/) (`SRC-045`) |
 | Cohen's kappa gate (`>= 0.70`) and slot-1 skew tolerance (`<= 15%`) | **Engineering best practice** | [`cert_diagnostics.py`](../cert_diagnostics.py) |

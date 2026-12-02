@@ -37,7 +37,7 @@ If you have studied `Claude Certified Architect (CCAR)` / Architect Foundations,
 
 The developer exam goes deeper into **hands-on evaluation engineering and trace diagnosis**, where architects typically need extra practice:
 
-- **LLM-as-judge calibration:** Measuring how reliably an automated judge agrees with human reviewers—using **Cohen's kappa ($\kappa \ge 0.70$)** to account for agreement that could happen by chance—while mitigating position, verbosity, and self-preference biases and pinning judge model snapshots.
+- **LLM-as-judge calibration:** Measuring how reliably an automated judge agrees with human reviewers—using **Cohen's kappa (`κ >= 0.70`)** to account for agreement that could happen by chance—while mitigating position, verbosity, and self-preference biases and pinning judge model snapshots.
 - **Statistical interpretation:** Distinguishing `pass@k` from `pass^k`, avoiding misleading average scores across heterogeneous tasks, and computing **`Precision`, `Recall`, and `F1`** for classification, retrieval, and guardrail triggers.
 - **Regression testing & release gates:** Separating near-`100%` regression suites from lower-pass-rate capability evals so a model upgrade with a higher average cannot silently break critical production cases.
 - **Layer isolation in traces:** Systematically separating **integration-layer defects** (empty `retrieved_chunks`, broken Access Control List (`ACL`) filters, `stop_reason == "max_tokens"`, dropped `tool_result` turns) from **model-output defects** before rewriting prompts.
@@ -96,11 +96,11 @@ Every evaluation suite should map a plain-English business requirement into thre
    - **Regression evals:** Curated production edge cases the system *already* handles; target pass rate must stay near **`100%`** on every `PR` to catch silent regressions.
    - **Capability evals:** Harder stretch tasks where current pass rates are lower (for example, `60%–80%`), used to measure headroom when testing a new prompt strategy or model upgrade. Never lower your regression gate to accommodate capability stretch tasks.
 3. **Tier 3 — Calibrated LLM-as-Judge:**
-   For open-ended quality (tone, completeness, groundedness), an LLM judge scores outputs against an explicit rubric. **Never trust an uncalibrated judge.** Before calibrating the judge, first check **human-vs-human inter-rater agreement** on your golden set—if human reviewers disagree, the rubric itself is ambiguous and must be clarified first. Next, **isolate evaluation dimensions** into separate focused rubrics (scoring groundedness separately from tone and formatting so strong prose cannot mask a factual error), and provide an **`"Unknown"` escape hatch** when the transcript or source context lacks enough evidence for a confident `PASS`/`FAIL`. Finally, measure judge-to-human agreement using **Cohen's kappa ($\kappa$)** (targeting substantial agreement, typically $\kappa \ge 0.7$–$0.8$) and guard against four classic judge failure modes:
+   For open-ended quality (tone, completeness, groundedness), an LLM judge scores outputs against an explicit rubric. **Never trust an uncalibrated judge.** Before calibrating the judge, first check **human-vs-human inter-rater agreement** on your golden set—if human reviewers disagree, the rubric itself is ambiguous and must be clarified first. Next, **isolate evaluation dimensions** into separate focused rubrics (scoring groundedness separately from tone and formatting so strong prose cannot mask a factual error), and provide an **`"Unknown"` escape hatch** when the transcript or source context lacks enough evidence for a confident `PASS`/`FAIL`. Finally, measure judge-to-human agreement using **Cohen's kappa (κ)** (targeting substantial agreement, typically `κ >= 0.7`–`0.8`) and guard against four classic judge failure modes:
    - **Position bias:** Judge prefers whichever answer appears first (mitigate by swapping A/B order across two passes and requiring agreement or averaging).
    - **Verbosity bias:** Judge rewards longer answers over concise, accurate ones (mitigate with explicit conciseness criteria in the rubric).
    - **Self-preference bias:** Judge rates outputs from its own model family higher (mitigate by using an independent judge model or blinded scoring).
-   - **Judge drift:** Judge scores shift silently when a moving judge model alias updates (mitigate by **pinning the judge model snapshot** and re-checking $\kappa$ periodically).
+   - **Judge drift:** Judge scores shift silently when a moving judge model alias updates (mitigate by **pinning the judge model snapshot** and re-checking κ periodically).
 
 #### Core Agent Evaluation Taxonomy
 
@@ -117,7 +117,7 @@ When evaluating multi-step agents, keep these five terms distinct so you know wh
 For the full taxonomy and grading patterns, see [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents).
 
 #### Consistency Metrics: `pass@k` vs. `pass^k`
-Suppose a single trial succeeds with probability $p = 0.80$ across $k = 5$ independent runs:
+Suppose a single trial succeeds with probability `p = 0.80` across `k = 5` independent runs:
 
 | Metric | Formula | Value ($p=0.80, k=5$) | When to Use |
 |---|---|---|---|
@@ -145,7 +145,7 @@ When building a fresh-instance LLM-as-judge or golden-set regression harness, st
 | `pass@k` | Probability that at least 1 of `k` independent runs succeeds. | `float` in `[0.0, 1.0]`; used for exploratory coding where a human picks the winner. |
 | `pass^k` | Probability that all `k` independent runs succeed. | `float` in `[0.0, 1.0]`; required for automated production workflows. |
 | `verdict` (Judge) | Per-dimension rubric outcome (graded separately for groundedness vs. tone). | `"PASS"`, `"FAIL"`, or `"Unknown"` (use `"Unknown"` when context is missing). |
-| `cohens_kappa` ($\kappa$) | Chance-corrected agreement between LLM judge and human labels. | `float` in `[-1.0, 1.0]`; target **$\kappa \ge 0.7$** before trusting automated judge scores. |
+| `cohens_kappa` (κ) | Chance-corrected agreement between LLM judge and human labels. | `float` in `[-1.0, 1.0]`; target **`κ >= 0.7`** before trusting automated judge scores. |
 
 ```python
 # Fresh-instance judge payload: isolate dimensions and allow "Unknown" when context is missing
@@ -255,9 +255,9 @@ def grade_deterministic(case: EvalCase) -> tuple[bool, str]:
 
 ✅ **Why this works:** Checking JSON structure and citation membership in Python costs zero API tokens and catches `100%` of fabricated citation IDs deterministically.
 
-### Example 2: Production LLM-as-Judge Calibration (Cohen's Kappa $\kappa$ + Position-Bias Swap)
+### Example 2: Production LLM-as-Judge Calibration (Cohen's Kappa κ + Position-Bias Swap)
 
-Before trusting an LLM judge in `CI/CD`, calibrate it against a human-labeled golden set using **Cohen's kappa** ($\kappa = \frac{p_o - p_e}{1 - p_e}$), which corrects raw percent agreement ($p_o$) for chance agreement ($p_e$). For pairwise comparisons, run both `(A, B)` and `(B, A)` orders to eliminate position bias.
+Before trusting an LLM judge in `CI/CD`, calibrate it against a human-labeled golden set using **Cohen's kappa** ($\kappa = \frac{p_o - p_e}{1 - p_e}$), which corrects raw percent agreement (`p_o`) for chance agreement (`p_e`). For pairwise comparisons, run both `(A, B)` and `(B, A)` orders to eliminate position bias.
 
 ```python
 from collections import Counter
@@ -306,7 +306,7 @@ if __name__ == "__main__":
 ✅ **Why this works:**
 - Here, 9 of 10 labels match ($p_o = 0.90$), and chance agreement is $p_e = (0.6 \times 0.7) + (0.4 \times 0.3) = 0.54$, giving $\kappa = (0.90 - 0.54) / (1 - 0.54) \approx 0.783$—above the `0.70` calibration threshold.
 - If a judge flips its preference from `"A"` to `"B"` when the presentation order is swapped, `debiased_pairwise_winner` returns `"TIE"` instead of letting position bias corrupt your benchmark.
-- ⚠️ **Edge case:** Pin the exact judge model snapshot in `CI` so a silent alias update cannot shift $\kappa$ over time.
+- ⚠️ **Edge case:** Pin the exact judge model snapshot in `CI` so a silent alias update cannot shift κ over time.
 
 ### Example 3: Precision, Recall, and F1 for Guardrail & Classifier Evals
 
@@ -408,7 +408,7 @@ Practice the Domain 4 evaluation and debugging workflows offline (with optional 
 
 | Lab | Notebook | Prerequisites | Expected Outcomes |
 |---|---|---|---|
-| **D4 Practice Lab: Golden Sets, Judge Calibration, Precision/Recall/F1 & `pass@k` vs. `pass^k`** | [D4-Eval-Testing-and-Debugging-Practice.ipynb](../Notebooks/D4-Eval-Testing-and-Debugging-Practice.ipynb) | Python 3.12+, `unittest`, basic probability (`p^k`) | Compute Cohen's $\kappa$, run a 2-pass structured LLM judge, classify integration vs. model failures, calculate Precision/Recall/F1, and verify `pass@4` vs. `pass^4` divergence via `unittest`. |
+| **D4 Practice Lab: Golden Sets, Judge Calibration, Precision/Recall/F1 & `pass@k` vs. `pass^k`** | [D4-Eval-Testing-and-Debugging-Practice.ipynb](../Notebooks/D4-Eval-Testing-and-Debugging-Practice.ipynb) | Python 3.12+, `unittest`, basic probability (`p^k`) | Compute Cohen's κ, run a 2-pass structured LLM judge, classify integration vs. model failures, calculate Precision/Recall/F1, and verify `pass@4` vs. `pass^4` divergence via `unittest`. |
 
 ---
 
@@ -423,7 +423,7 @@ With the concrete Python patterns and trace-inspection steps in place, use the d
 | Can the property be verified with exact rules (JSON schema, required keys, tool args, citation IDs)? | **Tier 1 Deterministic `unittest`** | Proceed to semantic evaluation |
 | Is this a known-good production behavior that must never break on a `PR`? | **Regression Eval** (`~100%` gate) | **Capability Eval** (headroom tracking) |
 | Does an automated workflow or customer see only **one** live run? | **`pass^k`** ($p^k$) | **`pass@k`** ($1 - (1 - p)^k$) |
-| Are you evaluating open-ended prose/rubric quality? | **Pinned LLM-as-Judge calibrated with $\kappa \ge 0.7$** | Tier 1 deterministic grader |
+| Are you evaluating open-ended prose/rubric quality? | **Pinned LLM-as-Judge calibrated with `κ >= 0.7`** | Tier 1 deterministic grader |
 
 ### Constraint-Flip Scenarios: How Stakes, Tolerance, or Workload Flips the Eval Metric
 
@@ -446,8 +446,8 @@ When an evaluation gate fails or live production metrics degrade, map the observ
 |---|---|---|---|---|---|
 | `RAG` bot fabricates answers; trace shows `retrieved_chunks == []` | Broken `ACL` filter, `top_k=0`, or stale vector index | Integration trace (`retrieved_chunks` and retriever query logs) | **Integration-layer failure** (empty context supplied to model) | Fix retriever/`ACL` pipeline and short-circuit with `"not found"` when `retrieved_chunks` is empty | Adding `"NEVER HALLUCINATE"` to `system` prompt |
 | `CI` eval gate passes even though citations point to non-existent document IDs | Eval suite only checks non-empty `"citations"` or uses a permissive LLM judge | Tier 1 test assertions vs. `valid_doc_ids` | Missing **deterministic Tier 1 citation-ID check** | Add `unittest` assertion verifying `cited_ids <= retrieved_doc_ids` | Delegating deterministic ID checks to an LLM judge |
-| Customer-facing refund bot fails 40% of live runs despite `pass@5 = 99%` | Team gated release on `pass@5` (`p=0.60` gives `1 - 0.4^5 = 99%`) | Per-run pass rate ($p$) vs. `pass^5` ($p^5 = 7.8\%$) | Wrong consistency metric for single-shot live users | Gate customer-facing automation on **`pass^k`** and raise per-run reliability | Reporting `pass@5` for a workflow without human selection |
-| LLM judge scores shift suddenly without any prompt or code change | Judge used an unpinned moving model alias (`claude-sonnet-latest`) | Judge config model string & historical $\kappa$ trend | **Judge drift** from unpinned model update | **Pin the judge model snapshot** and re-run human $\kappa$ calibration | Assuming LLM judge behavior is static across unpinned aliases |
+| Customer-facing refund bot fails 40% of live runs despite `pass@5 = 99%` | Team gated release on `pass@5` (`p=0.60` gives `1 - 0.4^5 = 99%`) | Per-run pass rate (`p`) vs. `pass^5` ($p^5 = 7.8\%$) | Wrong consistency metric for single-shot live users | Gate customer-facing automation on **`pass^k`** and raise per-run reliability | Reporting `pass@5` for a workflow without human selection |
+| LLM judge scores shift suddenly without any prompt or code change | Judge used an unpinned moving model alias (`claude-sonnet-latest`) | Judge config model string & historical κ trend | **Judge drift** from unpinned model update | **Pin the judge model snapshot** and re-run human κ calibration | Assuming LLM judge behavior is static across unpinned aliases |
 | Output JSON is truncated before closing `}` | `max_tokens` too low for response length | `stop_reason == "max_tokens"` in API trace | **Truncation (`max_tokens`)**, not prompt ambiguity | Increase `max_tokens` and use `output_config={"format": ...}` / `.parse()` | Rewriting JSON instructions when `stop_reason == "max_tokens"` |
 | Pass rate looks `100%` in dev, then collapses in production | **Evaluating with too few examples** (e.g., 5–10 cherry-picked prompts) | Sample size `n` and confidence interval width | Insufficient statistical power and missing edge/adversarial cases | Expand golden set (`n >= 50`–`100+` stratified across happy path, edge, adversarial) | Shipping a prompt edit after testing only 5 happy-path examples |
 | **Using only average scores** hides severe failures on critical cases | Reporting a single global mean across heterogeneous tasks | Per-slice pass rates (happy path, edge cases, adversarial/canary, high-risk workflows) | Aggregate average masks localized slice regression | Report **slice-level metrics** and enforce minimum pass-rate gates per critical slice | Shipping a prompt or model upgrade solely because the overall average rose |
@@ -465,7 +465,7 @@ Many Domain 4 exam questions pair two closely related concepts as distractors; r
 | **Regression Eval** | **Capability Eval** | Regression evals guard known-good baseline (`~100%` gate); Capability evals measure headroom on harder tasks (`60%–80%`). | Look for *"must not break existing behavior on PR"* vs. *"benchmark stretch goals"*. | Regression evals protect your `~100%` baseline floor, while capability evals measure headroom on harder tasks. |
 | **Integration-Layer Bug** | **Model-Output Bug** | Integration bug = wrong/empty context, dropped `tool_result`, or low `max_tokens`; Model bug = hallucinated despite valid context. | Inspect `retrieved_chunks`, `stop_reason`, and `messages` before blaming the model. | Always inspect the trace payload and retrieved context before editing the prompt. |
 | **Tier 1 Deterministic Check** | **Tier 3 LLM-as-Judge** | Tier 1 verifies exact rules (JSON, keys, citation IDs) in `unittest`; Tier 3 grades open-ended semantics. | Can Python assert it with `100%` precision? If yes, use Tier 1. | Run fast deterministic checks first, and reserve LLM-as-judge grading for open-ended quality. |
-| **Cohen's $\kappa$** | **Raw % Agreement** | Raw agreement ignores chance agreement (e.g., on imbalanced `90% PASS` sets); $\kappa$ adjusts for chance. | Look for *"calibrating judge against human-labeled golden set"*. | Cohen's $\kappa$ measures judge-to-human agreement after removing agreements that happen by pure chance. |
+| **Cohen's κ** | **Raw % Agreement** | Raw agreement ignores chance agreement (e.g., on imbalanced `90% PASS` sets); κ adjusts for chance. | Look for *"calibrating judge against human-labeled golden set"*. | Cohen's κ measures judge-to-human agreement after removing agreements that happen by pure chance. |
 
 ---
 
@@ -473,7 +473,7 @@ Many Domain 4 exam questions pair two closely related concepts as distractors; r
 
 🧠 **Active Recall Check:** Answer these **before** checking the answer key below.
 
-1. **Flashcard 1:** If a single agent run succeeds with probability $p = 0.80$, what are `pass@5` and `pass^5` (rounded to two decimal places)? Which one matters for a customer-facing automated refund bot?
+1. **Flashcard 1:** If a single agent run succeeds with probability `p = 0.80`, what are `pass@5` and `pass^5` (rounded to two decimal places)? Which one matters for a customer-facing automated refund bot?
 2. **Flashcard 2:** Name the four classic LLM-as-judge biases/failure modes and one mitigation for each.
 3. **Scenario Prompt:** A `RAG` question-answering service starts inventing policy numbers in production. You inspect the trace and see `retrieved_chunks == []` for all failing requests. Should you rewrite the `system` prompt or fix another layer? Explain why.
 4. **Teach-Back Prompt:** Explain in 2–3 plain sentences why a `CI/CD` pipeline should run deterministic `unittest` checks (Tier 1) before calling an LLM-as-judge (Tier 3).
@@ -482,7 +482,7 @@ Many Domain 4 exam questions pair two closely related concepts as distractors; r
 ### Active Recall Answer Key
 
 1. **Answer 1:** `pass@5` $= 1 - 0.20^5 = \mathbf{99.97\%}$; `pass^5` $= 0.80^5 = \mathbf{32.77\%}$. A customer-facing automated refund bot must gate on **`pass^k`** because each live customer only gets one attempt.
-2. **Answer 2:** (1) **Position bias** -> swap A/B order across two passes; (2) **Verbosity bias** -> add explicit conciseness rubric criteria; (3) **Self-preference bias** -> use an independent judge model or blinded scoring; (4) **Judge drift** -> pin the judge model snapshot and re-check Cohen's $\kappa$.
+2. **Answer 2:** (1) **Position bias** -> swap A/B order across two passes; (2) **Verbosity bias** -> add explicit conciseness rubric criteria; (3) **Self-preference bias** -> use an independent judge model or blinded scoring; (4) **Judge drift** -> pin the judge model snapshot and re-check Cohen's κ.
 3. **Answer 3:** Fix the **integration/retrieval layer** (for example, the broken `ACL` filter or `top_k` query) and add a deterministic empty-context guard. Rewriting the `system` prompt cannot supply missing documents when `retrieved_chunks == []`.
 4. **Answer 4:** Deterministic `unittest` checks verify exact structural invariants (valid JSON, required keys, valid citation IDs) in milliseconds at zero API cost. Running them first catches objective failures immediately and avoids wasting LLM-judge tokens on broken payloads.
 5. **Answer 5:** Increase **`max_tokens`** (and enforce structured output with `output_config={"format": ...}` or `.parse()`) rather than rewriting the prompt.
@@ -492,7 +492,7 @@ Many Domain 4 exam questions pair two closely related concepts as distractors; r
 ## 10. Mastery Checklist & Remediation
 
 - [ ] ✅ **Layered Eval Design:** I separate **regression evals** (near `100%` gate) from **capability evals** (headroom tracking) and run Tier 1 deterministic `unittest` checks before Tier 3 LLM judges. *(If missed, review [Section 4.1](#41-evaluation-design-tiered-checks-passk-vs-passk-and-judge-calibration) and [Section 5](#5-progressive-worked-examples-python-312).)*
-- [ ] ✅ **Judge Calibration:** I calibrate LLM-as-judge rubrics against human labels using **Cohen's $\kappa$**, pin the judge model snapshot, and mitigate position, verbosity, and self-preference biases. *(If missed, review [Section 4.1](#41-evaluation-design-tiered-checks-passk-vs-passk-and-judge-calibration) and [Section 5](#5-progressive-worked-examples-python-312).)*
+- [ ] ✅ **Judge Calibration:** I calibrate LLM-as-judge rubrics against human labels using **Cohen's κ**, pin the judge model snapshot, and mitigate position, verbosity, and self-preference biases. *(If missed, review [Section 4.1](#41-evaluation-design-tiered-checks-passk-vs-passk-and-judge-calibration) and [Section 5](#5-progressive-worked-examples-python-312).)*
 - [ ] ✅ **Consistency Metrics:** I know the exact formulas and use cases for **`pass@k`** (at least 1 of `k`) vs. **`pass^k`** (all `k` succeed). *(If missed, review [Section 4.1](#41-evaluation-design-tiered-checks-passk-vs-passk-and-judge-calibration) and [Section 6](#6-decision-frameworks--constraint-flip-scenarios).)*
 - [ ] ✅ **Layer Isolation:** I isolate integration-layer bugs (empty retrieval, stream/`max_tokens` truncation, missing schema) from model-output bugs using the execution trace before editing prompts. *(If missed, review [Section 4.2](#42-failure-mode-diagnosis-isolating-integration-defects-from-model-errors) and [Section 7](#7-failure-modes--troubleshooting).)*
 
@@ -506,4 +506,4 @@ Many Domain 4 exam questions pair two closely related concepts as distractors; r
 - **Officially documented behavior:** Structured outputs (`output_config.format` / `.parse(output_format=...)`) and `stop_reason` inspection — [Structured Outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs).
 - **Officially documented behavior:** Anthropic engineering guidance on building agentic evaluations (`pass@k` vs. `pass^k`, deterministic graders, calibrated LLM judges) — [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents).
 - **Official learning portal:** Applied Claude workflows and developer training — [Claude Academy](https://academy.claude.com).
-- **Engineering best practice:** Computing Cohen's $\kappa$ ($\ge 0.70$) on human-labeled golden sets, pinning judge model snapshots, and isolating integration-layer failures before prompt edits.
+- **Engineering best practice:** Computing Cohen's κ ($\ge 0.70$) on human-labeled golden sets, pinning judge model snapshots, and isolating integration-layer failures before prompt edits.

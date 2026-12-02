@@ -49,7 +49,7 @@ Think of an LLM during inference as a **stateless, probabilistic autocomplete en
 
 1. **Tokenization is the dictionary translator:** The model never sees raw characters or English words. A tokenizer splits input text into common subword chunks (tokens) and maps each chunk to an integer ID.
 2. **Prefill is reading the entire dossier at once:** Before generating the first output token, the GPU processes all input tokens in parallel (`prefill` phase). Because matrix multiplications run across every input token simultaneously, prefill saturates GPU compute (FLOPs) and determines **Time to First Token (`TTFT`)**.
-3. **Decode is typing the answer one token at a time:** To generate token $t+1$, the model must read the entire set of model weights plus the stored Key/Value (`KV`) tensors from all prior tokens, compute one step, emit one token, and append its new `K`/`V` vectors to GPU memory. Because only one token is computed per step per sequence, GPU arithmetic units sit mostly idle waiting on **High-Bandwidth Memory (HBM)** reads. Decode is memory-bandwidth-bound and determines **Time Per Output Token (`TPOT`)**.
+3. **Decode is typing the answer one token at a time:** To generate token `t+1`, the model must read the entire set of model weights plus the stored Key/Value (`KV`) tensors from all prior tokens, compute one step, emit one token, and append its new `K`/`V` vectors to GPU memory. Because only one token is computed per step per sequence, GPU arithmetic units sit mostly idle waiting on **High-Bandwidth Memory (HBM)** reads. Decode is memory-bandwidth-bound and determines **Time Per Output Token (`TPOT`)**.
 
 > **Where the analogy breaks:** Unlike a human claims adjuster reading a dossier once and remembering it in their head, an LLM API is **stateless** across separate HTTP requests. Unless you reuse a server-side prefix cache (covered in [M03 Context Engineering](../03-CONTEXT-ENGINEERING/README.md)), every new API call re-prefills the entire conversation history from scratch. Furthermore, the model does not look up facts in a database or verify truth—it predicts the most plausible next token conditioned on its weights and your prompt.
 
@@ -109,8 +109,8 @@ flowchart TD
 ```
 
 #### Prefill vs. Decode
-- **Prefill (`TTFT`):** All $N$ input tokens are projected into Query ($Q$), Key ($K$), and Value ($V$) matrices in one parallel pass. Doubling prompt length roughly doubles prefill compute (and quadratic attention cost over very long contexts).
-- **Decode (`TPOT`):** Each generated token attends to all prior $N + t$ keys and values. Every decode step streams the model's weights *and* the growing KV cache from HBM into on-chip GPU SRAM. Consequently, **output tokens are 3x–5x more expensive than input tokens** in provider pricing, and long-running decode responses dominate `p95` end-to-end latency (`total_latency = TTFT + output_tokens * TPOT`).
+- **Prefill (`TTFT`):** All `N` input tokens are projected into Query (`Q`), Key (`K`), and Value (`V`) matrices in one parallel pass. Doubling prompt length roughly doubles prefill compute (and quadratic attention cost over very long contexts).
+- **Decode (`TPOT`):** Each generated token attends to all prior `N + t` keys and values. Every decode step streams the model's weights *and* the growing KV cache from HBM into on-chip GPU SRAM. Consequently, **output tokens are 3x–5x more expensive than input tokens** in provider pricing, and long-running decode responses dominate `p95` end-to-end latency (`total_latency = TTFT + output_tokens * TPOT`).
 
 #### Worked 3-Token Prefill & Decode Trace
 Before looking at the full memory formula, trace a tiny 3-token prompt `["Claim", "ID", ":"]` generating 2 output tokens (`"CLM"`, `"-101"`):
@@ -129,12 +129,12 @@ The GPU memory required to hold the KV cache for a batch of requests in half pre
 $$\text{KV Cache Bytes} = 2 \times L \times H_{kv} \times D_{head} \times S \times B \times \text{dtype\_bytes}$$
 
 Where:
-- $2$: One tensor for Keys ($K$) and one for Values ($V$).
-- $L$: Number of transformer layers.
-- $H_{kv}$: Number of Key/Value attention heads per layer.
-- $D_{head}$: Dimension of each attention head.
-- $S$: Total sequence length (`input_tokens + output_tokens`).
-- $B$: Concurrent batch size.
+- `2`: One tensor for Keys (`K`) and one for Values (`V`).
+- `L`: Number of transformer layers.
+- `H_kv`: Number of Key/Value attention heads per layer.
+- `D_head`: Dimension of each attention head.
+- `S`: Total sequence length (`input_tokens + output_tokens`).
+- `B`: Concurrent batch size.
 
 **Why Grouped-Query Attention (GQA) replaced Multi-Head Attention (MHA):**
 In standard **MHA**, every query head has its own K/V head ($H_{kv} = H_q$, e.g., `64`). In **GQA**, groups of query heads share a smaller number of K/V heads (e.g., $H_{kv} = 8$ shared across `64` query heads). For an 80-layer model (`D_head=128`, `S=32,768`, `B=8`, `fp16`):
@@ -165,7 +165,7 @@ flowchart TD
 ### 4.4 Embedding Models vs. Rerankers vs. Generative LLMs
 Do not use an autoregressive generative LLM where a specialized model fits better:
 - **Embedding models (bi-encoders):** Map text independently into dense vectors in one forward pass (`O(1)` per document) for fast approximate nearest-neighbor retrieval.
-- **Rerankers (cross-encoders):** Score `(query, candidate_doc)` pairs jointly for high precision on top-$K$ candidates without generating tokens.
+- **Rerankers (cross-encoders):** Score `(query, candidate_doc)` pairs jointly for high precision on top-`K` candidates without generating tokens.
 - **Generative LLMs:** Synthesize, reason, and produce structured or natural-language outputs conditioned on retrieved evidence ([M04 RAG & Knowledge Systems](../04-RAG-AND-KNOWLEDGE-SYSTEMS/README.md)).
 
 Now let us put these mechanics into practice, starting with a minimal 6-line SDK call and progressing to our full lifecycle-guarded harness.

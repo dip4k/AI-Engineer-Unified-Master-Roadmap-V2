@@ -3,7 +3,7 @@
 - **Module ID:** `M14`
 - **Tier:** `Optional specialization`
 - **Prerequisites:** `M01` ([LLM Foundations](../01-LLM-FOUNDATIONS/README.md)), `M04` ([RAG & Knowledge Systems](../04-RAG-AND-KNOWLEDGE-SYSTEMS/README.md)), `M07` ([Evaluation Engineering](../07-EVALUATION-ENGINEERING/README.md)), `M10` ([Cost, Latency & Scale](../10-COST-LATENCY-AND-SCALE/README.md)) (see [Prerequisite Map](../00-LEARNING-GUIDE/Prerequisite-Map.md))
-- **Canonical Ownership Scope:** Prompt/RAG vs. SFT/LoRA/QLoRA/DPO/GRPO decision tree (`peft 0.22.0`, `trl 1.19.0`, `bitsandbytes 0.50.2`), dataset hygiene (quality filtering, SHA-256 + MinHash/LSH deduplication, split leakage, $n$-gram/embedding eval decontamination, catastrophic forgetting), open-weight licensing (Apache 2.0 / Gemma 4 vs. Gemma 3 Terms vs. Llama 3.x/4 700M MAU + EU multimodal restriction), and `vLLM` multi-LoRA serving TCO (`--enable-lora`, ~5x–10x GPU-hour savings at ~5%–15% throughput overhead).
+- **Canonical Ownership Scope:** Prompt/RAG vs. SFT/LoRA/QLoRA/DPO/GRPO decision tree (`peft 0.22.0`, `trl 1.19.0`, `bitsandbytes 0.50.2`), dataset hygiene (quality filtering, SHA-256 + MinHash/LSH deduplication, split leakage, `n`-gram/embedding eval decontamination, catastrophic forgetting), open-weight licensing (Apache 2.0 / Gemma 4 vs. Gemma 3 Terms vs. Llama 3.x/4 700M MAU + EU multimodal restriction), and `vLLM` multi-LoRA serving TCO (`--enable-lora`, ~5x–10x GPU-hour savings at ~5%–15% throughput overhead).
 - **Default Stack:** Python 3.12+ (stdlib `unittest`, `dataclasses`, `enum`, `hashlib`, `json`, `re`, `math`, `importlib.util`; optional `peft==0.22.0`, `trl==1.19.0`, `bitsandbytes==0.50.2`, `vllm`)
 - **Source Ledger IDs:** `SRC-029`, `SRC-032`, `SRC-033`, `SRC-077`, `SRC-095`, `SRC-096`, `SRC-097`
 - **Last Verified Date:** `2026-11-30`
@@ -38,7 +38,7 @@ By the end of this module, you can:
 1. **Explain** the Prompting -> RAG -> Fine-Tuning (SFT/QLoRA, DPO, GRPO) -> Hybrid escalation ladder and why weights teach behavior while RAG supplies live facts.
 2. **Compare** `SFTTrainer`, `DPOTrainer`, and `GRPOTrainer`/`AsyncGRPOTrainer` plus FP16 LoRA vs. 4-bit NF4 QLoRA under VRAM and data constraints.
 3. **Implement** an offline-reproducible Python 3.12+ adaptation advisor ([adaptation_advisor.py](./adaptation_advisor.py)) with `recommend_adaptation_strategy`, `DatasetHygienePipeline`, `LicenseComplianceEvaluator`, `estimate_lora_vram_and_tco`, and `evaluate_catastrophic_forgetting`.
-4. **Evaluate** dataset hygiene (SHA-256 + fuzzy $n$-gram deduplication, group/temporal split isolation, $n$-gram eval decontamination) and catastrophic forgetting across general regression benchmarks.
+4. **Evaluate** dataset hygiene (SHA-256 + fuzzy `n`-gram deduplication, group/temporal split isolation, `n`-gram eval decontamination) and catastrophic forgetting across general regression benchmarks.
 5. **Troubleshoot** inflated fine-tune evals caused by split/temporal leakage, `bitsandbytes` VRAM OOMs, reward hacking in GRPO, and open-weight license violations.
 6. **Design & Justify** a multi-tenant `vLLM` multi-LoRA serving topology (`--enable-lora`, `LoRARequest`, `/v1/load_lora_adapter`) balancing ~5x–10x GPU-hour savings against ~5%–15% throughput overhead.
 
@@ -99,9 +99,9 @@ flowchart TD
 *Source: `SRC-032`.*
 
 ### 4.2 LoRA, QLoRA, SFT, DPO, and GRPO
-- **LoRA (`LoraConfig`):** Freezes base weights $W_0$ and trains low-rank decomposition matrices $B \cdot A$ ($r \ll d$) injected into `target_modules` (e.g., `q_proj`, `v_proj`, `k_proj`, `o_proj`), scaled by `lora_alpha / r` with `task_type="CAUSAL_LM"`. *Intuition:* Because task-specific behavior shifts live in a tiny low-rank subspace compared to general language knowledge, factoring a $4096 \times 4096$ update into two skinny $4096 \times 16$ and $16 \times 4096$ matrices shrinks trainable parameters (and optimizer/gradient VRAM) by over `100x`.
+- **LoRA (`LoraConfig`):** Freezes base weights `W_0` and trains low-rank decomposition matrices `B * A` (`r << d`) injected into `target_modules` (e.g., `q_proj`, `v_proj`, `k_proj`, `o_proj`), scaled by `lora_alpha / r` with `task_type="CAUSAL_LM"`. *Intuition:* Because task-specific behavior shifts live in a tiny low-rank subspace compared to general language knowledge, factoring a `4096 × 4096` update into two skinny `4096 × 16` and `16 × 4096` matrices shrinks trainable parameters (and optimizer/gradient VRAM) by over `100x`.
 - **QLoRA (`BitsAndBytesConfig`):** Quantizes the frozen base weights to 4-bit NormalFloat (`load_in_4bit=True`, `bnb_4bit_quant_type="nf4"`, `bnb_4bit_use_double_quant=True`) while running adapter forward/backward passes in `bfloat16`. *Intuition:* `nf4` packs each frozen weight into 4 bits instead of 16 (`4x` smaller, matched to the bell-curve distribution of neural weights), and **double quantization** quantizes the quantization scaling constants themselves to save another `~0.37` bits per parameter—cutting 8B training VRAM from ~20 GB to ~8.4 GB on a single 16–24 GB GPU.
-- **`DoRA` & FlashAttention-2/3:** **Weight-Decomposed Low-Rank Adaptation (`DoRA`)** splits weight updates into magnitude and direction to close the accuracy gap with full fine-tuning at low rank, while **FlashAttention-2/3** tiles attention in fast GPU SRAM to avoid materializing the huge $N \times N$ attention matrix in **High-Bandwidth Memory (HBM)** during long-context training.
+- **`DoRA` & FlashAttention-2/3:** **Weight-Decomposed Low-Rank Adaptation (`DoRA`)** splits weight updates into magnitude and direction to close the accuracy gap with full fine-tuning at low rank, while **FlashAttention-2/3** tiles attention in fast GPU SRAM to avoid materializing the huge `N × N` attention matrix in **High-Bandwidth Memory (HBM)** during long-context training.
 - **`SFTTrainer` + `SFTConfig`:** Supervised fine-tuning on curated `(prompt, completion)` pairs for format adherence, domain style, and teacher-to-student distillation.
 - **`DPOTrainer` + `DPOConfig`:** **Direct Preference Optimization (DPO)** trains directly on `(prompt, chosen, rejected)` triples using a `beta` **Kullback-Leibler (KL)**-divergence penalty against the reference policy—eliminating the separate **Reward Model (RM)** required by classic **Proximal Policy Optimization (PPO)** **Reinforcement Learning from Human Feedback (RLHF)**.
 - **`GRPOTrainer` / `AsyncGRPOTrainer` + `GRPOConfig`:** **Group Relative Policy Optimization (GRPO)** samples a group of completions per prompt, scores them with programmatic/verifiable reward functions (e.g., ICD-10 regex + payout arithmetic), and normalizes advantages within the group. `AsyncGRPOTrainer` decouples generation from policy updates for higher throughput.
@@ -111,9 +111,9 @@ flowchart TD
 ### 4.3 Dataset Hygiene, Split Leakage & Eval Decontamination
 Fine-tuning amplifies data defects faster than prompting:
 1. **Quality filtering:** Remove truncated, malformed, or low-confidence teacher outputs before training.
-2. **Exact & fuzzy deduplication:** Hash normalized text with **SHA-256** to strip exact duplicates, then run **MinHash/LSH** (or $n$-gram Jaccard similarity) to remove near-duplicates that cause memorization.
+2. **Exact & fuzzy deduplication:** Hash normalized text with **SHA-256** to strip exact duplicates, then run **MinHash/LSH** (or `n`-gram Jaccard similarity) to remove near-duplicates that cause memorization.
 3. **Group & temporal split isolation:** Never split rows from the same `claim_id`/`group_id` across `train`, `val`, and `test`, and enforce `max(train.created_at) <= min(val.created_at) <= min(test.created_at)`. Fit any preprocessing `Pipeline` on `train` only.
-4. **Eval $n$-gram & embedding decontamination:** Check training samples against held-out eval benchmarks using 8–13-gram overlap (plus embedding similarity for paraphrased leaks) and purge contaminated training rows.
+4. **Eval `n`-gram & embedding decontamination:** Check training samples against held-out eval benchmarks using 8–13-gram overlap (plus embedding similarity for paraphrased leaks) and purge contaminated training rows.
 5. **Catastrophic forgetting checks:** Always evaluate the adapted model on both the target task and a general regression suite (JSON schema validity, general reasoning, safety refusal).
 
 *Source: `SRC-029`.*
@@ -181,7 +181,7 @@ Now that you have the escalation tree, trainer mechanics, hygiene rules, licensi
 
 ### Recommended Python 3.12+ patterns
 1. **Escalation Gate (`recommend_adaptation_strategy`):** Short-circuit to `PROMPT_AND_CACHING` if prompting already meets `target_pass_rate`, route live-fact tasks to `RAG` or `HYBRID_RAG_PLUS_FT`, and distinguish `GRPO` (verifiable reward) from `DPO` (preference pairs).
-2. **Pre-Training Hygiene (`DatasetHygienePipeline.run`):** Run SHA-256 exact dedup -> $n$-gram Jaccard fuzzy dedup -> group/temporal split checks -> eval $n$-gram decontamination before launching any GPU job.
+2. **Pre-Training Hygiene (`DatasetHygienePipeline.run`):** Run SHA-256 exact dedup -> `n`-gram Jaccard fuzzy dedup -> group/temporal split checks -> eval `n`-gram decontamination before launching any GPU job.
 3. **License Gate (`LicenseComplianceEvaluator.evaluate`):** Fail CI/CD promotion if MAU >= 700M, `"Built with Llama"` is missing, derivative naming violates `"Llama*"`, or Llama 4 multimodal is served in the EU.
 4. **Guarded Optional Live Training Imports:** Probe `peft`, `trl`, `bitsandbytes`, and `vllm` via `importlib.util.find_spec` so unit tests and TCO/hygiene gates run deterministically offline without GPU drivers.
 
@@ -273,7 +273,7 @@ Choosing the right strategy is only half the battle; in production, subtle data 
 ### Common mistakes
 - **Fine-tuning to inject live facts:** Weights go stale immediately and cannot enforce tenant ACLs; use RAG (`M04`) for facts and fine-tuning for behavior.
 - **Confusing Gemma 3 Terms with Gemma 4 Apache 2.0:** Gemma 3 carries viral Model Derivatives clauses, whereas Gemma 4 is Apache 2.0.
-- **Skipping eval $n$-gram decontamination:** Training on synthetic or web-scraped data that overlaps benchmark $n$-grams creates false confidence.
+- **Skipping eval `n`-gram decontamination:** Training on synthetic or web-scraped data that overlaps benchmark `n`-grams creates false confidence.
 
 The next section summarizes the exact verified SDK versions, cloud fine-tuning surfaces, and serving parity matrix.
 
@@ -303,7 +303,7 @@ The next section summarizes the exact verified SDK versions, cloud fine-tuning s
 - **Acceptance criteria & expected output:** CLI prints the exact JSON structure shown in Section 5, and `python -m unittest discover -s 14-MODEL-ADAPTATION/tests -v` passes all 10 tests.
 
 ### 9.2 Core implementation exercise
-- **Setup & Goal:** Extend `DatasetHygienePipeline` in `adaptation_advisor.py` to record a `decontamination_overlap_ratio` metric (fraction of train $n$-grams overlapping benchmark $n$-grams) and add a `min_examples_for_sft` configurable threshold to `AdaptationRequirements`.
+- **Setup & Goal:** Extend `DatasetHygienePipeline` in `adaptation_advisor.py` to record a `decontamination_overlap_ratio` metric (fraction of train `n`-grams overlapping benchmark `n`-grams) and add a `min_examples_for_sft` configurable threshold to `AdaptationRequirements`.
 - **Acceptance criteria, test instructions & solution rubric:**
   - **Pass:** All 10 existing tests + `>= 2` new tests pass via `python -m unittest discover -s 14-MODEL-ADAPTATION/tests -v`.
   - **Fail:** Contaminated training records remain in `clean_records` or split leakage goes undetected.
@@ -336,7 +336,7 @@ Verify all 7 criteria before marking `M14` complete:
 
 ### Developer certification lens (`CCDV-F` / `CCDV-P`)
 - **Trainer & Quantization Mechanics (`SRC-032`):** Know `LoraConfig` (`r`, `lora_alpha`, `target_modules`, `task_type="CAUSAL_LM"`), QLoRA `BitsAndBytesConfig` (`load_in_4bit=True`, `bnb_4bit_quant_type="nf4"`, `bfloat16`, `bnb_4bit_use_double_quant=True`), `DPOTrainer` (`beta` KL penalty, no separate reward model), and `GRPOTrainer`/`AsyncGRPOTrainer` (`trl 1.19.0`, group-normalized verifiable rewards).
-- **Hygiene & Regression Testing (`SRC-029`):** Implement SHA-256 + $n$-gram dedup, group/temporal split isolation (`Pipeline` fit on `train` only), 8–13-gram eval decontamination, and catastrophic forgetting gates.
+- **Hygiene & Regression Testing (`SRC-029`):** Implement SHA-256 + `n`-gram dedup, group/temporal split isolation (`Pipeline` fit on `train` only), 8–13-gram eval decontamination, and catastrophic forgetting gates.
 
 ### Architect certification lens (`CCAR-P`)
 - **Build vs. Buy & Escalation (`SRC-032`, `SRC-033`):** Defend Prompting + Caching -> RAG -> FT -> Hybrid escalation with measurable evals (`M07`); never fine-tune for live facts or tenant ACLs.
@@ -349,7 +349,7 @@ Verify all 7 criteria before marking `M14` complete:
 - **Key takeaways:**
   - **Escalation (`SRC-032`):** Prompting (+ Caching) -> RAG (live facts, citations, ACLs) -> Fine-Tuning (behavior, format, jargon, distillation) -> Hybrid (RAG + FT).
   - **PEFT/TRL (`SRC-032`):** QLoRA (`nf4` + `bfloat16` + double quant) cuts 8B training VRAM by >50%. `DPOTrainer` aligns preference pairs without an RM; `GRPOTrainer`/`AsyncGRPOTrainer` (`trl 1.19.0`) optimizes group-normalized verifiable rewards.
-  - **Hygiene (`SRC-029`):** Deduplicate (SHA-256 + MinHash/LSH), isolate splits by group and time, decontaminate against eval $n$-grams, and guard against catastrophic forgetting.
+  - **Hygiene (`SRC-029`):** Deduplicate (SHA-256 + MinHash/LSH), isolate splits by group and time, decontaminate against eval `n`-grams, and guard against catastrophic forgetting.
   - **Licensing & Serving (`SRC-033`, `SRC-077`):** Gemma 4 is Apache 2.0; Gemma 3 has viral derivative terms; Llama 3.x/4 has a 700M MAU cap + attribution + Llama 4 EU multimodal restriction. `vLLM` `--enable-lora` cuts multi-tenant GPU-hours ~5x–10x at ~5%–15% throughput overhead.
 - **Rules of thumb & decision checklist:**
   - [ ] Does Prompting + RAG already meet the target eval SLA? If yes, do not fine-tune.
@@ -473,7 +473,7 @@ An EU insurer wants to distill a frontier teacher's 94% claims-coding + damage-p
 
 - **Q6: B.**
   - *Key evidence:* 8–13-gram and embedding decontamination prevents benchmark memorization from inflating eval metrics (`SRC-029`).
-  - *Distractors:* A is false (decontamination shrinks or cleans the training set rather than increasing VRAM); C is false (attribution is a Llama license requirement, unrelated to $n$-gram overlap); D is false (decontamination filters leaks rather than converting DPO pairs).
+  - *Distractors:* A is false (decontamination shrinks or cleans the training set rather than increasing VRAM); C is false (attribution is a Llama license requirement, unrelated to `n`-gram overlap); D is false (decontamination filters leaks rather than converting DPO pairs).
   - *Principle:* Decontaminate training corpora before trusting held-out benchmark scores.
 
 - **Q7: B.**
