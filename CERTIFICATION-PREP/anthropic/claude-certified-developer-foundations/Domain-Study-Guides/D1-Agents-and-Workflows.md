@@ -103,6 +103,17 @@ Reference: [Building Effective Agents](https://www.anthropic.com/engineering/bui
 - **Claude Managed Agents (`managed-agents-2026-04-01`):** Anthropic's hosted runtime providing managed container sandboxing, session state, and built-in execution infrastructure out of the box.
   - 🚨 **Verified Anthropic constraint:** Managed Agents is available on the **`1P` Anthropic API** and in **Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway**, but it is **unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs**. Choosing Managed Agents in a Vertex AI, Microsoft Foundry, or air-gapped custom `VPC` scenario is an automatic wrong answer on the exam.
 
+```python
+# Fixed workflow: your Python code owns every step in a predictable sequence
+extracted = client.messages.parse(model="claude-sonnet-5-5", max_tokens=512, messages=msgs, output_format=Invoice)
+assert extracted.parsed_output.total_usd == round(sub + tax, 2)  # Deterministic validation
+
+# Bounded agent loop: Claude chooses tools dynamically inside a hard max_turns ceiling
+options = ClaudeAgentOptions(model="claude-sonnet-5-5", max_turns=6, allowed_tools=["Read", "Grep"])
+```
+
+> **Exam Perspective:** If the steps are known upfront (for example, *extract -> validate -> insert*) and an audit trail or sub-2-second `SLA` is required, always choose a **deterministic workflow** over an autonomous loop. Only pick Managed Agents when the runtime is `1P` Anthropic API or Amazon Bedrock AgentCore.
+
 Once you have chosen the right control architecture and runtime boundary, the next step is implementing deterministic guardrails and lifecycle control in `claude-agent-sdk`.
 
 ---
@@ -164,6 +175,11 @@ Think of a system prompt as a polite sign on a warehouse door asking workers to 
 ```python
 from claude_agent_sdk import ClaudeAgentOptions, HookMatcher
 
+# INVALID: returns Stop's {"decision": "block"} shape in PreToolUse and omits on_failure="block" (fails open)
+async def bad_hook(input_data, tool_use_id, context):
+    return {"decision": "block", "reason": "Blocked"}  # Wrong schema for PreToolUse!
+
+# VALID: uses PreToolUse hookSpecificOutput schema and fail-closed on_failure="block"
 async def block_destructive_sql(input_data, tool_use_id, context):
     sql = input_data.get("tool_input", {}).get("query", "")
     if "DROP TABLE" in sql.upper():
@@ -180,6 +196,8 @@ options = ClaudeAgentOptions(
     hooks={"PreToolUse": [HookMatcher(matcher="run_sql", hooks=[block_destructive_sql], on_failure="block")]}
 )
 ```
+
+**Why valid is better:** `PreToolUse` requires `hookSpecificOutput` with `permissionDecision` so the SDK enforces the block deterministically and passes `permissionDecisionReason` back to Claude, while `on_failure="block"` guarantees a callback crash or timeout fails closed instead of silently running `run_sql`.
 
 In this example, `HookMatcher(matcher="run_sql", ...)` triggers only when Claude invokes `run_sql`, `input_data.get("tool_input", {})` inspects the actual `query` argument, returning `{}` defers when the query is safe, and `on_failure="block"` ensures a callback crash still blocks execution.
 
@@ -283,6 +301,16 @@ When an agent misbehaves in production, resist the urge to tweak `temperature` o
 | Main orchestrator forgets initial goal after reading 5 large files | **Subagent Isolation** | Delegate noisy file/log exploration to a subagent with its own isolated context window and return only a concise structured summary to the orchestrator. |
 | Agent forgets user preferences or prior incident facts across separate sessions | **Persistent Memory** (`memory_20250818` or external database) | Store durable facts outside the ephemeral message array and retrieve only relevant entries at session start. |
 | Reasoning quality degrades mid-session as old tool payloads accumulate | **Context-Window Management** | Prune stale tool results (`clear_tool_uses_20250919`) or trigger server/client compaction (`compact-2026-01-12` / `compact-2026-09-04`). |
+
+```python
+# Break infinite tool retry loops with a structured recovery error + repeated-call guard
+def safe_read_file(path: str, seen_errors: dict[str, int]) -> dict:
+    if seen_errors.get(path, 0) >= 2:
+        return {"error": "circuit_open", "action": "Stop retrying this path; call list_dir instead."}
+    ...
+```
+
+> **Exam Perspective:** Never fix an agent loop or context-loss trace by raising `max_turns`, increasing `temperature`, or expanding to a `1M`-token window. Match the symptom to the missing pattern: **subagent isolation** for noisy reads, **structured recovery errors + circuit breaker** for repeat loops, and **persistent memory** for cross-session recall.
 
 Reference: [Context Editing & Compaction](https://platform.claude.com/docs/en/build-with-claude/context-editing).
 

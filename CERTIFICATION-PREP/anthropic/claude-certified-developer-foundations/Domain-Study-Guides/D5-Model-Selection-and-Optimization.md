@@ -102,7 +102,10 @@ Instead, enable **`thinking={"type": "adaptive"}`** and steer reasoning depth wi
 | `temperature` / `top_p` / `top_k` | Legacy sampling controls (`4.5`/`4.6` non-thinking only). | Rejected with `HTTP 400` on `4.7+`/`5.x` or when thinking is enabled. |
 
 ```python
-# Pre-flight token count + adaptive thinking with effort control (no temperature on 5.x)
+# INVALID on 4.7+ / 5.x: legacy budget_tokens and temperature=0.0 both return HTTP 400
+# bad = client.messages.create(model="claude-sonnet-5-5", max_tokens=4096, temperature=0.0, thinking={"type": "enabled", "budget_tokens": 2048}, messages=messages)
+
+# VALID: pre-flight token count + adaptive thinking with effort control (no temperature on 5.x)
 token_count = client.messages.count_tokens(model="claude-sonnet-5-5", messages=messages).input_tokens
 response = client.messages.create(
     model="claude-sonnet-5-5",
@@ -112,6 +115,8 @@ response = client.messages.create(
     messages=messages,
 )
 ```
+
+**Why valid is better:** `4.7+` and `5.x` models reject manual `budget_tokens` and `temperature` with `HTTP 400`; using `thinking={"type": "adaptive"}` with `output_config={"effort": "low"}` avoids request errors and keeps thinking-token output costs bounded.
 - **Cache interaction:** Changing `output_config.effort` between turns alters prefix framing and invalidates downstream cached blocks—keep `effort` constant across a cached conversation.
 
 #### `max_tokens` & Thinking-Token Billing
@@ -120,6 +125,8 @@ response = client.messages.create(
 - **Pre-flight budgeting with `client.messages.count_tokens()`:** Before dispatching large or variable-length prompts, call `client.messages.count_tokens()` to measure exact input token counts offline from billing. This lets you detect whether a `claude-haiku-5-5` prompt would cross the `100K` price cliff, verify that a static prefix meets the model's minimum cache floor, and reserve enough headroom under your `max_tokens` and context limits.
 
 *References: [Models Overview](https://platform.claude.com/docs/en/models/overview) · [Adaptive Thinking & Effort](https://platform.claude.com/docs/en/build-with-claude/thinking)*
+
+> **Exam Perspective:** On `4.7+` and `5.x` models, never pass `temperature` or `thinking={"type": "enabled", "budget_tokens": ...}` (both trigger `HTTP 400`). Remember that thinking tokens bill at the **output** rate, and toggling `output_config.effort` mid-session invalidates prompt caches.
 
 ---
 
@@ -265,6 +272,18 @@ Averages over a single non-streaming call conflate network overhead, prompt pref
 2. **Total End-to-End Latency:** Elapsed time from `t0` to `message_stop`. Total latency is dominated by `output_tokens` generated (including thinking tokens) and `max_tokens` bounds.
 
 Run at least 20–30 warm requests per configuration (reporting `p50` and `p95` separately for cache-miss cold calls vs. cache-hit warm calls) so you can verify whether switching from `"high"` to `"low"` effort or enabling layered caching actually meets your interactive SLA.
+
+```python
+import time
+
+t0 = time.perf_counter()
+with client.messages.stream(model="claude-sonnet-5-5", max_tokens=512, messages=msgs) as stream:
+    first_token_s = next((time.perf_counter() - t0 for _ in stream.text_stream), None)
+    final_msg = stream.get_final_message()
+print(f"TTFT={first_token_s:.3f}s, cache_read={final_msg.usage.cache_read_input_tokens}")
+```
+
+> **Exam Perspective:** When a scenario describes a sudden cost spike, inspect `response.usage` in order: `input_tokens` (cache miss or Haiku `100K` cliff), `cache_creation_input_tokens` (prefix churn or short `5m` TTL), then `output_tokens` (high `effort` thinking bloat).
 
 ---
 

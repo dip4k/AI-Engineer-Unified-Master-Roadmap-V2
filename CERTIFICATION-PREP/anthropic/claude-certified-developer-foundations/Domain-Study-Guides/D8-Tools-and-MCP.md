@@ -102,6 +102,16 @@ Tools should return only the minimal, actionable fields Claude needs for the nex
 
 Crucially, a search that runs cleanly and finds **zero matching records** is a **valid empty set** (`isError: false, count: 0` in MCP or `is_error: false` in the Messages API), *not* an error. Marking an empty search result as an error tells the model the call failed and traps it in pointless retry loops.
 
+```python
+# INVALID: treating 0 matching rows as an error traps Claude in retry loops
+# return {"isError": True, "error": "No orders found"}
+
+# VALID: return a shaped empty set with isError: False
+return {"matches": [], "count": 0, "isError": False}
+```
+
+**Why valid is better:** Returning `isError: False` with `count: 0` tells Claude the query succeeded and no matching records exist, so the agent can answer the user or stop cleanly instead of retrying the same search repeatedly.
+
 #### `tool_choice`, `strict: true`, and Tool-Set Bloat
 
 During a multi-turn conversation, whenever Claude returns `stop_reason == "tool_use"`, your application executes each requested `tool_use` block, appends the assistant turn and a user turn containing matching `tool_result` blocks (`tool_use_id`, `content`, and snake_case `is_error`), and repeats until `stop_reason == "end_turn"` (see [Domain 1](./D1-Agents-and-Workflows.md) for the full raw Messages API loop).
@@ -169,6 +179,8 @@ def search_catalog(query: str) -> dict[str, object]:
 
 For full transport and security baselines, see the [MCP `2026-07-28` Specification](https://modelcontextprotocol.io/specification/2026-07-28), the [Official `mcp` Python SDK (`2.3.0`)](https://pypi.org/project/mcp/), and the Open Worldwide Application Security Project ([OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/)).
 
+> **Exam Perspective:** Remember the three MCP ownership boundaries (**Tools** = model-controlled, **Resources** = app-controlled, **Prompts** = user-controlled), use **`MCPServer`** (`mcp>=2.3.0`, not `FastMCP`) and **`streamable_http_client`** with OAuth 2.1 + `Origin` checks for remote servers, and never trust `ToolAnnotations` as a security lock.
+
 ---
 
 ### 4.3 Capability Mechanism Selection: Choosing Between Tools, MCP, Skills, Hooks, and Subagents
@@ -197,6 +209,8 @@ flowchart TD
 | **Custom App Tool** | Inside your application process | Your app team | Passed in request `tools` list; executed client-side by your handler |
 | **Skill (`SKILL.md`)** | Local/repo markdown skill folder | App/workflow author | Loaded as procedural instructions when task matches skill description |
 | **MCP Server (`MCPServer`)** | Standalone local (`stdio`) or remote (`Streamable HTTP`) server | Platform / service team | Discovered via MCP handshake (`tools/list`, `resources/list`) and called over MCP |
+
+> **Exam Perspective:** Choose a **Skill (`SKILL.md`)** for portable procedural instructions without external I/O, a **Custom App Tool** for single-app logic, and an **`MCPServer`** whenever live external data or actions must be shared across multiple clients (e.g., Claude Code, Slack bot, and backend agents).
 
 ---
 

@@ -211,6 +211,21 @@ When an evaluation fails, inspect the full request/response trace and **isolate 
 | **Format Drift** | App used brittle regex/free-text parsing instead of `output_config={"format": ...}` or `.parse()`. | Prompt lacked clear schema examples or `max_tokens` truncated the closing brace (`stop_reason == "max_tokens"`). |
 | **Inconsistent Output** | Non-deterministic `temperature > 0` or unpinned moving model alias across runs. | Underspecified rubric/instructions leaving multiple valid interpretations (`pass^k` drops). |
 
+```python
+# INVALID: patching the system prompt ("CRITICAL: NEVER HALLUCINATE") before checking trace fields
+# VALID: isolate integration-layer defects BEFORE rewriting prompts
+def diagnose_trace(trace: dict) -> str:
+    if not trace.get("retrieved_chunks"):
+        return "integration_defect: empty retrieval (check ACL filter or top_k)"
+    if trace.get("stop_reason") == "max_tokens":
+        return "integration_defect: output truncated (raise max_tokens)"
+    return "model_defect: inspect prompt clarity, schema, or grounding rules"
+```
+
+**Why valid is better:** Adding louder prompt rules cannot fix an empty `retrieved_chunks` list or a truncated `max_tokens` response; inspecting the integration layer first fixes the actual root cause and avoids wasting cycles on prompt churn.
+
+> **Exam Perspective:** Whenever an exam trace shows `retrieved_chunks: []`, a dropped `tool_result`, or `stop_reason == "max_tokens"`, **never pick an answer that rewrites the system prompt first**—always fix the integration-layer defect before evaluating model output.
+
 ---
 
 ## 5. Progressive Worked Examples (Python 3.12+)

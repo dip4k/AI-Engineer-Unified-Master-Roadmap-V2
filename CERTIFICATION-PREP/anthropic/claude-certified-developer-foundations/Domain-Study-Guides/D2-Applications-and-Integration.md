@@ -139,7 +139,10 @@ An HTTP `200 OK` only means the API server processed your request without a tran
 - `refusal`: A safety classifier or policy boundary refused the request.
 
 ```python
-# Always branch on stop_reason rather than assuming HTTP 200 means a complete answer
+# INVALID: assumes HTTP 200 means a complete text reply and ignores stop_reason
+# reply_text = response.content[0].text  # Crashes on ThinkingBlock and hides truncation!
+
+# VALID: branch on stop_reason and filter blocks by type
 if response.stop_reason == "tool_use":
     tool_calls = [b for b in response.content if b.type == "tool_use"]
 elif response.stop_reason == "max_tokens":
@@ -149,6 +152,8 @@ elif response.stop_reason == "pause_turn":
 elif response.stop_reason == "refusal":
     handle_policy_refusal(response)
 ```
+
+**Why valid is better:** Reading `response.content[0].text` crashes whenever `ThinkingBlock` is first and silently displays half-finished answers when `stop_reason == "max_tokens"`; branching on `stop_reason` and filtering by `block.type` handles truncation, tool loops, and refusals safely.
 
 #### Guaranteed Structured Outputs via Constrained Decoding (`anthropic>=2.14.0`)
 Prompting alone cannot guarantee valid JSON under complex nesting, so Structured Outputs use **constrained decoding**—the sampler masks out any token that would violate your compiled JSON Schema grammar. Setting `additionalProperties: false` on every object schema prevents the model from inventing unrequested keys, ensuring deterministic downstream parsing:
@@ -219,11 +224,36 @@ With single-request API mechanics in place, the next question is where your appl
 
 ### 4.2 Application Boundary and Surface Behavior: First-Party API vs. Managed Surfaces
 
-A frequent source of production surprises is that **different Claude surfaces wrap the model in different harnesses**, and your backend owns the **application boundary** completely:
+A frequent source of production surprises—and `CCDV-F` exam questions—is that **different Claude surfaces wrap the model in different harnesses**, and your backend owns the **application boundary** completely. Knowing what happens automatically on a managed surface versus what your own code must enforce prevents silent regressions when moving from prototype to production:
 
-- **End-User Surfaces (`claude.ai`, Claude Desktop, Claude Code):** These products automatically inject their own hidden system prompts, built-in tools, memory, citation rendering, and safety wrappers. For example, Claude Code automatically reads `CLAUDE.md` and `.claude/rules/` from your repository.
-- **Raw Messages API & Backend Ownership:** When your Python microservice calls `client.messages.create()`, **none** of that surface scaffolding exists. Your **server-side backend** owns the application boundary: it stores `x-api-key` in a secrets manager, constructs `system` prompts, persists and trims `messages`, executes tools, and explicitly loads any workspace rules (such as `.claude/rules/style.md`) from disk or config. A browser Single-Page Application (`SPA`) or mobile client must **never** hold `x-api-key` or call `POST /v1/messages` directly—it should call your backend proxy instead.
+| Surface / Runtime | Hidden Harness & Auto-Loaded Rules | Session & Schema Ownership | What Crosses the Application Boundary |
+|---|---|---|---|
+| **`claude.ai` / Claude Desktop** | Injects Anthropic's product system prompt, built-in web/file tools, and memory. | Anthropic manages session history and UI rendering. | User messages, uploaded files, and configured Model Context Protocol (`MCP`) connectors. |
+| **Claude Code (`CLI` / `IDE`)** | Auto-loads `CLAUDE.md`, `.claude/rules/*.md`, `.claude/settings.json`, `.mcp.json` (shared `MCP` tool server configs), and built-in file/bash tools. | Claude Code manages session history, compaction, and tool approvals. | Repository files, shell outputs, and `MCP` tool payloads. |
+| **`claude-agent-sdk`** | Provides built-in tools and agent loop, **but omits `CLAUDE.md` / `settings.json` unless `setting_sources` (e.g., `["project"]`) is passed in `ClaudeAgentOptions`**. | SDK manages turn history (`ClaudeSDKClient`); your code supplies hooks and schemas. | Only the `system_prompt`, tools, `setting_sources`, and `messages` you configure. |
+| **Raw Messages API (`client.messages.create`)** | **Zero** hidden scaffolding, zero auto-loaded `CLAUDE.md`, and zero built-in tools. | Your backend persists `messages`, enforces `output_config.format`, and runs all tools. | Only what your server explicitly serializes into `system`, `messages`, `tools`, and `files`. |
+
+Three boundary rules govern almost every Domain 2 surface and schema question:
+- **Explicit Boundary Control in Backend Services:** A browser Single-Page Application (`SPA`) or mobile client must **never** hold `x-api-key` or call `POST /v1/messages` directly. Route requests through your server-side backend, which injects credentials from a secrets manager, strips untrusted client-supplied `system` overrides, loads workspace rules (such as `.claude/rules/style.md`) from disk if needed, and validates outputs against your schema before returning data to the client.
+- **Schema & Session Decisions at the Boundary:** When moving a workflow from Claude Code or `claude.ai` into an automated microservice, do **not** rely on conversational session memory or prose formatting instructions. Persist normalized turn history in your own database (trimming stale tool payloads), and enforce `output_config={"format": ...}` or `.parse(output_format=...)` at the API boundary so downstream systems receive guaranteed JSON.
 - **`Anthropic()` vs. `AsyncAnthropic()`:** Use synchronous `Anthropic()` in Command-Line Interface (`CLI`) scripts, batch workers, or standard threaded web handlers. In asynchronous services (`FastAPI`, `aiohttp`, or `asyncio` worker pools), always use `AsyncAnthropic()` with `await` / `async with client.messages.stream(...)` so network Input/Output (`I/O`) never blocks the event loop.
+
+```python
+from pathlib import Path
+from anthropic import AsyncAnthropic
+
+# Backend boundary: load workspace rules explicitly and validate client input server-side
+async def handle_support_request(user_query: str, session_history: list[dict]) -> str:
+    style_rules = Path(".claude/rules/style.md").read_text(encoding="utf-8")
+    client = AsyncAnthropic()  # Reads ANTHROPIC_API_KEY from server environment
+    messages = [*session_history, {"role": "user", "content": user_query}]
+    resp = await client.messages.create(
+        model="claude-sonnet-5-5", max_tokens=512, system=style_rules, messages=messages
+    )
+    return "".join(b.text for b in resp.content if b.type == "text")
+```
+
+> **Exam Perspective:** If a scenario says *"A prompt worked in Claude Code but ignores coding standards when called from a Python microservice,"* the root cause is that the raw Messages API does not auto-load `CLAUDE.md` or `.claude/rules/`—your backend must load and pass them explicitly.
 
 Once your backend boundary is cleanly separated from client surfaces, you need to govern prompts, schemas, and model versions across environments.
 
@@ -231,11 +261,31 @@ Once your backend boundary is cleanly separated from client surfaces, you need t
 
 ### 4.3 Configuration and SDLC Integration: Versioning Prompts, Schemas, and Model Pins
 
-Treat prompts, tool schemas, and agent configs with the same rigor as application code across your Software Development Life Cycle (`SDLC`):
+Treat prompts, tool schemas, `CLAUDE.md`, `settings.json`, and plugin manifests with the same rigor as application code across your Software Development Life Cycle (`SDLC`):
 
-1. **Isolate `dev` / `staging` / `prod` Environments:** Maintain separate workspaces, API keys, and spend caps per environment so runaway `dev` tests cannot exhaust `prod` rate limits or budgets. Pin exact model snapshot IDs in `staging` and `prod` (for example, tracking retirements such as **`claude-sonnet-4-5-20250929` retired on `2026-11-30`**) rather than relying on unpinned floating aliases in schema-sensitive pipelines.
-2. **Version Prompts and Schemas in Git:** Store `CLAUDE.md`, `.claude/settings.json`, prompt templates, and tool JSON schemas alongside the Python code that calls them, decoupling prompt/schema definitions from business logic so you can refactor or A/B test without rewriting orchestration code.
-3. **Gate Merges in Continuous Integration / Continuous Deployment (`CI/CD`):** Run deterministic `unittest` schema/tool checks, deprecated-parameter linters (catching legacy `budget_tokens` or assistant prefill before `5.x` upgrades), and golden regression evaluations on every Pull Request (`PR`), then promote changes through `dev` -> `staging` -> canary `prod` rollouts.
+1. **Isolate `dev` / `staging` / `prod` Environments & Pin Model Snapshots:** Maintain separate workspaces, API keys, and spend caps per environment so runaway `dev` tests cannot exhaust `prod` rate limits or budgets. Pin exact model snapshot IDs in `staging` and `prod` (for example, tracking retirements such as **`claude-sonnet-4-5-20250929` retired on `2026-11-30`**) rather than relying on unpinned floating aliases in schema-sensitive pipelines.
+2. **Version Prompts, Schemas, `CLAUDE.md`, and `settings.json` in Git:** Store `CLAUDE.md` (persistent project instructions), `.claude/settings.json` (team-shared permissions and hooks), prompt templates, and tool JSON schemas alongside the Python code that calls them, decoupling prompt and schema definitions from business logic so you can refactor or A/B test without rewriting orchestration code. Keep personal overrides in `.claude/settings.local.json` (excluded from Git via `.gitignore`) rather than modifying shared `.claude/settings.json` so one developer's local experiment never leaks to teammates or `CI`.
+3. **Manage Plugin Dependencies & `.mcp.json` Explicitly:** When teams share skills, hooks, slash commands, and `MCP` servers as a versioned **Claude Code Plugin** (`.claude-plugin/plugin.json`), pin explicit plugin versions and declare required `MCP` servers in `.mcp.json` using `${ENV_VAR}` placeholders (so each developer's machine or `CI` runner injects its own API tokens at runtime instead of committing secrets to Git). Updating a plugin version or `settings.json` rule affects every downstream developer and headless `CI` runner that consumes it, so test plugin updates on a branch before rolling them out org-wide.
+4. **Gate Merges in Continuous Integration / Continuous Deployment (`CI/CD`):** Run deterministic `unittest` schema/tool checks, deprecated-parameter linters (catching legacy `thinking={"type": "enabled", "budget_tokens": ...}` or trailing `assistant` prefill before `5.x` upgrades), headless `claude -p "..." --permission-mode dontAsk` checks (`-p` runs non-interactively in `CI`, and `dontAsk` auto-denies any tool not explicitly pre-approved so jobs never hang), and golden regression evaluations on every Pull Request (`PR`), then promote changes through `dev` -> `staging` -> canary `prod` rollouts.
+
+| Configuration Change | Effect on Local Dev | Effect on Headless `CI` | Effect on Staging / Prod Microservice |
+|---|---|---|---|
+| **Edit `CLAUDE.md` or `.claude/rules/`** | Loaded automatically by Claude Code on next session. | Loaded automatically by `claude -p` in `CI`. | **No effect** unless your backend explicitly reads those files from disk. |
+| **Edit `.claude/settings.json` (e.g., `allow`/`deny` or hooks)** | Changes permissions and hooks for all teammates after `git pull`. | Enforced in `CI` (note: `auto` and `bypassPermissions` are ignored in repo `settings.json`). | **No effect** on raw Messages API services; `claude-agent-sdk` requires `setting_sources=["project"]`. |
+| **Update `.claude-plugin/plugin.json` or `.mcp.json`** | Updates shared skills, hooks, and `MCP` servers for all plugin consumers. | Breaks `CI` immediately if a required `${ENV_VAR}` or `MCP` dependency is missing. | **No effect** unless the production runtime connects to the same `MCP` server. |
+| **Bump pinned `model` ID (e.g., `4.5` -> `5.5`)** | Immediate behavior shift if developer config uses the same pin. | Triggers golden-eval and deprecation gates on the `PR`. | Can trigger **`HTTP 400`** if legacy `budget_tokens` or assistant prefill remain in requests. |
+
+```json
+// .claude-plugin/plugin.json: pin team plugin version and declare dependencies cleanly
+{
+  "name": "payments-sdlc-kit",
+  "version": "1.4.0",
+  "description": "Shared compliance hooks, PR review skill, and Jira MCP config",
+  "mcpServers": "./.mcp.json"
+}
+```
+
+> **Exam Perspective:** When a question asks how a configuration change affects each environment, trace **which runtime actually reads that artifact**: `CLAUDE.md`, `.claude/settings.json`, and plugins govern Claude Code (and `claude-agent-sdk` only when `setting_sources` is configured), whereas raw Messages API microservices are governed solely by your backend code, environment variables, and pinned `model` IDs.
 
 Even with clean `CI/CD` gates, live network calls and multi-cloud deployments will encounter transient failures, large files, and provider-specific caps.
 
@@ -255,10 +305,12 @@ The official Python SDK (`anthropic>=2.14.0`) defaults to **`max_retries=2`** an
 
 ([Rate Limits](https://platform.claude.com/docs/en/api/rate-limits))
 
-#### Files API (`file_id` Semantics) & Cloud-Provider Parity
-When an application asks multiple follow-up questions about the same large PDF, image, or text file, re-sending base64 bytes on every turn wastes upload bandwidth and slows down requests. On the **first-party Anthropic API**, you can upload the file once via the **Files API (`files-api-2025-04-14`, up to `500 MB`)** and reference its `file_id` across subsequent turns.
+**Streaming Event & Terminal-Event Defects:** When debugging degraded streaming code, verify two invariants first: (1) the consumer must accumulate all `content_block_delta` chunks until **`message_stop`** rather than exiting on `content_block_stop` (which only closes one block, such as `thinking` at `index=0`), and (2) it must read `stop_reason` from **`message_delta`** and discard partial buffers if a mid-stream `event: error` (`overloaded_error`, `529`) arrives without `message_stop`.
 
-Crucially, `file_id` is an **opaque, workspace-scoped server reference**—it is **not** a local filesystem path or Uniform Resource Locator (`URL`), so you cannot pass `file_id` to Python's `open()` or local shell tools; it is valid only inside Anthropic Messages API `document` or `image` content blocks within the same workspace:
+#### Files API (`file_id` Semantics), Multi-Format Ingestion & Cloud-Provider Parity
+When an application asks multiple follow-up questions about the same large PDF, image, or plain-text file, re-sending base64 bytes on every turn wastes upload bandwidth and slows down requests. On the **first-party Anthropic API**, you can upload the file once via the **Files API (`files-api-2025-04-14`, up to `500 MB`)** and reference its `file_id` across subsequent turns.
+
+Crucially, `file_id` is an **opaque, workspace-scoped server reference**—it is **not** a local filesystem path or Uniform Resource Locator (`URL`), so you cannot pass `file_id` to Python's `open()` or local shell tools; it is valid only inside Anthropic Messages API `document` or `image` content blocks within the same workspace. Common multi-format ingestion bugs include omitting the `files-api-2025-04-14` beta header (sent automatically when you use `client.beta.files.*` in the SDK), sending an image Multipurpose Internet Mail Extensions (`MIME`) type such as `image/png` inside a `"type": "document"` block instead of `"type": "image"`, passing an unresized `> 8000px` image, or sending `file_id` to Amazon Bedrock, Google Vertex AI, or Microsoft Foundry (which only accept inline/cloud payloads):
 
 ```python
 uploaded = client.beta.files.upload(file=("contract.pdf", pdf_bytes, "application/pdf"))
@@ -274,6 +326,8 @@ If you deploy on **Amazon Bedrock**, **Google Vertex AI**, or **Microsoft Foundr
 | **Files API (`500 MB`)** | Supported (`files-api-2025-04-14`). | Not supported (use inline payloads or cloud-bucket references). | **Returns `400`** (unsupported). |
 | **Inline PDF / Document Cap** | `128 MB` inline PDFs; up to `600` pages on 1M-context models (`100` on 200K). | **`~32 MB`** payload cap; Vertex caps at **`100` visual pages**. | Standard inline limits; verify model-specific cap. |
 | **Agent Skills / Dynamic Filtering / Programmatic Tool Calling** | Supported. | Verify per-feature General Availability (`GA`) status. | **Returns `400`** on Files API, Agent Skills, dynamic filtering, and programmatic tool calling. |
+
+> **Exam Perspective:** In Domain 2 debugging items, always check three things first: (1) does the streaming loop wait for `message_stop` and read `message_delta.stop_reason`, (2) does the retry handler halt on `400` and `429 enforced_spend_limit_reached`, and (3) is the code attempting `files-api-2025-04-14` or `file_id` on Bedrock, Vertex AI, or Microsoft Foundry?
 
 With the full API contract, surface boundaries, `SDLC` controls, and cloud parity limits established, let us translate these rules into runnable Python `3.12+` code.
 

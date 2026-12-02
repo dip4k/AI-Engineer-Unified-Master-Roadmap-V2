@@ -202,6 +202,21 @@ Three extension nuances appear frequently on the exam:
 - **Subagent Context Isolation (`.claude/agents/*.md`):** Subagents start with a fresh context window, obey their own `tools`, `model`, and `permissionMode` frontmatter, and return only a concise final summary to the parent agent—ideal for read-only security audits or broad repository searches.
 - **Slash Commands with `$ARGUMENTS` (`.claude/commands/*.md`):** Unlike Skills (which Claude can auto-trigger when relevant), Slash Commands are explicitly invoked by the developer (such as `/release-notes v2.4.0`), substituting everything typed after the command name into `$ARGUMENTS`.
 
+```yaml
+# INVALID: putting a 400-line Python guide or a security ban in ./CLAUDE.md (bloats every session & is non-deterministic)
+# VALID: scope style rules by path (.claude/rules/*.md) and isolate heavy workflows with context: fork
+# .claude/skills/db-audit/SKILL.md
+---
+name: db-audit
+description: Audit SQL migrations for locking or destructive DDL before merge.
+context: fork
+---
+```
+
+**Why valid is better:** Keeping `./CLAUDE.md` lean and moving heavy workflows into a forked `SKILL.md` (with `PreToolUse` exit-code-`2` hooks for hard bans) avoids polluting unrelated sessions with 400 lines of context and enforces security gates deterministically.
+
+> **Exam Perspective:** Choose **Rules (`paths:`)** for file-type conventions, **Skills** (`SKILL.md`) for reusable multi-step workflows, **Hooks (`exit 2`)** for deterministic gates that must never be skipped, **Subagents** for isolated noisy searches, **Slash Commands** for explicit `/cmd` shortcuts, and **Plugins** to distribute the whole bundle to teams.
+
 *Reference: [Claude Code Official Documentation](https://code.claude.com/docs/en/).*
 
 With the six extension mechanisms clear, let's put them into practice with minimal and production-ready configuration examples you can test immediately.
