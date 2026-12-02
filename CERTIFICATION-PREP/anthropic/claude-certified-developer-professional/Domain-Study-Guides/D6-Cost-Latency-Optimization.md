@@ -358,7 +358,7 @@ Explain to a product manager why enabling `stream=True` will make a slow multi-t
 1. **A1:** You pay the **`>100K` (`5x`) rate** across the request, because `input_tokens + cache_creation_input_tokens + cache_read_input_tokens = 101,000 > 100,000`.
 2. **A2:** `claude-opus-4-7` has a **`2,048`-token** minimum cache floor (versus `512` on `claude-sonnet-5-5`), so a `1,500`-token prefix is below the floor and is not cached.
 3. **A3:** Execute the 4 independent read-only tool calls **in parallel** within a single turn (`asyncio.gather`), reducing tool wait from $\sum t_i$ to $\max(t_i)$.
-4. **A4:** **`0.025x`** (`0.05x` Sonnet 5.5 cache read $\times$ `0.5x` Batch API discount = `$0.05 / MTok`).
+4. **A4:** **`0.025x`** (`0.05x` Sonnet 5.5 cache read × `0.5x` Batch API discount = `$0.05 / MTok`).
 
 ---
 

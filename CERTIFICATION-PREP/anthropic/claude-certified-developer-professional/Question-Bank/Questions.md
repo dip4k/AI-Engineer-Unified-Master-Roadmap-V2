@@ -14,7 +14,7 @@ A supervisor agent dispatches three specialist subagents (billing, inventory, sh
 - **D.** Set `output_config={"effort": "max"}` on the supervisor to filter out subagent domain-bleed errors after they return.
 
 ### `Q02` (`D1.1` — Multi-Agent Orchestration)
-An enterprise procurement agent can draft purchase orders and submit payments over $5,000 via an external ERP tool. Management requires that no payment above $5,000 executes without finance sign-off, even if the agent is confident. Which design enforces this requirement?
+An enterprise procurement agent can draft purchase orders and submit payments over `$5,000` via an external ERP tool. Management requires that no payment above `$5,000` executes without finance sign-off, even if the agent is confident. Which design enforces this requirement?
 - **A.** Add a system prompt rule instructing the agent to ask the user for confirmation before calling the payment tool.
 - **B.** Run a second Claude instance as a critic to review the payment amount and auto-approve if the invoice matches.
 - **C.** Emit an OpenTelemetry audit event on every payment tool call and block accounts asynchronously during nightly finance reconciliation.

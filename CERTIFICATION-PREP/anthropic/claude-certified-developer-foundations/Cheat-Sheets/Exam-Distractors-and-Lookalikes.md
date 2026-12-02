@@ -40,7 +40,7 @@ Real `CCDV-F` questions rarely test whether you recognize a feature name—they 
 | **Precision vs. Recall vs. F1** | Optimize **Precision** when false positives are costly (such as wrongly blocking valid refunds), optimize **Recall** when false negatives are dangerous (such as missing fraud or prompt injection), and use **F1** when balancing both. |
 | **Outcome Grading vs. Transcript Grading** | Grade the final **Outcome** (database or file state) whenever multiple valid tool sequences exist, and reserve **Transcript** grading for cases where exact step ordering is mandatory. |
 | **Overall Accuracy vs. Stratified Audit (Simpson's Paradox)** | A `98%` overall accuracy average can hide a `40%` failure rate on rare cohorts, so always maintain **5–10% stratified human audits** across document types and vendors. |
-| **Same-Chat Review vs. Fresh-Instance Judge** | Never ask the same chat that generated code to review it, because it suffers from confirmation bias. Instead, send the code and failing tests to a **fresh instance**, and calibrate judges against human labels ($\kappa \ge 0.7$). |
+| **Same-Chat Review vs. Fresh-Instance Judge** | Never ask the same chat that generated code to review it, because it suffers from confirmation bias. Instead, send the code and failing tests to a **fresh instance**, and calibrate judges against human labels (`κ >= 0.7`). |
 
 ### Domain 5: Model Selection & Optimization (`12%`)
 | Look-Alike Pair | Exact Exam Difference |
@@ -116,7 +116,7 @@ If an option contains any of these phrases, cross it out right away:
 | **D2** | Streaming with `thinking` on | `break` on `content_block_stop` | Exits after `thinking` block `0` before `text` arrives. | Consume events until **`message_stop`** and read `message_delta.stop_reason`. |
 | **D2** | Porting `1P` app to Microsoft Foundry | Keep Files API + Agent Skills on Foundry | Foundry rejects `1P` betas with **`HTTP 400`**. | Pass inline base64 or text and use standard self-hosted tools. |
 | **D3** | Org-wide non-overridable block | Put rule in `~/.claude/settings.json` or `CLAUDE.md` | User settings have the lowest precedence, and `CLAUDE.md` is advisory. | Put the `deny` rule in **Enterprise Managed Policy** `settings.json`. |
-| **D4** | Customer-facing workflow reliability | Optimize `pass@5` (`99.97%`) | `pass@5` only checks if *1 of 5* attempts passed. | Measure **`pass^k`** (all `k` succeed) and use a calibrated judge ($\kappa \ge 0.7$). |
+| **D4** | Customer-facing workflow reliability | Optimize `pass@5` (`99.97%`) | `pass@5` only checks if *1 of 5* attempts passed. | Measure **`pass^k`** (all `k` succeed) and use a calibrated judge (`κ >= 0.7`). |
 | **D5** | `130K`-token escalation threads | Route everything to `claude-haiku-5-5` | Hits Haiku `5.5`'s **`5x` price cliff above `100K` tokens**. | Trim below `100K` or route `>100K` prompts to **`claude-sonnet-5-5`**. |
 | **D6** | Strict JSON + span Citations API | Pass `output_config.format` + `citations=True` together | These features are incompatible in one request (**`HTTP 400`**). | Use a **2-step pipeline**: cite first, then extract JSON. |
 | **D7** | Summarizing untrusted URLs safely | Disable URLs, or warn in `system` prompt | Disabling breaks the product, and prompt warnings can be bypassed. | Use a **tool-less quarantine subagent**, `html.escape`, and `PreToolUse`. |

@@ -606,7 +606,7 @@ An async Python worker enriches 5,000 legal records overnight against a rate-lim
 #### Multiple-Choice Answer Key
 
 1. **Correct: B**
-   - *Key evidence:* `StandardScaler().fit_transform(X)` computes global $\mu$ and $\sigma$ over both train and test rows.
+   - *Key evidence:* `StandardScaler().fit_transform(X)` computes global $\mu$ and σ over both train and test rows.
    - *Why B satisfies constraints:* Keeps scaling statistics strictly isolated to training data when moved inside `Pipeline` (`SRC-029`).
    - *Why distractors fail:* A is false (`StandardScaler` transforms `X`, not `y`); C is false (`train_test_split` accepts NumPy arrays); D confuses statistical leakage with optimization speed.
    - *Principle:* **Never fit any data-dependent transform before splitting.**

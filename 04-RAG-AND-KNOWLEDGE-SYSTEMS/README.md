@@ -127,7 +127,7 @@ flowchart TD
    - **Embedding model selection trade-offs:** Choose a **general-purpose dense model** (e.g., `768`–`1536` dims) for standard short-chunk semantic search; choose an **MRL-capable model** when vector RAM or latency requires dimension truncation; choose a **long-context embedding model** (`8K+` tokens) when using Late Chunking; and always pair dense embeddings with **BM25/sparse vectors** when exact policy IDs or SKUs matter.
 3. **Reciprocal Rank Fusion (`RRF`):** Merges incompatible score scales (BM25 unbounded floats vs. cosine `[-1, 1]`) using rank positions alone:
    $$\text{RRF}(d) = \sum_{r \in \text{retrievers}} \frac{1}{k + \text{rank}_r(d)}$$
-   with smoothing constant typically $k = 60$.
+   with smoothing constant typically `k = 60`.
 4. **Bi-Encoder Retrieve -> Cross-Encoder Rerank:** Bi-encoders embed query and chunk independently (fast `O(1)` lookup, no cross-attention). A **cross-encoder reranker** encodes `[query; chunk]` jointly with full cross-attention over the top `k` RRF candidates (`e.g., 20–50`) and returns the top `n` (`e.g., 3–5`).
 5. **HNSW Overfiltering & Tenant ACLs:**
    An HNSW index is a multi-layer proximity graph where search hops greedily from node to nearest neighbor; when a selective tenant filter is applied *after* the graph search (`post-filtering`), the top-`k` slots fill up with majority-tenant neighbors and get discarded, collapsing recall to zero. Even checking the filter *during* naive graph traversal can hit dead ends where none of a node's immediate neighbors match the tenant, which is why `pgvector` `iterative_scan` and Qdrant **ACORN-1** (a predicate-aware HNSW graph traversal algorithm) are required to keep exploring past filtered-out nodes.

@@ -109,7 +109,7 @@ flowchart TD
 - **Saturation & Graduation:** When a capability task reaches high, stable pass rates (e.g., `>= 95%`), it *saturates*—it no longer differentiates improvements—and **graduates** into the continuous CI regression suite while new, harder capability tasks are added.
 
 ### 4.3 `pass@k` vs. `pass^k`
-Given `n` independent trials for a task where `c` trials succeed ($0 \le c \le n$) and sample size `k` ($1 \le k \le n$), two complementary metrics measure very different properties (`SRC-053`):
+Given `n` independent trials for a task where `c` trials succeed (`0 <= c <= n`) and sample size `k` (`1 <= k <= n`), two complementary metrics measure very different properties (`SRC-053`):
 
 - **`pass@k`** (probability that **at least 1** of `k` sampled trials succeeds):
   $$\text{pass@}k = 1 - \frac{\binom{n - c}{k}}{\binom{n}{k}}$$
@@ -119,11 +119,11 @@ Given `n` independent trials for a task where `c` trials succeed ($0 \le c \le n
   $$\text{pass\textasciicircum}k = \frac{\binom{c}{k}}{\binom{n}{k}}$$
   Best for **production enterprise workflows** (like Insurance Claims AI) where every customer interaction must succeed reliably.
 
-Notice the finite-sample divergence when $n = 5, c = 3, k = 3$:
-- $\text{pass@}3 = 1 - \frac{\binom{2}{3}}{\binom{5}{3}} = 1 - 0 = 1.0000$ ($100\%$)
+Notice the finite-sample divergence when `n = 5, c = 3, k = 3`:
+- $\text{pass@}3 = 1 - \frac{\binom{2}{3}}{\binom{5}{3}} = 1 - 0 = 1.0000$ (`100%`)
 - $\text{pass\textasciicircum}3 = \frac{\binom{3}{3}}{\binom{5}{3}} = \frac{1}{10} = 0.1000$ ($10\%$)
 
-An agent with $60\%$ per-trial reliability looks "perfect" under `pass@3` (`1.0000`) while failing $90\%$ of 3-run consistency checks under `pass^3` (`0.1000`). Even with a seemingly strong **`p = 0.80`** per-trial success rate (in the large-`n` limit where $\text{pass@}k = 1 - (1 - p)^k$ and $\text{pass\textasciicircum}k = p^k$), the two metrics diverge sharply as `k` grows:
+An agent with `60%` per-trial reliability looks "perfect" under `pass@3` (`1.0000`) while failing `90%` of 3-run consistency checks under `pass^3` (`0.1000`). Even with a seemingly strong **`p = 0.80`** per-trial success rate (in the large-`n` limit where $\text{pass@}k = 1 - (1 - p)^k$ and $\text{pass\textasciicircum}k = p^k$), the two metrics diverge sharply as `k` grows:
 
 | `k` (Trials) | `pass@k` ($1 - (1 - 0.8)^k$) | `pass^k` ($0.8^k$) | Operational Interpretation (`p = 0.80`) |
 |---|---|---|---|

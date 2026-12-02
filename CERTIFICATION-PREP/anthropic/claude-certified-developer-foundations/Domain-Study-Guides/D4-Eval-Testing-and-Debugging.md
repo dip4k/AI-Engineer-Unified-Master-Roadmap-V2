@@ -119,9 +119,9 @@ For the full taxonomy and grading patterns, see [Demystifying evals for AI agent
 #### Consistency Metrics: `pass@k` vs. `pass^k`
 Suppose a single trial succeeds with probability `p = 0.80` across `k = 5` independent runs:
 
-| Metric | Formula | Value ($p=0.80, k=5$) | When to Use |
+| Metric | Formula | Value (`p = 0.80, k = 5`) | When to Use |
 |---|---|---|---|
-| **`pass@k`** | $1 - (1 - p)^k$ | $1 - 0.20^5 = \mathbf{99.97\%}$ | **At least 1 of `k` succeeds.** Good for offline code generation or exploration where a human or test suite picks the winning candidate. |
+| **`pass@k`** | `$1` - (1 - p)^k$ | `$1` - 0.20^5 = \mathbf{99.97\%}$ | **At least 1 of `k` succeeds.** Good for offline code generation or exploration where a human or test suite picks the winning candidate. |
 | **`pass^k`** | $p^k$ | $0.80^5 = \mathbf{32.77\%}$ | **All `k` attempts succeed.** Critical for customer-facing, financial, or automated multi-turn workflows where *every* live user run must be reliable. |
 
 Notice the dramatic gap: an `80%` per-run success rate looks great under `pass@5` (`99.97%`) but fails two-thirds of the time under `pass^5` (`32.77%`).

@@ -15,7 +15,7 @@
 7. **⚠️ HTTP `400` on `5.x` (`D5`/`D2`):** Remove `budget_tokens` (use `thinking={"type": "adaptive"}` + `output_config={"effort": ...}`) and remove **assistant prefill** (`4.6+`).
 8. **🔒 Prompt Injection (`D7`):** Wrap untrusted data in XML tags + isolate in a **tool-less quarantine subagent** (`allowed_tools=[]`) + enforce least-privilege **hooks**.
 9. **🔑 API Keys (`D7`):** Use a **server-side proxy** (never client bundles) + **workspace-scoped keys** per environment (`dev`/`staging`/`prod`), never shared Admin keys.
-10. **🧪 Eval Failures (`D4`):** Isolate the **integration layer** (retriever `top_k=0`, streaming, schema) before rewriting prompts; calibrate LLM-as-judge against human-labeled golden sets ($\kappa \ge 0.7$).
+10. **🧪 Eval Failures (`D4`):** Isolate the **integration layer** (retriever `top_k=0`, streaming, schema) before rewriting prompts; calibrate LLM-as-judge against human-labeled golden sets (`κ >= 0.7`).
 
 ---
 
@@ -41,7 +41,7 @@
 | *What fails with `400` on `4.6+` / `4.7+` / `5.x`?* | Assistant prefill (`4.6+`), manual `budget_tokens` (`4.7+`/`5.x`), **`temperature` / `top_p` / `top_k`** (`4.7+`/`5.x` or with thinking), and `output_config.format` + `citations` together. |
 | *How should you revise failing prompts and parse fallback JSON (`D6.2`–`D6.4`)?* | Do **prompt revision** from regression evals with realistic edge-case **few-shot** examples; wrap fallback text in **defensive fence-stripping + Pydantic** validation; require **`"not found"`** when evidence is absent. |
 | *How do `--allowedTools` vs. `--tools`, and Skills vs. Plugins differ (`D3`)?* | `--allowedTools` auto-approves without prompting; `--tools` restricts available built-ins. Distribute team bundles of Skills + Hooks + Commands as a **Plugin** (`.claude-plugin/plugin.json`). |
-| *Why use `clear_tool_uses_20250919` vs. `compact-2026-09-04`, and a fresh-instance reviewer?* | `clear_tool_uses_20250919` prunes noisy tool outputs (never mix with `compact-2026-01-12`; use `compact-2026-09-04`). Always send code + failing tests to a **fresh instance** (avoid confirmation bias), and calibrate judges (**Cohen's $\kappa \ge 0.7$**). |
+| *Why use `clear_tool_uses_20250919` vs. `compact-2026-09-04`, and a fresh-instance reviewer?* | `clear_tool_uses_20250919` prunes noisy tool outputs (never mix with `compact-2026-01-12`; use `compact-2026-09-04`). Always send code + failing tests to a **fresh instance** (avoid confirmation bias), and calibrate judges (**Cohen's `κ >= 0.7`**). |
 | *What is the difference between `429 rate_limit_error` and `enforced_spend_limit_reached`?* | Retry `rate_limit_error` with backoff + jitter; **never retry `enforced_spend_limit_reached`** (halt & alert billing). |
 | *How do Raw Messages API and `claude-agent-sdk` differ on tools and response parsing?* | The Raw API has **`0` built-in tools** and returns `Message.content` (filter by `block.type` instead of indexing `content[0]`). By contrast, `claude-agent-sdk` includes Claude Code tools (`allowed_tools` / `permission_mode`), requires **`setting_sources`** to load `CLAUDE.md`, names custom MCP tools **`mcp__<server>__<tool>`**, and streams **`AssistantMessage`** followed by **`ResultMessage`**. |
 | *How do you limit Claude to 1 tool call per turn, or enforce JSON in headless Claude Code?* | Messages API: **`tool_choice={"type": "auto", "disable_parallel_tool_use": True}`**. Claude Code CLI: **`claude -p ... --output-format json --json-schema '{...}'`** (and **`--fork-session`** to branch `--resume`). |
@@ -61,7 +61,7 @@ The exam has **70 items** (`60` scored + `10` unscored pretest) with a **`720`**
 | 🤖 **D1** Agents & Workflows | `17%` | `~12` | `~18 min` | Spot workflow-vs-agent cues, `PreToolUse` hooks (`on_failure="block"`), and `ThinkingBlock` signature preservation. |
 | ✍️ **D6** Prompt & Context Engineering | `15%` | `~10–11` | `~16 min` | Watch for incompatible pairs (`output_config.format` + Citations; `compact-2026-01-12` + pruning) and `/clear` vs. `/compact`. |
 | 💰 **D5** Model Selection & Optimization | `12%` | `~8–9` | `~13 min` | Check cache floors (`512`/`1,024`/`2,048`/`4,096`), `Tools -> System -> Messages` order, `>100K` Haiku cliff, and `adaptive` thinking. |
-| 🧪 **D4** Eval, Testing & Debugging | `10%` | `~7` | `~10 min` | Separate `pass@k` vs. `pass^k`, isolate integration bugs before rewriting prompts, and calibrate judges ($\kappa \ge 0.7$). |
+| 🧪 **D4** Eval, Testing & Debugging | `10%` | `~7` | `~10 min` | Separate `pass@k` vs. `pass^k`, isolate integration bugs before rewriting prompts, and calibrate judges (`κ >= 0.7`). |
 | 🛠️ **D8** Tools & MCP | `10%` | `~7` | `~10 min` | Distinguish `MCPServer` vs. `SKILL.md` vs. custom tool, `isError` (0 hits = `false`), and `strict: true` schemas. |
 | 💻 **D3** Claude Code | `8%` | `~5–6` | `~8–9 min` | Check **5 surfaces** (`CLI`, `desktop`, `IDE`, `web`, `mobile`), precedence (`Managed Policy` > `CLI Flags` > `settings.local.json` > `settings.json` > `~/.claude/settings.json`), `dontAsk` vs. `bypassPermissions`, and `-p` flags. |
 | 🔒 **D7** Security & Safety | `8%` | `~5–6` | `~8–9 min` | Eliminate prompt-only security options; enforce server-side proxies, workspace-scoped keys, and tool-less quarantine subagents. |

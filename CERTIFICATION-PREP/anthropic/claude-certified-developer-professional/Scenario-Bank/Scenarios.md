@@ -216,13 +216,13 @@ Work through each case study below to master the **key facts**, **anti-patterns*
 - **Realistic Situation:** A team's 100-item golden set has scored `99%` for four months, yet live CSAT is falling. Meanwhile, their pairwise LLM-as-judge agrees with itself `96%` of the time when run twice in `(A, B)` order, but auditing against human labels reveals **`cohens_kappa = 0.14`** and an **`88%` slot-1 win rate** (`position_flip_rate = 0.76`).
 - **Key Facts & Invariants Tested:**
   - **Saturation & Contamination:** Separate **regression** suites (`~100%` gate) from harder **capability** suites (`40%->80%`), mine production failure cohorts, and keep held-out items uncontaminated.
-  - **Judge Calibration:** Running `(A, B)` twice in the same order hides **position bias**. Swap `(A, B)` and `(B, A)`, compute **Cohen's kappa ($\kappa \ge 0.70$)** against human labels, and **withhold CI/CD gating authority** until calibrated. Re-calibrate whenever the judge model upgrades (**judge drift**).
+  - **Judge Calibration:** Running `(A, B)` twice in the same order hides **position bias**. Swap `(A, B)` and `(B, A)`, compute **Cohen's kappa (`κ >= 0.70`)** against human labels, and **withhold CI/CD gating authority** until calibrated. Re-calibrate whenever the judge model upgrades (**judge drift**).
 - **Recommended Decision & Why:** Withhold CI/CD gating authority from the biased judge immediately. Randomize/swap `(A, B)` and `(B, A)` order, refine the rubric, re-calibrate against human labels (`cohens_kappa >= 0.70`), and refresh the golden set from recent production failure cohorts.
 - **Exam Options & Distractor Breakdown:**
   - *Option A (Tempting Distractor):* Keep the judge gating CI/CD because `96%` self-consistency proves stability. -> **Why it fails:** Self-consistency in fixed `(A, B)` order simply proves consistent slot-1 position bias.
-  - *Option B (Tempting Distractor):* Upgrade the judge model to `claude-opus-5-5` without re-measuring human $\kappa$. -> **Why it fails:** **Judge drift** changes score distributions and still requires human calibration.
+  - *Option B (Tempting Distractor):* Upgrade the judge model to `claude-opus-5-5` without re-measuring human κ. -> **Why it fails:** **Judge drift** changes score distributions and still requires human calibration.
   - *Option C (Tempting Distractor):* Tune the system prompt directly on the 100 golden items until it hits `100%`. -> **Why it fails:** Causes **contamination** and overfits to saturated items.
-  - *Option D (Winning Answer):* Withhold gating authority, swap `(A, B)`/`(B, A)` order, calibrate $\kappa \ge 0.70$ against human labels, and refresh capability tests from production failures.
+  - *Option D (Winning Answer):* Withhold gating authority, swap `(A, B)`/`(B, A)` order, calibrate `κ >= 0.70` against human labels, and refresh capability tests from production failures.
 - **Follow-Up Twisters:**
   1. *What if the team evaluates RAG faithfulness in Python?* Use `ragas>=0.4.0` (`ragas.metrics.collections` + `llm_factory` + `await scorer.ascore(...)` -> `.value`) alongside retrieval metrics (`Recall@K`, `nDCG@K`).
 

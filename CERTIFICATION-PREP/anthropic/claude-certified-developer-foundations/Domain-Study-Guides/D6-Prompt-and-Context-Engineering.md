@@ -214,7 +214,7 @@ response = client.messages.create(
 ```
 
 #### Full-Corpus Caching vs. Hybrid RAG Architecture
-Use **`80_000` tokens** as the default engineering threshold within the **`<= 80K–100K` tokens** full-context guidance: above `80K–100K` tokens, Time to First Token (`TTFT`) and prefill latency degrade noticeably even on `1M`-token models, and attention dilution increases retrieval misses. In a **Hybrid RAG** pipeline, top-$k$ reranked chunks from lexical and vector retrieval are formatted as individual `<document id="...">` tags (or `"type": "document"` blocks) in the `user` turn so Claude can ground claims and cite specific chunk IDs. See the [Citations API documentation](https://platform.claude.com/docs/en/build-with-claude/citations) for offset and document-block details.
+Use **`80_000` tokens** as the default engineering threshold within the **`<= 80K–100K` tokens** full-context guidance: above `80K–100K` tokens, Time to First Token (`TTFT`) and prefill latency degrade noticeably even on `1M`-token models, and attention dilution increases retrieval misses. In a **Hybrid RAG** pipeline, top-`k` reranked chunks from lexical and vector retrieval are formatted as individual `<document id="...">` tags (or `"type": "document"` blocks) in the `user` turn so Claude can ground claims and cite specific chunk IDs. See the [Citations API documentation](https://platform.claude.com/docs/en/build-with-claude/citations) for offset and document-block details.
 
 | Grounding Architecture | Best When | Avoid When |
 |---|---|---|

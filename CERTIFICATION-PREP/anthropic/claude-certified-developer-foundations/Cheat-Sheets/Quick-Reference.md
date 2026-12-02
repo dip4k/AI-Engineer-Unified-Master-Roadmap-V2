@@ -53,7 +53,7 @@
 - 🏷️ **Grounding, Prompt Revision & Defensive Parsing (`D6.2`–`D6.4`):** Revise failing prompts using regression evals + realistic edge-case **few-shot** examples (not tidy synthetic ones). Wrap sources in **`<document id="...">`**, require **`"not found"`** abstention, present conflicting figures **side-by-side** (never average!), and wrap free-text fallbacks in **defensive fence-stripping + Pydantic validation**. Citations: PDF pages are **1-indexed** (`start_page_number`), while plain-text char offsets are **0-indexed** (`start_char_index`).
 - 📊 **`pass@k` vs. `pass^k`:** **`pass@k`** ($1 - (1-p)^k$) = at least 1 of `k` succeeds (human picks winner). **`pass^k`** ($p^k$) = all `k` succeed (automated customer workflow).
 - 🎯 **Metrics & Grading:** Optimize **Precision** when false positives are costly (e.g., auto-refunds), **Recall** when false negatives are dangerous (e.g., safety/fraud), and **F1** for balanced tradeoffs. Grade **Outcome** (final DB/file state) over **Transcript** (exact tool-call path) when multiple valid paths exist.
-- ⚖️ **LLM-as-Judge & Stratified Audits:** Run **Tier 1 deterministic `unittest`** checks first, calibrate judges against human labels (**Cohen's $\kappa \ge 0.7$**; swap A/B order for position bias), and keep **5–10% stratified audits** even at `98%` overall accuracy (**Simpson's Paradox**).
+- ⚖️ **LLM-as-Judge & Stratified Audits:** Run **Tier 1 deterministic `unittest`** checks first, calibrate judges against human labels (**Cohen's `κ >= 0.7`**; swap A/B order for position bias), and keep **5–10% stratified audits** even at `98%` overall accuracy (**Simpson's Paradox**).
 
 ---
 

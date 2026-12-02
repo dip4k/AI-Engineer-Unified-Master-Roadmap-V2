@@ -184,9 +184,9 @@ Use each case study below to practice identifying the **binding constraint**, re
 - **Recommended Architecture & ADR Rationale:** Pin the judge model version, **randomize/swap `(A, B)` and `(B, A)` presentation order** across paired runs, update the rubric to **penalize unsupported padding and reward concise accuracy**, and recalibrate **Cohen's kappa** against a 100-item human gold set before restoring CI gating.
 - **Exam Options & Distractor Breakdown:**
   - *Option A (Tempting Distractor):* Keep the judge active in CI and just add `"Be fair"` to the judge prompt. -> **Why it fails:** Vague instructions do not eliminate position/verbosity bias or judge drift.
-  - *Option B (Tempting Distractor):* Switch to a Claude Opus judge without swapping A/B order or checking human $\kappa$. -> **Why it fails:** Leaves position bias, verbosity bias, and potential self-preference bias unmeasured.
+  - *Option B (Tempting Distractor):* Switch to a Claude Opus judge without swapping A/B order or checking human κ. -> **Why it fails:** Leaves position bias, verbosity bias, and potential self-preference bias unmeasured.
   - *Option C (Tempting Distractor):* Shorten Candidate B artificially before judging. -> **Why it fails:** Distorts the candidate being evaluated.
-  - *Option D (Winning Answer):* Pin judge version + swap A/B order + length-neutral rubric + human gold-set $\kappa$ calibration.
+  - *Option D (Winning Answer):* Pin judge version + swap A/B order + length-neutral rubric + human gold-set κ calibration.
 - **Follow-Up Twisters:**
   1. *What if a Claude judge systematically scores Claude outputs 12% higher than equivalent human summaries?* Mitigate **self-preference bias** with blinded cross-model judging and deterministic/human gold calibration.
 
