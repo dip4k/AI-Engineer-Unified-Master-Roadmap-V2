@@ -25,6 +25,8 @@ This directory is your complete, Python-first preparation suite for the **Claude
 
 ## 2. Recommended Study Path
 
+> 🧭 **Step-by-Step Guide:** Follow [LEARNING-ACTION-PLAN.md](./LEARNING-ACTION-PLAN.md) for a full course content review and exact file-by-file sequence (14-Day Standard Track or 4-Day Weekend Sprint).
+
 Work through the highest-weight domains first (`Domain 2: 20%`, `Domain 1: 17%`, `Domain 6: 15%`, `Domain 5: 12%`—together **64%** of the scored exam), then complete the remaining four domains (`4`, `8`, `3`, `7`), practice diagnostics, and sit the timed mock.
 
 ```mermaid
@@ -48,6 +50,7 @@ flowchart TD
 ## 3. Complete Suite Navigation
 
 ### Blueprint, Mapping & Tracking
+- 🧭 [LEARNING-ACTION-PLAN.md](./LEARNING-ACTION-PLAN.md) — Course content review + exact file-by-file 14-day and 4-day study sequences.
 - 🗺️ [Exam-Blueprint.md](./Exam-Blueprint.md) — All 8 domains, exact weights, and all 24 named skills from the `v1.1` official guide.
 - 📊 [Coverage-Matrix.md](./Coverage-Matrix.md) — Skill-by-skill mapping to core modules (`M00`–`M14`), domain guides, scenarios, diagnostics, and questions.
 - 📓 [Error-Notebook.md](./Error-Notebook.md) — Mistake-tracking template plus 8 pre-populated high-yield `CCDV-F` traps.
@@ -63,7 +66,18 @@ flowchart TD
 8. 🛠️ [D8: Tools and MCP (10%)](./Domain-Study-Guides/D8-Tools-and-MCP.md)
 
 ### Practice, Diagnostics & Timed Simulation
-- 🎬 [Scenario-Bank/Scenarios.md](./Scenario-Bank/Scenarios.md) — 22 realistic Foundations engineering scenarios with constraints, trade-offs, and model solutions.
+- 🎬 [Scenario-Bank/Scenarios.md](./Scenario-Bank/Scenarios.md) — 22 realistic Foundations engineering scenarios with constraints, trade-offs, and model solutions, plus **11 cross-domain Deep-Dive Learning Guides** covering all 8 domains and 24 named skills (`D1.1`–`D8.3`):
+  1. [Agent Runtime, Cloud Parity & Subagent Isolation](./Scenario-Bank/Agent-Runtime-Isolation-Deep-Dive.md) (`D1.1`–`D1.3`)
+  2. [Structured Data Extraction](./Scenario-Bank/Structured-Extraction-Deep-Dive.md) (`D1.1`, `D2.1`, `D4.2`, `D5.1`, `D6.3`)
+  3. [SSE Streaming, Error Semantics & Context Compaction](./Scenario-Bank/Streaming-Resilience-Context-Deep-Dive.md) (`D2.1`, `D2.4`, `D6.1`)
+  4. [Surface Boundaries, Cloud Parity & Model Lifecycle](./Scenario-Bank/Surface-Parity-Model-Lifecycle-Deep-Dive.md) (`D2.2`, `D2.3`, `D2.4`, `D5.2`)
+  5. [Multi-Turn Tool Loops, `stop_reason` & Escalation Handoffs](./Scenario-Bank/Multi-Turn-Tool-Loop-Escalation-Deep-Dive.md) (`D1.1`, `D1.3`, `D2.1`, `D8.1`)
+  6. [Claude Code, SDLC Config & Team Extensions](./Scenario-Bank/Claude-Code-SDLC-Deep-Dive.md) (`D2.3`, `D3.1`, `D3.2`)
+  7. [Evaluation, LLM-as-Judge & Failure Diagnosis](./Scenario-Bank/Eval-Judge-Diagnosis-Deep-Dive.md) (`D4.1`, `D4.2`, `D5.2`)
+  8. [Prompt Caching, Model Tiers & Cost Cliffs](./Scenario-Bank/Prompt-Caching-Cost-Deep-Dive.md) (`D2.1`, `D5.2`, `D5.3`)
+  9. [Prompt Revision, Grounding & Full-Context vs. RAG](./Scenario-Bank/Prompt-Grounding-RAG-Deep-Dive.md) (`D2.2`, `D6.2`, `D6.4`)
+  10. [Indirect Prompt Injection, Hooks & Credential Security](./Scenario-Bank/Security-Hooks-Isolation-Deep-Dive.md) (`D1.2`, `D7.1`–`D7.3`, `D8.1`)
+  11. [Tools, MCP Servers & Capability Selection](./Scenario-Bank/Tools-MCP-Capability-Deep-Dive.md) (`D8.1`–`D8.3`)
 - 🔬 [Artifact-Diagnostics/Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) — 12 log, trace, config, and Python-code debugging cases with root causes and rejected alternatives.
 - ⚡ [Cheat-Sheets/Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) — Printable 1-page reference for Messages API, streaming, caching floors, `MCPServer`, and Claude Code.
 - 🚀 [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) — 15–30 minute final review checklist and rapid-fire flashcards.

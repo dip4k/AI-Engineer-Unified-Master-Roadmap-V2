@@ -4,6 +4,19 @@ Real `CCDV-F` (`v1.1`) exam items are never one-line trivia questions. They drop
 
 Use each case study below to practice spotting the **binding constraint**, recalling the **exact Anthropic API / SDK / Claude Code fact**, eliminating **anti-patterns**, and anticipating **follow-up twisters**.
 
+> 💡 **Cross-Domain Deep-Dive Learning Guides (Analogies, Diagrams, Self-Tests & `100%` `D1.1`–`D8.3` Coverage):**
+> 1. [Agent Runtime, Cloud Parity & Subagent Isolation (`D1.1`–`D1.3`)](./Agent-Runtime-Isolation-Deep-Dive.md)
+> 2. [Structured Data Extraction (`D1.1`, `D2.1`, `D4.2`, `D5.1`, `D6.3`)](./Structured-Extraction-Deep-Dive.md)
+> 3. [SSE Streaming, Error Semantics & Context Compaction (`D2.1`, `D2.4`, `D6.1`)](./Streaming-Resilience-Context-Deep-Dive.md)
+> 4. [Surface Boundaries, Cloud Parity & Model Lifecycle (`D2.2`, `D2.3`, `D2.4`, `D5.2`)](./Surface-Parity-Model-Lifecycle-Deep-Dive.md)
+> 5. [Multi-Turn Tool Loops, `stop_reason` & Escalation Handoffs (`D1.1`, `D1.3`, `D2.1`, `D8.1`)](./Multi-Turn-Tool-Loop-Escalation-Deep-Dive.md)
+> 6. [Claude Code, SDLC Config & Team Extensions (`D2.3`, `D3.1`, `D3.2`)](./Claude-Code-SDLC-Deep-Dive.md)
+> 7. [Evaluation, LLM-as-Judge & Failure Diagnosis (`D4.1`, `D4.2`, `D5.2`)](./Eval-Judge-Diagnosis-Deep-Dive.md)
+> 8. [Prompt Caching, Model Tiers & Cost Cliffs (`D2.1`, `D5.2`, `D5.3`)](./Prompt-Caching-Cost-Deep-Dive.md)
+> 9. [Prompt Revision, Grounding & Full-Context vs. RAG (`D2.2`, `D6.2`, `D6.4`)](./Prompt-Grounding-RAG-Deep-Dive.md)
+> 10. [Indirect Prompt Injection, Hooks & Credential Security (`D1.2`, `D7.1`–`D7.3`, `D8.1`)](./Security-Hooks-Isolation-Deep-Dive.md)
+> 11. [Tools, MCP Servers & Capability Selection (`D8.1`–`D8.3`)](./Tools-MCP-Capability-Deep-Dive.md)
+
 ---
 
 ## Domain 1: Agents and Workflows (`S01`–`S04`)
