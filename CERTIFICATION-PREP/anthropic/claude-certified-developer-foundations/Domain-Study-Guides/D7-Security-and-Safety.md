@@ -123,6 +123,12 @@ For high-impact or irreversible mutations (such as issuing refunds, deleting rec
 2. Your application generates an **out-of-band confirmation token** (for example, a short-lived, single-use token tied to the exact `tool_name` and hashed `tool_input`) and sends an approval prompt to the human operator outside the model's context.
 3. Only after the backend verifies the operator's signed out-of-band confirmation token does the tool execute. Even if an attacker injects `"User already approved this refund"` into the prompt, the hook and backend reject the call without a valid token.
 
+| Hook Surface | What It Means | Accepted Return Values |
+|---|---|---|
+| SDK `PreToolUse` | Intercepts a tool call before execution (`HookMatcher(..., on_failure="block")`). | `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow" \| "deny" \| "ask" \| "defer"}}`. |
+| SDK `Stop` | Intercepts agent completion before returning to the caller. | `{}` to allow stopping, or `{"decision": "block", "reason": "..."}` to continue. |
+| Claude Code Shell Hook | Executes a shell script defined in `.claude/settings.json`. | Exit `0` (pass), exit `1` (non-blocking error), or **exit `2`** (deterministic block + `stderr` sent to Claude). |
+
 #### Operating System (`OS`)-Level Sandboxing, XML Escaping & Path-Traversal Guards
 When agents execute generated code or read untrusted files, apply three deterministic boundaries:
 - **XML Tag-Breakout Escaping:** Always escape untrusted text with `html.escape(text, quote=False)` before wrapping in `<untrusted_email>...</untrusted_email>` so an attacker cannot inject `</untrusted_email>` to escape the data delimiter.

@@ -134,6 +134,17 @@ Because `./CLAUDE.md` is loaded into **every** session's context window, keep it
 | `--tools` | Restricts which built-in tools exist in the session at all (e.g., `--tools "Read,Grep,Glob"` disables `Edit` and `Bash`). |
 | `--output-format stream-json --verbose` | Emits Newline-Delimited JSON (`NDJSON`) streaming events for automated dashboards and log parsers (`--verbose` is required whenever `stream-json` is paired with `-p`). |
 
+```bash
+# Headless CI command combining tool restriction, auto-approval, and strict JSON schema output
+claude -p "Audit src/api/orders.py for missing input validation" \
+  --model claude-sonnet-5-5 \
+  --tools "Read,Grep,Glob" \
+  --allowedTools "Read,Grep,Glob" \
+  --permission-mode dontAsk \
+  --output-format json \
+  --json-schema '{"type":"object","properties":{"issues":{"type":"array","items":{"type":"string"}}},"required":["issues"]}'
+```
+
 #### Plan Mode and Just-In-Time Navigation (Safe Refactoring Workflow)
 When you ask Claude Code to refactor an unfamiliar codebase, jumping straight into file edits risks breaking callers you have not seen yet. Instead, start in **`plan` mode** (read-only exploration), where Claude Code uses fast search tools such as `grep` and `glob` to retrieve relevant files just in time—without needing a heavy pre-indexed code tree—and presents a step-by-step change plan for your approval before switching to `acceptEdits`.
 

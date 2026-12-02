@@ -103,6 +103,12 @@ response = client.beta.messages.create(
 )
 ```
 
+| Beta / Parameter | What It Means | Accepted Values & Compatibility |
+|---|---|---|
+| `context-management-2025-06-27` | Enables server-side tool-output pruning (`clear_tool_uses_20250919`). | Compatible with `compact-2026-09-04`; **incompatible** with `compact-2026-01-12` (`HTTP 400`). |
+| `compact-2026-09-04` | Explicit on-demand conversation compaction. | Safe to pair with `clear_tool_uses_20250919`. |
+| `client.beta.files.upload()` | Uploads large PDFs/docs once to reuse by `file_id` (`1P` API only). | `file=(filename, bytes, mime_type)`; rejected with `HTTP 400` on Microsoft Foundry. |
+
 Keeping your context window lean is only half the battle; once the right tokens are in place, you still need a disciplined way to iterate on instructions when evaluations fail.
 
 ---

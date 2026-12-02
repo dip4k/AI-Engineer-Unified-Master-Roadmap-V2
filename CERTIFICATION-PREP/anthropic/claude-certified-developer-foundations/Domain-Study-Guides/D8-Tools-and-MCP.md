@@ -97,6 +97,13 @@ Because client-side tools execute in your environment, **approval boundaries mus
 
 Finally, resist the urge to hand a single agent dozens of overlapping tools. Extra tool schemas consume input tokens on every turn and degrade selection accuracy. Keep each specialist focused on **4–5 tools**, or—when a large catalog (>20–30 tools) is unavoidable—enable `tool_search` (`tool_search_tool_bm25_20251119` or `_regex_20251119`) with `defer_loading: true` on specialist tools while keeping at least one non-deferred tool available.
 
+| Tool / MCP Property | What It Means | Accepted Values / Rule |
+|---|---|---|
+| `strict` | Enables grammar-constrained tool argument decoding. | `True` or `False` (requires `"additionalProperties": False` on every object in `input_schema`). |
+| `defer_loading` | Keeps rare tool schemas out of the active prefix until discovered by `tool_search`. | `True` or `False` (leave at least one core tool non-deferred). |
+| `isError` / `is_error` | Signals whether a tool execution failed (`True`) or succeeded (`False`). | MCP uses camelCase `isError`; Messages API uses snake_case `is_error` (`0` search hits = `False`). |
+| `mcp.run(transport=...)` | Starts the `MCPServer` over local or remote transport. | `"stdio"` (local subprocess) or `"streamable-http"` (remote HTTP + OAuth 2.1 + `Origin` check). |
+
 #### Built-In Exploration, 3-Stage Edit Fallback, and Config Files
 
 In coding-agent workflows, prefer built-in exploration tools in order: use `Glob` to locate file names and paths, `Grep` to search text or symbols inside files, and chunked `Read` before making surgical `Edit` calls. Because `Edit` requires unique anchor text, never retry the exact same failed `Edit` in a loop; instead, follow the **3-stage Edit Fallback Protocol**: (1) try `Edit`, (2) expand the unique anchor lines, and (3) `Read` + `Write` the full file if anchoring still fails.

@@ -144,6 +144,22 @@ Think of a system prompt as a polite sign on a warehouse door asking workers to 
    - **`PostToolUse`:** This hook runs *after* the tool executes, so it cannot undo a side effect. Return `hookSpecificOutput` with `hookEventName: "PostToolUse"` and either `additionalContext` or `updatedToolOutput` to redact secrets or trim bloated 40-field payloads before they pollute the model's context window.
    - **`Stop`:** This hook runs when the agent attempts to finish. Return `{}` to allow stopping, or `{"decision": "block", "reason": "..."}` to force the agent to continue until required verification steps (such as running tests or logging a compliance audit) are complete.
 
+#### `ClaudeAgentOptions`, `HookMatcher`, and `create_sdk_mcp_server` Reference
+Before writing `claude-agent-sdk` code, know what each core option means and what values it accepts:
+
+| Option / Type | What It Means | Accepted Values / Types |
+|---|---|---|
+| `model` | Target Claude model snapshot for the agent loop. | Dated model string (for example, `"claude-sonnet-5-5"`). |
+| `max_turns` | Emergency turn cap that terminates runaway loops. | Positive `int` (for example, `6` or `12`). |
+| `allowed_tools` | Tools auto-approved without prompting the user. | `list[str]` (for example, `["Read", "Grep", "mcp__utils__calculate"]`). |
+| `tools` | Restricts which built-in tools exist in the session at all. | `list[str]` (for example, `["Read", "Glob"]` disables `Write` and `Bash`). |
+| `disallowed_tools` | Explicitly blocks named tools even if otherwise available. | `list[str]` (for example, `["Bash", "WebFetch"]`). |
+| `permission_mode` | Session-wide approval policy (evaluated *after* `PreToolUse`). | `"default"`, `"acceptEdits"`, `"plan"`, `"auto"`, `"dontAsk"`, or `"bypassPermissions"`. |
+| `setting_sources` | Config scopes loaded by the SDK (omitted by default). | `list[str]` from `["user", "project", "local"]` to load `CLAUDE.md` and `.claude/settings.json`. |
+| `mcp_servers` | Attaches in-process or external MCP servers to the agent. | `dict[str, Any]` (for example, `{"utils": create_sdk_mcp_server(...)}`). |
+| `hooks` | Registers deterministic lifecycle interceptors. | `dict[str, list[HookMatcher]]` keyed by `"PreToolUse"`, `"PostToolUse"`, or `"Stop"`. |
+| `HookMatcher` | Binds async callbacks to matching tool names. | `HookMatcher(matcher="bash", hooks=[fn], on_failure="block")` (`on_failure`: `"block"` or `"allow"`). |
+
 #### Raw Messages API vs. `claude-agent-sdk`: Default Tools, `allowed_tools`, & Response Parsing
 When moving between the **Raw Messages API (`anthropic`)** and **`claude-agent-sdk`**, four code-level differences are heavily tested:
 

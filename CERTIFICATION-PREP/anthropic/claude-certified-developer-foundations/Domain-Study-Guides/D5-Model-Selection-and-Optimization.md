@@ -93,6 +93,25 @@ Instead, enable **`thinking={"type": "adaptive"}`** and steer reasoning depth wi
 - **Mechanism:** Claude dynamically decides whether and how much to think based on prompt complexity, capped by your `effort` setting (`opus-5-5` and `haiku-5-5` default to `"medium"`).
 - **Trade-offs:** `"low"` minimizes TTFT and output token spend for classification or routing; `"high"`, `"xhigh"`, or `"max"` improves multi-step code synthesis and edge-case debugging at the cost of higher latency and thinking-token billing.
 - **Tool-choice constraint (`HTTP 400`):** When thinking is enabled, only `tool_choice="auto"` or `tool_choice="none"` is valid—forcing a tool with `tool_choice="any"` or `{"type": "tool", ...}` returns **HTTP `400`**.
+
+| Option | What It Means | Accepted Values / `4.7+` & `5.x` Rule |
+|---|---|---|
+| `thinking` | Enables adaptive reasoning tokens. | `{"type": "adaptive"}` (manual `budget_tokens` returns `HTTP 400`). |
+| `output_config.effort` | Caps reasoning depth and token latency. | `"low"`, `"medium"`, `"high"`, `"xhigh"`, or `"max"`. |
+| `count_tokens()` | Zero-inference pre-flight input token check. | `client.messages.count_tokens(model=..., system=..., messages=...)` -> `input_tokens`. |
+| `temperature` / `top_p` / `top_k` | Legacy sampling controls (`4.5`/`4.6` non-thinking only). | Rejected with `HTTP 400` on `4.7+`/`5.x` or when thinking is enabled. |
+
+```python
+# Pre-flight token count + adaptive thinking with effort control (no temperature on 5.x)
+token_count = client.messages.count_tokens(model="claude-sonnet-5-5", messages=messages).input_tokens
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=4096,
+    thinking={"type": "adaptive"},
+    output_config={"effort": "low"},
+    messages=messages,
+)
+```
 - **Cache interaction:** Changing `output_config.effort` between turns alters prefix framing and invalidates downstream cached blocks—keep `effort` constant across a cached conversation.
 
 #### `max_tokens` & Thinking-Token Billing

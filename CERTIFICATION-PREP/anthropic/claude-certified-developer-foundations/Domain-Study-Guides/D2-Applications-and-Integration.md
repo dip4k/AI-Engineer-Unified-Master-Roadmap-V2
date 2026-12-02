@@ -112,6 +112,22 @@ response = client.messages.create(
 tool_calls = [block for block in response.content if block.type == "tool_use"]
 ```
 
+#### `Anthropic` Client & `messages.create()` Parameter Reference
+Every Messages API request (`client.messages.create`, `.stream`, or `.parse`) uses these core parameters:
+
+| Parameter | What It Means | Accepted Values / Types |
+|---|---|---|
+| `model` | Exact Claude model ID for inference. | Dated snapshot string (for example, `"claude-sonnet-5-5"` or `"claude-haiku-5-5"`). |
+| `max_tokens` | Hard ceiling on generated output tokens (includes thinking tokens). | Positive `int` (up to `128,000` on `5.x` models). |
+| `system` | Durable instructions, persona, and schema/safety rules. | `str` or `list[dict]` of text blocks (supports `cache_control` breakpoints). |
+| `messages` | Stateless conversation history in strict role alternation. | `list[dict]` alternating `"user"` and `"assistant"` turns (no trailing assistant prefill on `4.6+`/`5.x`). |
+| `tools` | Custom JSON-schema tools or server tools available to Claude. | `list[dict]` with `name`, `description`, `input_schema` (`additionalProperties: False`), and optional `strict: True`. |
+| `tool_choice` | Controls whether and how Claude invokes tools. | `{"type": "auto" \| "any" \| "none"}` or `{"type": "tool", "name": "..."}`; add `"disable_parallel_tool_use": True` for at most 1 call/turn. |
+| `thinking` | Enables adaptive reasoning on `4.7+`/`5.x` models. | `{"type": "adaptive"}` (legacy `budget_tokens` returns `HTTP 400` on `4.7+`/`5.x`). |
+| `output_config` | Configures reasoning depth and strict JSON schema decoding. | `{"effort": "low" \| "medium" \| "high" \| "xhigh" \| "max", "format": {"type": "json_schema", "schema": ...}}`. |
+| `citations` | Enables span-level source citations (incompatible with `output_config.format`). | `{"enabled": True}` on document-backed requests. |
+| `cache_control` | Marks a prompt-cache breakpoint (`Tools -> System -> Messages` order). | `{"type": "ephemeral"}` or `{"type": "ephemeral", "ttl": "5m" \| "1h"}`. |
+
 #### Always Inspect `stop_reason`
 An HTTP `200 OK` only means the API server processed your request without a transport or validation error; it does **not** guarantee that Claude finished answering your question. The model can still stop early because it hit your token ceiling (`max_tokens`), paused to call a tool (`tool_use`), or triggered a safety refusal (`refusal`), so your code must always branch on `stop_reason`:
 

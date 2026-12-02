@@ -129,6 +129,29 @@ Notice the dramatic gap: an `80%` per-run success rate looks great under `pass@5
 #### Stratified Audits & Simpson's Paradox
 Never disable human review solely because one overall accuracy average exceeds `95%`–`98%`. Under **Simpson's Paradox**, a `98%` global average can hide a `40%` failure rate on a rare cohort (such as handwritten or foreign-currency documents). Maintain a continuous **5–10% stratified audit** sampled across document types, vendors, and edge-case cohorts.
 
+#### Core Evaluation Harness Parameters & Verdict Contract
+When building a fresh-instance LLM-as-judge or golden-set regression harness, standardize these inputs and outputs:
+
+| Field / Metric | What It Means | Accepted Values / Target |
+|---|---|---|
+| `pass@k` | Probability that at least 1 of `k` independent runs succeeds. | `float` in `[0.0, 1.0]`; used for exploratory coding where a human picks the winner. |
+| `pass^k` | Probability that all `k` independent runs succeed. | `float` in `[0.0, 1.0]`; required for automated production workflows. |
+| `verdict` (Judge) | Per-dimension rubric outcome (graded separately for groundedness vs. tone). | `"PASS"`, `"FAIL"`, or `"Unknown"` (use `"Unknown"` when context is missing). |
+| `cohens_kappa` ($\kappa$) | Chance-corrected agreement between LLM judge and human labels. | `float` in `[-1.0, 1.0]`; target **$\kappa \ge 0.7$** before trusting automated judge scores. |
+
+```python
+# Fresh-instance judge payload: isolate dimensions and allow "Unknown" when context is missing
+judge_schema = {
+    "type": "object",
+    "properties": {
+        "groundedness": {"type": "string", "enum": ["PASS", "FAIL", "Unknown"]},
+        "tone": {"type": "string", "enum": ["PASS", "FAIL", "Unknown"]},
+    },
+    "required": ["groundedness", "tone"],
+    "additionalProperties": False,
+}
+```
+
 #### Classification, Retrieval & Guardrail Metrics: Precision, Recall, and F1
 
 When your Claude application performs binary or multi-class decisions—such as routing support tickets, triggering a content/policy guardrail, or filtering `RAG` chunks—raw accuracy can mislead on imbalanced datasets. Instead, track **True Positives (`TP`)** (correctly flagged positives), **False Positives (`FP`)** (benign items incorrectly flagged), and **False Negatives (`FN`)** (missed positive items) using **Precision**, **Recall**, and their harmonic mean **F1**:
