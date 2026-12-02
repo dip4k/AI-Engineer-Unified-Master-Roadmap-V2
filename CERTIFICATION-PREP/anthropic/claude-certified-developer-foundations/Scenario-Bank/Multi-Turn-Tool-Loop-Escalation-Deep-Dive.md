@@ -56,6 +56,7 @@ flowchart TD
    - `"max_tokens"`: Output was cut off—never treat partial JSON as valid.
    - `"refusal"`: Model declined; surface a safe fallback rather than retrying blindly.
 2. **Preserve exact `tool_use` -> `tool_result` pairing (`D2.1`, `D8.1`):**
+   If your sequential loop can only execute one tool per turn, set `tool_choice={"type": "auto", "disable_parallel_tool_use": True}`. Otherwise, answer every `tool_use` block in one `user` message:
    ```python
    # Pair EVERY tool_use block in assistant_msg.content inside ONE user message
    tool_results = []

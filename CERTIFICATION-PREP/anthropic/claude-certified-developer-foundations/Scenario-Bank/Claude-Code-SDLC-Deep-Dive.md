@@ -74,7 +74,9 @@ flowchart TD
    In CI, pin an explicit dated model ID (never a floating alias) so silent model updates don't break regression gates, and pair `--allowedTools` / `--tools` with least-privilege permissions:
    ```bash
    claude -p "Review diff for auth regressions" --model claude-sonnet-5-5 \
-     --tools "Read,Grep,Glob" --allowedTools "Read,Grep,Glob" --output-format stream-json
+     --tools "Read,Grep,Glob" --allowedTools "Read,Grep,Glob" \
+     --output-format json --json-schema '{"type":"object","properties":{"issues":{"type":"array"}}}'
+   # Use --resume <id> --fork-session to branch an existing session without mutating it
    ```
 
 ---

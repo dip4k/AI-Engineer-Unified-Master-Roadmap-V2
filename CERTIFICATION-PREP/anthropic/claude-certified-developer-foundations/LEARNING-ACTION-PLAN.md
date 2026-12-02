@@ -98,7 +98,7 @@ For each domain, read the **Domain Study Guide**, then the paired **Cross-Domain
 13. **Day 13:** Sit **[Mock-Exam-4.md](./Mock-Exams/Mock-Exam-4.md)**, **[Mock-Exam-5.md](./Mock-Exams/Mock-Exam-5.md)**, and **[Mock-Exam-6.md](./Mock-Exams/Mock-Exam-6.md)**. Target **>= 80% (`>= 28 / 35`)** consistently before exam day.
 
 ### Phase 6: Final 30 Minutes Before Sitting the Exam (Day 14)
-14. Read [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) and your personal entries in [Error-Notebook.md](./Error-Notebook.md) — nothing else.
+14. Read [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md), [Cheat-Sheets/Exam-Distractors-and-Lookalikes.md](./Cheat-Sheets/Exam-Distractors-and-Lookalikes.md), and your personal entries in [Error-Notebook.md](./Error-Notebook.md) — nothing else.
 
 ---
 

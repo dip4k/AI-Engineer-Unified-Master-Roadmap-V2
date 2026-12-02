@@ -144,6 +144,16 @@ Think of a system prompt as a polite sign on a warehouse door asking workers to 
    - **`PostToolUse`:** This hook runs *after* the tool executes, so it cannot undo a side effect. Return `hookSpecificOutput` with `hookEventName: "PostToolUse"` and either `additionalContext` or `updatedToolOutput` to redact secrets or trim bloated 40-field payloads before they pollute the model's context window.
    - **`Stop`:** This hook runs when the agent attempts to finish. Return `{}` to allow stopping, or `{"decision": "block", "reason": "..."}` to force the agent to continue until required verification steps (such as running tests or logging a compliance audit) are complete.
 
+#### Raw Messages API vs. `claude-agent-sdk`: Default Tools, `allowed_tools`, & Response Parsing
+When moving between the **Raw Messages API (`anthropic`)** and **`claude-agent-sdk`**, four code-level differences are heavily tested:
+
+| Dimension | Raw Messages API (`Anthropic().messages.create`) | `claude-agent-sdk` (`query()` / `ClaudeSDKClient`) |
+|---|---|---|
+| **Default Tools** | **`0` built-in tools.** You must declare every custom JSON-schema tool or server tool in `tools=[...]`. | **Built-in Claude Code toolset:** `Read`, `Write`, `Edit`, `MultiEdit`, `Bash`, `Glob`, `Grep`, `WebFetch`, `WebSearch`, `Agent`/`Task`, `TodoWrite`. |
+| **Tool Filtering & Custom Tools** | Manual allow/block checks inside your Python `while` loop. | `allowed_tools` = **auto-approve** without prompting; `tools` = **restrict available toolset**; `disallowed_tools` = **explicitly block**; custom tools via `@tool` + `create_sdk_mcp_server(name="utils", tools=[...])` (referenced as `mcp__utils__<tool_name>`). Pass `setting_sources=["user", "project", "local"]` when the SDK must load `CLAUDE.md` / `.claude/settings.json` (omitted by default in isolated SDK mode). |
+| **Response Structure** | Single `Message` (`response.content` list of `ThinkingBlock`, `TextBlock`, `ToolUseBlock`). | Async stream of `SystemMessage`, `AssistantMessage` (`.content` blocks), `UserMessage`, and final **`ResultMessage`** (`.result`, `.is_error`, `.num_turns`, `.total_cost_usd`). |
+| **Finding the Actual Content Block** | **Never index `response.content[0].text`!** With `thinking` enabled, `content[0]` is `ThinkingBlock`. Filter by `block.type == "text"` / `"tool_use"`. | In `AssistantMessage`, iterate `for block in msg.content:` with `isinstance(block, TextBlock)` / `ToolUseBlock`; read final summary from **`ResultMessage.result`**. |
+
 #### Extended Thinking (`ThinkingBlock`) & `pause_turn` History Rules
 When you manage the Messages API history directly (outside `claude-agent-sdk`), two server-side invariants protect reasoning integrity:
 - **Why `ThinkingBlock` signatures must be preserved verbatim:** Claude signs each extended-thinking block (`type: "thinking"`, `signature`) so the API can cryptographically verify that prior reasoning was not altered or fabricated across turns. Stripping, editing, or re-serializing `signature` triggers an immediate **Hypertext Transfer Protocol (`HTTP`) `400`** error—always append the assistant's `resp.content` list unchanged.

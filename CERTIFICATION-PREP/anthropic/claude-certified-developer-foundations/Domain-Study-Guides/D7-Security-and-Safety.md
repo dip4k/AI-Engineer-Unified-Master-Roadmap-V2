@@ -123,10 +123,11 @@ For high-impact or irreversible mutations (such as issuing refunds, deleting rec
 2. Your application generates an **out-of-band confirmation token** (for example, a short-lived, single-use token tied to the exact `tool_name` and hashed `tool_input`) and sends an approval prompt to the human operator outside the model's context.
 3. Only after the backend verifies the operator's signed out-of-band confirmation token does the tool execute. Even if an attacker injects `"User already approved this refund"` into the prompt, the hook and backend reject the call without a valid token.
 
-#### Operating System (`OS`)-Level Sandboxing & Output PII Redaction
-When agents execute generated code or shell commands, application-level hooks alone are not enough because a subprocess could still try to read `~/.ssh`, environment variables, or internal network services. Wrapping the command runner in Operating System (`OS`)-level isolation—using Linux namespaces, `seccomp` filters, read-only root filesystems, and strict egress domain allowlists via lightweight sandboxes such as [Anthropic Sandbox Runtime (`srt`)](https://github.com/anthropics/sandbox-runtime) or microVMs—ensures that even a compromised process cannot inspect host secrets or exfiltrate data over unapproved sockets.
-
-Finally, to prevent sensitive values from leaking in conversational responses or telemetry, run a deterministic post-generation output filter *after* Claude responds and *before* writing logs or returning text to end users. A regex and entity scrubber strips Personally Identifiable Information (`PII`)—such as Social Security Numbers, payment cards, API tokens, and internal hostnames—so accidental echoes in model output are caught before leaving your trust boundary.
+#### Operating System (`OS`)-Level Sandboxing, XML Escaping & Path-Traversal Guards
+When agents execute generated code or read untrusted files, apply three deterministic boundaries:
+- **XML Tag-Breakout Escaping:** Always escape untrusted text with `html.escape(text, quote=False)` before wrapping in `<untrusted_email>...</untrusted_email>` so an attacker cannot inject `</untrusted_email>` to escape the data delimiter.
+- **Path-Traversal Prevention:** Canonicalize requested file paths with `Path.resolve()` and enforce `resolved_path.is_relative_to(workspace_root)` before reading or writing.
+- **OS-Level Isolation & Output PII Redaction:** Wrap command runners in Linux namespaces, `seccomp` filters, read-only root filesystems, and egress allowlists via [Anthropic Sandbox Runtime (`srt`)](https://github.com/anthropics/sandbox-runtime) or microVMs. Run a deterministic post-generation PII scrubber before logging or returning text to end users.
 
 Guardrails and sandboxes protect what the agent *does* at runtime, but none of those controls can save an application if its Anthropic API credentials are exposed to end users or over-scoped across environments.
 

@@ -126,6 +126,9 @@ Suppose a single trial succeeds with probability $p = 0.80$ across $k = 5$ indep
 
 Notice the dramatic gap: an `80%` per-run success rate looks great under `pass@5` (`99.97%`) but fails two-thirds of the time under `pass^5` (`32.77%`).
 
+#### Stratified Audits & Simpson's Paradox
+Never disable human review solely because one overall accuracy average exceeds `95%`–`98%`. Under **Simpson's Paradox**, a `98%` global average can hide a `40%` failure rate on a rare cohort (such as handwritten or foreign-currency documents). Maintain a continuous **5–10% stratified audit** sampled across document types, vendors, and edge-case cohorts.
+
 #### Classification, Retrieval & Guardrail Metrics: Precision, Recall, and F1
 
 When your Claude application performs binary or multi-class decisions—such as routing support tickets, triggering a content/policy guardrail, or filtering `RAG` chunks—raw accuracy can mislead on imbalanced datasets. Instead, track **True Positives (`TP`)** (correctly flagged positives), **False Positives (`FP`)** (benign items incorrectly flagged), and **False Negatives (`FN`)** (missed positive items) using **Precision**, **Recall**, and their harmonic mean **F1**:

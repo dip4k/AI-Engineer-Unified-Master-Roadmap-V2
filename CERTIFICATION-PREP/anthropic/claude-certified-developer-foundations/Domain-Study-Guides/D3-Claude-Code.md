@@ -127,7 +127,8 @@ Because `./CLAUDE.md` is loaded into **every** session's context window, keep it
 | `/permissions`, `/mcp`, `/context`, `/cost`, & `/model` | Inspects or updates active tool permissions, connected `MCP` servers, context-window usage, session cost, or the active Claude model mid-session. |
 | `--continue` (`-c`) / `--resume` (`-r`) | Resumes the most recent session in the current directory (`--continue`) or lets you pick/specify a prior session ID (`--resume`). |
 | `--worktree` (`-w`) | Spins up an isolated Git worktree so parallel Claude Code sessions can edit and test branches without file collisions. |
-| `-p` (`--print`) | Runs **headless / non-interactive mode** for Continuous Integration (`CI`) scripts (for example, `claude -p "Review diff" --output-format json`). |
+| `-p` (`--print`) | Runs **headless / non-interactive mode** for Continuous Integration (`CI`) scripts (for example, `claude -p "Review diff" --output-format json`). Pair with `--json-schema '{...}'` to enforce strict structured JSON output directly from the CLI. |
+| `--fork-session` | Branches a resumed session (`--resume <id> --fork-session`) into a new session ID without mutating the original conversation history. |
 | `--bare`, `--max-turns`, & `--max-budget-usd` | Hardens unattended `CI` runs: `--bare` skips local hooks, skills, plugins, and `CLAUDE.md` for reproducible execution; `--max-turns` and `--max-budget-usd` cap agent loops and spend. |
 | `--allowedTools` | Auto-approves matching tool patterns for the session without prompting (e.g., `--allowedTools "Read,Bash(python -m unittest *)"`). |
 | `--tools` | Restricts which built-in tools exist in the session at all (e.g., `--tools "Read,Grep,Glob"` disables `Edit` and `Bash`). |
@@ -148,6 +149,8 @@ You can set the active permission mode at startup with `--permission-mode <mode>
 | `auto` | Uses a background classifier to approve low-risk actions and block/prompt on risky ones. | Balanced autonomous local runs with classifier oversight. |
 | `dontAsk` | Auto-denies any tool call not already pre-approved in `allow` rules (never prompts). | Unattended `CI` automation where only explicitly allowlisted tools may run. |
 | `bypassPermissions` | Skips all permission prompts (`--dangerously-skip-permissions`). | **Only** inside ephemeral, isolated containers or sandboxed `CI` runners. |
+
+> 🔑 **SDK & CLI Precedence Note:** In `claude-agent-sdk`, these exact modes map to `ClaudeAgentOptions(permission_mode="...")`. Deterministic `PreToolUse` hooks always run **before** `permission_mode`, so even `bypassPermissions` cannot override a `PreToolUse` `"deny"`.
 
 #### Surface-Specific Behavior (CLI, Desktop, IDE, Web, Mobile)
 

@@ -1,6 +1,6 @@
 # 🚀 `CCDV-F` Pre-Exam Refresher (15–30 Minute Rapid Review)
 
-> 🎯 **Before You Sit the Exam:** Read this refresher 15–30 minutes before starting your Pearson VUE session. It locks in the highest-yield decision rules, numeric thresholds, and trap-elimination filters across all **8 domains (`v1.1`)**.
+> 🎯 **Before You Sit the Exam:** Read this refresher (and [Exam-Distractors-and-Lookalikes.md](../Cheat-Sheets/Exam-Distractors-and-Lookalikes.md)) 15–30 minutes before starting your Pearson VUE session. It locks in the highest-yield decision rules, numeric thresholds, and trap-elimination filters across all **8 domains (`v1.1`)**.
 
 ---
 
@@ -27,8 +27,9 @@
 | *What are the 4 prompt-caching minimum token floors?* | **`512`** (`5.2`/`5.5`), **`1,024`** (`sonnet-4-6`/`4-8`/`sonnet-5`), **`2,048`** (`opus-4-7`), **`4,096`** (`opus-4-5`/`4-6`/`haiku-4-5`). |
 | *Where is the `claude-haiku-5-5` pricing cliff?* | Above **`100K` input tokens** (`5x` price jump—trim context or switch to `claude-sonnet-5-5`). |
 | *Which cloud platform rejects Files API and Agent Skills with `400`?* | **Microsoft Foundry** (and **Claude Managed Agents** is unsupported on **Vertex AI** and **Microsoft Foundry**; **Bedrock** is Public Preview via AgentCore). |
-| *When do you switch from `query()` to `ClaudeSDKClient` in `claude-agent-sdk`?* | Use **`query()`** for one-shot stateless tasks; use **`ClaudeSDKClient`** for multi-turn, custom tools, or hooks (and preserve **`ThinkingBlock`** signatures verbatim). |
-| *What replaced `FastMCP` in `mcp>=2.0.0`/`2.3.0`?* | **`MCPServer`** (`from mcp.server import MCPServer`) and **`streamable_http_client`**. |
+| *When do you switch from `query()` to `ClaudeSDKClient` in `claude-agent-sdk`?* | Use **`query()`** for one-shot stateless tasks; use **`ClaudeSDKClient`** for multi-turn, custom tools, or hooks (and preserve **`ThinkingBlock`** signatures and **`pause_turn`** turns verbatim). |
+| *How does the Raw Messages API boundary differ from `claude.ai` or Claude Code?* | Raw Messages API is **stateless** (`application boundary`): your app owns history, PII scrubbing, and tools, whereas `claude.ai` Projects / Claude Code load surface context automatically. |
+| *What replaced `FastMCP` in `mcp>=2.0.0`/`2.3.0`, and how is remote HTTP secured?* | **`MCPServer`** (`from mcp.server import MCPServer`) and **`streamable_http_client`** secured with **OAuth 2.1 (`RFC 8707`/`9207`)** + **`Origin`** header check; use **`tool_search`** when catalogs grow to `45+` tools. |
 | *Who controls MCP Tools, Resources, and Prompts?* | **Tools** = Model-controlled · **Resources** = App-controlled · **Prompts** = User-controlled. |
 | *Can you combine `output_config.format` with Citations?* | **No**—they are incompatible in one request (use a 2-step pipeline: cite first, extract JSON second). |
 | *Can you combine `compact-2026-01-12` with `context-management-2025-06-27`?* | **No**—threshold compaction conflicts with pruning; use **`compact-2026-09-04`** (on-demand) instead. |
@@ -36,8 +37,16 @@
 | *When do you optimize Precision vs. Recall vs. F1?* | **Precision** when false positives are costly (auto-refunds); **Recall** when false negatives are dangerous (safety/fraud); **F1** for balanced tradeoffs. |
 | *How do you secure untrusted inputs and high-risk tool calls?* | Parse untrusted data in a **tool-less quarantine subagent** (`allowed_tools=[]`), validate URLs against **`SSRF`**, and gate high-risk writes via **`HITL` (`"ask"`/`"defer"`)** + out-of-band token. |
 | *Which Claude Code config wins in a conflict?* | **Enterprise Managed Policy** > CLI Flags > `.claude/settings.local.json` > `.claude/settings.json` > `~/.claude/settings.json`. |
-| *When should you use the Message Batches API?* | Latency-tolerant bulk jobs (**24h** window, **`50%`** discount, **`29d`** retention, **no `ZDR`**). |
+| *When should you use the Message Batches API?* | Latency-tolerant bulk jobs (**24h** window, **`50%`** discount, **`29d`** retention, **no `ZDR`**)—never for live SLAs. |
+| *What fails with `400` on `4.6+` / `4.7+` / `5.x`?* | Assistant prefill (`4.6+`), manual `budget_tokens` (`4.7+`/`5.x`), **`temperature` / `top_p` / `top_k`** (`4.7+`/`5.x` or with thinking), and `output_config.format` + `citations` together. |
+| *How should you revise failing prompts and parse fallback JSON (`D6.2`–`D6.4`)?* | Do **prompt revision** from regression evals with realistic edge-case **few-shot** examples; wrap fallback text in **defensive fence-stripping + Pydantic** validation; require **`"not found"`** when evidence is absent. |
+| *How do `--allowedTools` vs. `--tools`, and Skills vs. Plugins differ (`D3`)?* | `--allowedTools` auto-approves without prompting; `--tools` restricts available built-ins. Distribute team bundles of Skills + Hooks + Commands as a **Plugin** (`.claude-plugin/plugin.json`). |
+| *Why use `clear_tool_uses_20250919` vs. `compact-2026-09-04`, and a fresh-instance reviewer?* | `clear_tool_uses_20250919` prunes noisy tool outputs (never mix with `compact-2026-01-12`; use `compact-2026-09-04`). Always send code + failing tests to a **fresh instance** (avoid confirmation bias), and calibrate judges (**Cohen's $\kappa \ge 0.7$**). |
 | *What is the difference between `429 rate_limit_error` and `enforced_spend_limit_reached`?* | Retry `rate_limit_error` with backoff + jitter; **never retry `enforced_spend_limit_reached`** (halt & alert billing). |
+| *How do Raw Messages API and `claude-agent-sdk` differ on tools and response parsing?* | Raw API has **`0` built-in tools** and returns `Message.content` (filter by `block.type`, never `content[0]`); `claude-agent-sdk` includes Claude Code tools (`allowed_tools` / `permission_mode`), requires **`setting_sources`** to load `CLAUDE.md`, names custom MCP tools **`mcp__<server>__<tool>`**, and streams **`AssistantMessage`** + final **`ResultMessage`**. |
+| *How do you limit Claude to 1 tool call per turn, or enforce JSON in headless Claude Code?* | Messages API: **`tool_choice={"type": "auto", "disable_parallel_tool_use": True}`**. Claude Code CLI: **`claude -p ... --output-format json --json-schema '{...}'`** (and **`--fork-session`** to branch `--resume`). |
+| *Are MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`) a security boundary?* | **No**—they are untrusted advisory UI/agent hints; enforce security in `PreToolUse` hooks and sandboxes. |
+| *Why keep 5–10% stratified human audits when overall accuracy is 98%?* | **Simpson's Paradox**—a 98% overall average can hide a 40% failure rate on rare cohorts. |
 | *How do you renew `CCDV-F` after 12 months?* | Free, non-proctored renewal assessment on **Anthropic Partner Academy** before expiration. |
 
 ---
@@ -77,3 +86,13 @@ If you can explain each of these five mechanisms out loud in plain English, you 
 - 🔍 **Step 1 — Spot the Binding Constraint:** Underline words like **`ZDR`**, **`Bedrock` / `Vertex` / `Foundry`**, **`< 3s` latency**, **`audit trail`**, or **`must never execute`**. One binding constraint usually eliminates 2–3 distractors immediately.
 - 🚫 **Step 2 — Apply Red-Flag Elimination:** Cross out any option that uses prompts for security, retries `400` or `enforced_spend_limit_reached`, uses assistant prefill on `4.6+`/`5.x`, or uses `budget_tokens` on `5.x`.
 - ✌️ **Step 3 — Verify `Select TWO` Counts:** On multi-response items, double-check that you picked **all required options** and that they complement rather than contradict each other.
+
+### 🩺 30-Second Symptom → Root Cause → Exam Fix
+
+| Production Symptom in Question | Root Cause | Instant Exam Fix |
+|---|---|---|
+| **30% of streamed replies render blank** | `break` on `content_block_stop` (`thinking` block `0`) | Consume until **`message_stop`**; read `message_delta.stop_reason` |
+| **`0%` prompt-cache hit rate** | Breakpoint after user query, wrong order, `<` floor, or `effort` toggle | **`Tools -> System -> Messages`**, meet floor (`512`–`4,096`), pin `effort` |
+| **`HTTP 400` on `5.x` upgrade** | `budget_tokens`, `temperature`, assistant prefill, or `format` + `citations` | Use **`adaptive`** thinking + `effort`; drop prefill/`temp`; 2-step Citations |
+| **Agent loops or forgets filter at turn 16** | Raw logs polluting main context + generic tool errors | **Subagent isolation** + structured recovery error + `max_turns` cap |
+| **Model invents fake PO / Tax ID** | Required non-null `"string"` in JSON schema | Make field nullable (**`["string", "null"]`**) + `"other"`/`"unclear"` enum |

@@ -78,6 +78,14 @@ flowchart TD
 | **Google Vertex AI** | **Unavailable** | Standard Vertex parity | **Self-hosted** `claude-agent-sdk` inside GCP VPC |
 | **Microsoft Foundry** | **Unavailable** | Rejected with **`400`** | **Self-hosted** harness without 1P-only betas |
 
+### Raw Messages API vs. `claude-agent-sdk` (Tools, Parsing & Permissions)
+
+| Dimension | Raw Messages API (`Anthropic().messages.create`) | `claude-agent-sdk` (`query()` / `ClaudeSDKClient`) |
+|---|---|---|
+| **Default Tools** | **`0` built-in tools.** Declare every custom JSON-schema tool or server tool in `tools=[...]`. | **Built-in Claude Code toolset:** `Read`, `Write`, `Edit`, `MultiEdit`, `Bash`, `Glob`, `Grep`, `WebFetch`, `WebSearch`, `Agent`/`Task`, `TodoWrite`. |
+| **Tool Filtering** | Manual allow/block checks inside your `while` loop. | `allowed_tools` = auto-approve without prompting; `tools` = restrict available toolset; `disallowed_tools` = explicit deny; `permission_mode` (`dontAsk`, etc.); custom tools via `@tool` + `create_sdk_mcp_server()` (**`mcp__<server>__<tool>`**). Pass **`setting_sources=["user","project","local"]`** to load `CLAUDE.md`. |
+| **Response Parsing** | Single `Message` (`response.content`). **Never index `content[0].text`**—with `thinking` enabled, `content[0]` is `ThinkingBlock` (preserve `.thinking` + `.signature` verbatim!). Filter by `block.type`. | Async stream of `SystemMessage`, `AssistantMessage` (iterate `.content` with `isinstance(block, TextBlock)` / `ToolUseBlock`), and final **`ResultMessage`** (`.result`, `.is_error`, `.num_turns`, `.total_cost_usd`). |
+
 ---
 
 ## 4. Practice Questions (Try Before Peeking!)

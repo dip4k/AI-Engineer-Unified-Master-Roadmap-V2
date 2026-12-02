@@ -16,7 +16,8 @@
 | Topic | ✅ Correct `v1.1` Pattern | ❌ Common Exam Trap |
 |---|---|---|
 | **Workflow vs. Agent** | Fixed, known steps → **Workflow** (`Prompt Chaining`, `Routing`, `Parallelization`). Unknown step count → **Orchestrator-Workers** or **Bounded Agent** (`max_turns`). | Using an autonomous multi-agent swarm for a fixed 3-step invoice pipeline. |
-| **SDK Entry Points** | One-shot stateless → **`query()`**. Multi-turn, custom tools, or hooks → **`ClaudeSDKClient`** (`ClaudeAgentOptions`). | Using `query()` when `PreToolUse` hooks or multi-turn state are needed. |
+| **SDK Entry Points & Response Parsing** | One-shot stateless → **`query()`**. Multi-turn, custom tools, or hooks → **`ClaudeSDKClient`** (`ClaudeAgentOptions`, `permission_mode`). Stream yields `AssistantMessage` (`TextBlock`/`ToolUseBlock`) + final **`ResultMessage`** (`.result`, `.is_error`, `.num_turns`). | Using `query()` when `PreToolUse` hooks are needed, or reading final telemetry from `AssistantMessage` instead of `ResultMessage`. |
+| **SDK Tools & Config Loading** | Built-in Claude Code tools (`Read`, `Write`, `Edit`, `Bash`, `Glob`, `Grep`, `Agent`, etc.); `allowed_tools` (auto-approve), `tools` (restrict), `disallowed_tools` (block). Custom `@tool` + `create_sdk_mcp_server()` -> **`mcp__<server>__<tool>`**. Pass **`setting_sources=["user","project","local"]`** to load `CLAUDE.md`. | Assuming `claude-agent-sdk` loads `CLAUDE.md` without `setting_sources`, or assuming Raw Messages API has built-in tools (`0` by default). |
 | **Deterministic Hooks** | **`PreToolUse`** (`permissionDecision`: `"deny"`/`"defer"`/`"ask"`/`"allow"`, priority **`deny > defer > ask > allow`**) with **`on_failure="block"`**. **`Stop`** uses `{"decision": "block"}`. | Relying on `"CRITICAL: NEVER..."` in the system prompt, or returning `decision: "block"` from `PreToolUse`. |
 | **Subagent Isolation** | Subagents start with **empty memory (`[]`)**; keep topology flat (hub-and-spoke) and spawn independent `Agent` calls in **one turn**. | Letting 30k-token log searches pollute the orchestrator's context window. |
 | **History Invariants** | Preserve **`ThinkingBlock` (`signature`) verbatim**; replay `pause_turn` assistant turn unchanged. | Stripping `thinking` blocks to "save tokens" (triggers **HTTP `400`**). |
@@ -32,6 +33,7 @@
 | **Streaming SSE** | Use **`AsyncAnthropic`** (`async with client.messages.stream(...)`) for concurrent I/O; terminal event = **`message_stop`**; read **`stop_reason`** from **`message_delta`** (`end_turn`, `tool_use`, `max_tokens`, `refusal`). | Breaking out of the stream loop on **`content_block_stop`**. |
 | **Retries & Errors** | Retry transient **`429`**, **`5xx`**, **`529`**, and timeouts with **exponential backoff + jitter**. | Retrying **`400`**, **`401`/`403`**, or **`429 enforced_spend_limit_reached`**. |
 | **Vision & Files API** | Pre-resize images to **`<= 1568px`** long edge (**`2576px`** for `4.7+`/`5.x` high-res; **`>2000px`** multi-image or **`8000px`** = `400`). Use **Files API (`500 MB`)** on 1P API; **`32 MB`** payload cap on Bedrock/Vertex. | Sending `4000px+` screenshots or calling **Files API** on **Microsoft Foundry** (`400`). |
+| **Application Boundary (`D2.2`)** | Raw Messages API is **stateless** (unlike `claude.ai` Projects or Claude Code): your backend owns history, PII scrubbing, and what crosses the boundary. | Assuming `claude.ai` memory/instructions persist automatically on `/v1/messages`. |
 | **Batch API** | **`50%` discount**, **`24h` SLA**, **`100k` req / `256 MB`**, **`29d` retention** (**no `ZDR`**). Re-submit **only failed `custom_id`s**. | Using Batch API for strict **`ZDR` / HIPAA**, or re-running all 50k items on partial failure. |
 
 ---
@@ -48,26 +50,28 @@
 ## ✍️ 5. Context Engineering, Grounding & Evals (`D6` `15%` & `D4` `10%`)
 - 🧹 **Pruning vs. Compaction:** **`clear_tool_uses_20250919`** prunes stale tool outputs; **`compact-2026-01-12`** (threshold) is **incompatible** with `context-management-2025-06-27`, so use **`compact-2026-09-04`** (on-demand) when pairing with pruning.
 - 📚 **Full-Context vs. RAG:** Static corpus **`<= 80K–100K` tokens** → **Full-Context + Prompt Caching**. Large or live-updating corpus → **Hybrid RAG (`BM25` + Vector + Rerank)**.
-- 🏷️ **Grounding, Citations & Conflicts:** Wrap sources in **`<document id="...">`** (escape user input), require **`"not found"`** abstention, and present conflicting figures **side-by-side** (never average!). Citations: PDF pages are **1-indexed** (`start_page_number`), while plain-text char offsets are **0-indexed** (`start_char_index`).
+- 🏷️ **Grounding, Prompt Revision & Defensive Parsing (`D6.2`–`D6.4`):** Revise failing prompts using regression evals + realistic edge-case **few-shot** examples (not tidy synthetic ones). Wrap sources in **`<document id="...">`**, require **`"not found"`** abstention, present conflicting figures **side-by-side** (never average!), and wrap free-text fallbacks in **defensive fence-stripping + Pydantic validation**. Citations: PDF pages are **1-indexed** (`start_page_number`), while plain-text char offsets are **0-indexed** (`start_char_index`).
 - 📊 **`pass@k` vs. `pass^k`:** **`pass@k`** ($1 - (1-p)^k$) = at least 1 of `k` succeeds (human picks winner). **`pass^k`** ($p^k$) = all `k` succeed (automated customer workflow).
 - 🎯 **Metrics & Grading:** Optimize **Precision** when false positives are costly (e.g., auto-refunds), **Recall** when false negatives are dangerous (e.g., safety/fraud), and **F1** for balanced tradeoffs. Grade **Outcome** (final DB/file state) over **Transcript** (exact tool-call path) when multiple valid paths exist.
-- ⚖️ **LLM-as-Judge Calibration:** Run **Tier 1 deterministic `unittest`** checks first, then calibrate judges against human labels using **Cohen's $\kappa \ge 0.7$** (swap A/B order for position bias; pin judge model).
+- ⚖️ **LLM-as-Judge & Stratified Audits:** Run **Tier 1 deterministic `unittest`** checks first, calibrate judges against human labels (**Cohen's $\kappa \ge 0.7$**; swap A/B order for position bias), and keep **5–10% stratified audits** even at `98%` overall accuracy (**Simpson's Paradox**).
 
 ---
 
 ## 🔒 6. Security & Guardrails (`D7` — `8%`)
-- 🛡️ **Indirect Prompt Injection & HITL:** Treat emails, PDFs, web pages, and MCP outputs as **untrusted data** (`<untrusted_document>`), parse in a **tool-less quarantine subagent** (`allowed_tools=[]`), and enforce **`PreToolUse` hooks** (**`on_failure="block"`** fail-closed) + **backend `RBAC`**. Gate high-risk writes with **`HITL` (`"ask"`/`"defer"` + out-of-band approval token)**.
+- 🛡️ **Indirect Prompt Injection & HITL:** Treat emails, PDFs, web pages, and MCP outputs as **untrusted data** (`<untrusted_document>` escaped with **`html.escape()` XML boundaries**), parse in a **tool-less quarantine subagent** (`allowed_tools=[]`), and enforce **`PreToolUse` hooks** (**`on_failure="block"`** fail-closed) + **backend `RBAC`**. Gate high-risk writes with **`HITL` (`"ask"`/`"defer"` + out-of-band approval token)**.
 - 🧱 **Network, Path & Sandbox Defense:** Validate URLs/paths against **`SSRF`** (block private IPs/metadata endpoints) and **`../` path traversal**; isolate untrusted bash/code execution with **`srt` sandboxing**, and apply **PII redaction** before logs or prompts.
 - 🔑 **API Key Hygiene:** Never embed `ANTHROPIC_API_KEY` in SPAs or mobile apps (**use a server-side proxy**). Use **workspace-scoped keys** separated by `dev`/`staging`/`prod`—reserve **Admin keys** strictly for org management.
 
 ---
 
 ## 🛠️ 7. Tools, MCP (`mcp>=2.3.0`) & Claude Code (`D8` `10%` & `D3` `8%`)
-- 🔌 **MCP Python SDK v2:** **`from mcp.server import MCPServer`** (renamed from `FastMCP`), high-level **`Client(transport)`** (`list_tools()`, `call_tool()`), and **`streamable_http_client`** (renamed from `streamablehttp_client`). Test locally with **MCP Inspector** (`npx @modelcontextprotocol/inspector`).
+- 🔌 **MCP Python SDK v2:** **`from mcp.server import MCPServer`** (renamed from `FastMCP`), high-level **`Client(transport)`** (`list_tools()`, `call_tool()`), and **`streamable_http_client`** (renamed from `streamablehttp_client`). Test locally with **MCP Inspector** (`npx @modelcontextprotocol/inspector`). **`ToolAnnotations`** (`readOnlyHint`, `destructiveHint`) are **untrusted advisory hints**—never a security boundary.
 - 🎛️ **3 MCP Primitives:** **Tools** (model-controlled actions) · **Resources** (app-controlled read-only data) · **Prompts** (user-controlled templates).
 - 🧭 **Mechanism Selection:** **Skill** (`SKILL.md`) = portable playbook (no external I/O) · **Built-in Tool** = vendor standard · **Custom Tool** = single-app logic · **MCP Server** = shared external I/O (`stdio` local, **Streamable HTTP + OAuth 2.1 (`RFC 9728` / `8707` / `9207`) + `Origin` check** remote).
 - 💻 **Claude Code Surfaces & Precedence:** **5 surfaces** (`CLI`, `desktop`, `IDE`, `web`, `mobile`). Precedence: Enterprise Managed Policy > CLI Flags > `.claude/settings.local.json` > `.claude/settings.json` & `./CLAUDE.md` > `~/.claude/settings.json` & `~/.claude/CLAUDE.md` (**`settings.json` strict override, deny always wins; `CLAUDE.md` concatenates all levels**).
-- ⚙️ **Modes & Extensions:** **`dontAsk`** (CI allowlist) vs. **`bypassPermissions`** (sandbox only); **`--allowedTools`** (auto-approve) vs. **`--tools`** (restrict built-ins); **`/clear`** (new task) vs. **`/compact`** (same task); **`.claude/rules/*.md`** (`paths:` globs); **`SKILL.md` (`context: fork`)**; **`.mcp.json`** (`${ENV_VAR}`) vs. **`~/.claude.json`** (personal).
+- ⚙️ **Modes, Plugins & `tool_search`:** **`dontAsk`** (CI allowlist) vs. **`bypassPermissions`** (sandbox only); **`--allowedTools`** (auto-approve) vs. **`--tools`** (restrict built-ins); **`--json-schema`** (headless structured JSON); **`--fork-session`** (branch resumed session); **`/clear`** (new task) vs. **`/compact`** (same task); **`.claude/rules/*.md`** (`paths:` globs); **`SKILL.md` (`context: fork`)**; **Plugin (`.claude-plugin/plugin.json`)** for multi-repo distribution; **`tool_search`** when tool catalogs exceed `45+` tools; **`.mcp.json`** (`${ENV_VAR}`) vs. **`~/.claude.json`** (personal).
+
+> 🎯 **Confusing Look-Alikes & Traps:** See [Exam-Distractors-and-Lookalikes.md](./Exam-Distractors-and-Lookalikes.md) for side-by-side distractor elimination tables.
 
 ---
 
@@ -78,7 +82,7 @@
 | **`isError` (MCP) vs. `is_error` (API)** | MCP uses camelCase (`isError`); Messages API `tool_result` uses snake_case (`is_error`). **0 search hits = `isError: false` (valid empty set), NOT an error.** |
 | **`Glob` vs. `Grep` vs. `Edit` Fallback** | `Glob` = file paths; `Grep` = text inside files; `Edit` requires unique anchor → expand anchor → `Read` + `Write` full file. |
 | **`--allowedTools` vs. `--tools` (CLI)** | `--allowedTools` auto-approves without prompting; `--tools` restricts which built-in tools exist. |
-| **`tool_choice`: `auto` / `any` / `tool`** | With extended thinking active, **only `auto` or `none`** is valid (`any` or forced `tool` returns `400`). |
+| **`tool_choice`: `auto` / `any` / `tool`** | With extended thinking active, **only `auto` or `none`** is valid (`any` or forced `tool` returns `400`). Add **`disable_parallel_tool_use: True`** inside `tool_choice` to force at most 1 tool call per turn. |
 | **Fresh Reviewer vs. Same-Chat Review** | Never ask the same chat to review/fix its own code (confirmation bias); send final code + failed tests to a **fresh instance**. |
 
 > [!CAUTION]
