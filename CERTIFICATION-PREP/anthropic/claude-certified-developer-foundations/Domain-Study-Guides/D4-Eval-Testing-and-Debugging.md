@@ -10,14 +10,14 @@ Domain 4 accounts for **10% of scored items** (~6 of 60 scored questions on `CCD
 
 | `v1.1` Named Skill | Study Guide Section | Scenario Bank (`Scenarios.md`) | Artifact Diagnostics (`Diagnostics.md`) | Question Bank (`Questions.md`) |
 |---|---|---|---|---|
-| **1. Evaluation Design** | [Section 3](#3-core-mental-model), [Section 4.1](#41-evaluation-design), [Section 5](#5-progressive-worked-examples-python-312), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [`S12`](../Scenario-Bank/Scenarios.md#s12--uncalibrated-llm-as-judge--passk-vs-passk-d41) | [`AD07`](../Artifact-Diagnostics/Diagnostics.md#ad07--ci-eval-gate-passes-broken-citations-d41-d42) | [`Q15`](../Question-Bank/Questions.md#q15--d41), [`Q16`](../Question-Bank/Questions.md#q16--d41-select-two) |
-| **2. Failure-Mode Diagnosis** | [Section 4.2](#42-failure-mode-diagnosis), [Section 7](#7-failure-modes--troubleshooting) | [`S13`](../Scenario-Bank/Scenarios.md#s13--isolating-integration-vs-model-failure-d42-failure-mode-diagnosis) | [`AD07`](../Artifact-Diagnostics/Diagnostics.md#ad07--ci-eval-gate-passes-broken-citations-d41-d42) | [`Q17`](../Question-Bank/Questions.md#q17--d42) |
+| **1. Evaluation Design** | [Section 3](#3-core-mental-model-three-tier-eval-funnel--layer-isolation), [Section 4.1](#41-evaluation-design-tiered-checks-passk-vs-passk-and-judge-calibration), [Section 5](#5-progressive-worked-examples-python-312), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [`S12`](../Scenario-Bank/Scenarios.md#s12--uncalibrated-llm-as-judge--passk-vs-passk-d41) | [`AD07`](../Artifact-Diagnostics/Diagnostics.md#ad07--ci-eval-gate-passes-broken-citations-d41-d42) | [`Q15`](../Question-Bank/Questions.md#q15--d41), [`Q16`](../Question-Bank/Questions.md#q16--d41-select-two) |
+| **2. Failure-Mode Diagnosis** | [Section 4.2](#42-failure-mode-diagnosis-isolating-integration-defects-from-model-errors), [Section 7](#7-failure-modes--troubleshooting) | [`S13`](../Scenario-Bank/Scenarios.md#s13--isolating-integration-vs-model-failure-d42-failure-mode-diagnosis) | [`AD07`](../Artifact-Diagnostics/Diagnostics.md#ad07--ci-eval-gate-passes-broken-citations-d41-d42) | [`Q17`](../Question-Bank/Questions.md#q17--d42) |
 
 With the exam blueprint mapped out, let us check the foundational skills you need—and where developer knowledge diverges from architecture—before diving into the evaluation pipeline.
 
 ---
 
-## 2. Prerequisites
+## 2. Prerequisites & Architect-to-Developer Transfer
 
 Before studying Domain 4, make sure you are comfortable with:
 
@@ -46,7 +46,7 @@ Now that the prerequisites and developer-specific gaps are clear, the next secti
 
 ---
 
-## 3. Core Mental Model
+## 3. Core Mental Model: Three-Tier Eval Funnel & Layer Isolation
 
 Shipping a Claude application without systematic evaluations means guessing whether a prompt edit, tool-schema tweak, or model snapshot upgrade broke production. An effective Quality Assurance (`QA`) pipeline is a **three-tier funnel** that runs from fastest and cheapest to richest, followed by a **layer-isolation step** whenever a gate fails:
 
@@ -74,7 +74,7 @@ Notice two golden rules at the end of the funnel. First, **never rewrite a promp
 
 ## 4. Concepts & Technical Deep Dives
 
-### 4.1 Evaluation Design
+### 4.1 Evaluation Design: Tiered Checks, `pass@k` vs. `pass^k`, and Judge Calibration
 
 Good evaluations start by turning vague product expectations into concrete pass/fail checks before you ever write a judge prompt. By layering fast, zero-cost code assertions ahead of calibrated semantic grading, you catch objective bugs in milliseconds and reserve model tokens for genuine quality judgments.
 
@@ -125,6 +125,14 @@ Suppose a single trial succeeds with probability $p = 0.80$ across $k = 5$ indep
 | **`pass^k`** | $p^k$ | $0.80^5 = \mathbf{32.77\%}$ | **All `k` attempts succeed.** Critical for customer-facing, financial, or automated multi-turn workflows where *every* live user run must be reliable. |
 
 Notice the dramatic gap: an `80%` per-run success rate looks great under `pass@5` (`99.97%`) but fails two-thirds of the time under `pass^5` (`32.77%`).
+
+```python
+def pass_at_k(p: float, k: int) -> float:
+    return 1.0 - (1.0 - p) ** k  # At least 1 of k trials succeeds
+
+def pass_pow_k(p: float, k: int) -> float:
+    return p ** k                # All k trials must succeed
+```
 
 #### Stratified Audits & Simpson's Paradox
 Never disable human review solely because one overall accuracy average exceeds `95%`–`98%`. Under **Simpson's Paradox**, a `98%` global average can hide a `40%` failure rate on a rare cohort (such as handwritten or foreign-currency documents). Maintain a continuous **5–10% stratified audit** sampled across document types, vendors, and edge-case cohorts.
@@ -190,7 +198,7 @@ Always report **slice-level metrics** rather than relying on a single **aggregat
 
 ---
 
-### 4.2 Failure-Mode Diagnosis
+### 4.2 Failure-Mode Diagnosis: Isolating Integration Defects from Model Errors
 
 When an evaluation fails, inspect the full request/response trace and **isolate the layer before touching the prompt**:
 
@@ -394,7 +402,7 @@ Walk through the trace in three deterministic steps before touching any prompt t
 2. **Check `tool_use`:** The model *did* invoke `lookup_policy` with valid arguments (`"digital_refund"`), so tool selection and schema adherence are not the root cause.
 3. **Check `stop_reason`:** `stop_reason` is `"end_turn"` (not `"max_tokens"`), so output truncation did not happen. Even though the model also violated groundedness by inventing `"POL-99"`, rewriting the prompt alone cannot supply missing policy text—fix the integration-layer retriever/`ACL` filter and add a deterministic empty-context guard (`if not retrieved_chunks: return "not found"`) first.
 
-### Hands-On Labs
+### Hands-On Labs: Deterministic Gates, Judge Calibration, and Trace Debugging
 
 Practice the Domain 4 evaluation and debugging workflows offline (with optional live API mode) in the companion notebook:
 
@@ -417,7 +425,7 @@ With the concrete Python patterns and trace-inspection steps in place, use the d
 | Does an automated workflow or customer see only **one** live run? | **`pass^k`** ($p^k$) | **`pass@k`** ($1 - (1 - p)^k$) |
 | Are you evaluating open-ended prose/rubric quality? | **Pinned LLM-as-Judge calibrated with $\kappa \ge 0.7$** | Tier 1 deterministic grader |
 
-### Constraint-Flip Scenarios
+### Constraint-Flip Scenarios: How Stakes, Tolerance, or Workload Flips the Eval Metric
 
 1. **Flip 1 — Coding Exploration to Production Support:**
    *If* an internal developer tool (evaluated with `pass@5`, where an engineer picks from 5 generated patches) is turned into an automated self-healing bot with no human selector, **flip the release metric from `pass@k` to `pass^k`** so every automated run is gated for consistency.
@@ -483,10 +491,10 @@ Many Domain 4 exam questions pair two closely related concepts as distractors; r
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] ✅ **Layered Eval Design:** I separate **regression evals** (near `100%` gate) from **capability evals** (headroom tracking) and run Tier 1 deterministic `unittest` checks before Tier 3 LLM judges. *(If missed, review [Section 4.1](#41-evaluation-design) and [Section 5](#5-progressive-worked-examples-python-312).)*
-- [ ] ✅ **Judge Calibration:** I calibrate LLM-as-judge rubrics against human labels using **Cohen's $\kappa$**, pin the judge model snapshot, and mitigate position, verbosity, and self-preference biases. *(If missed, review [Section 4.1](#41-evaluation-design) and [Section 5](#5-progressive-worked-examples-python-312).)*
-- [ ] ✅ **Consistency Metrics:** I know the exact formulas and use cases for **`pass@k`** (at least 1 of `k`) vs. **`pass^k`** (all `k` succeed). *(If missed, review [Section 4.1](#41-evaluation-design) and [Section 6](#6-decision-frameworks--constraint-flip-scenarios).)*
-- [ ] ✅ **Layer Isolation:** I isolate integration-layer bugs (empty retrieval, stream/`max_tokens` truncation, missing schema) from model-output bugs using the execution trace before editing prompts. *(If missed, review [Section 4.2](#42-failure-mode-diagnosis) and [Section 7](#7-failure-modes--troubleshooting).)*
+- [ ] ✅ **Layered Eval Design:** I separate **regression evals** (near `100%` gate) from **capability evals** (headroom tracking) and run Tier 1 deterministic `unittest` checks before Tier 3 LLM judges. *(If missed, review [Section 4.1](#41-evaluation-design-tiered-checks-passk-vs-passk-and-judge-calibration) and [Section 5](#5-progressive-worked-examples-python-312).)*
+- [ ] ✅ **Judge Calibration:** I calibrate LLM-as-judge rubrics against human labels using **Cohen's $\kappa$**, pin the judge model snapshot, and mitigate position, verbosity, and self-preference biases. *(If missed, review [Section 4.1](#41-evaluation-design-tiered-checks-passk-vs-passk-and-judge-calibration) and [Section 5](#5-progressive-worked-examples-python-312).)*
+- [ ] ✅ **Consistency Metrics:** I know the exact formulas and use cases for **`pass@k`** (at least 1 of `k`) vs. **`pass^k`** (all `k` succeed). *(If missed, review [Section 4.1](#41-evaluation-design-tiered-checks-passk-vs-passk-and-judge-calibration) and [Section 6](#6-decision-frameworks--constraint-flip-scenarios).)*
+- [ ] ✅ **Layer Isolation:** I isolate integration-layer bugs (empty retrieval, stream/`max_tokens` truncation, missing schema) from model-output bugs using the execution trace before editing prompts. *(If missed, review [Section 4.2](#42-failure-mode-diagnosis-isolating-integration-defects-from-model-errors) and [Section 7](#7-failure-modes--troubleshooting).)*
 
 ---
 

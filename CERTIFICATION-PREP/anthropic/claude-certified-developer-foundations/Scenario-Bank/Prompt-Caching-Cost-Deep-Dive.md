@@ -146,4 +146,4 @@ A router handles `150` req/s. Short tickets (`<= 20K` tokens) and long escalated
 - [ ] I know toggling `output_config.effort` or `citations` invalidates cached blocks.
 - [ ] I know `claude-haiku-5-5` hits a `5x` price cliff above `100K` tokens.
 
-**Exam-Day Memory Hook:** *"Tools → System → Messages; 512 / 1,024 / 2,048 / 4,096 floors; never toggle `effort`; never feed Haiku `5.5` > `100K`."*
+**Exam-Day Memory Hook:** *"Cache prefixes hash in `Tools -> System -> Messages` order, require `512` / `1,024` / `2,048` / `4,096` token minimums by model, invalidate if you toggle `effort`, and never feed Haiku `5.5` more than `100K` tokens."*

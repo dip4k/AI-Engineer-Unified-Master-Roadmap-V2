@@ -240,11 +240,11 @@ Every incoming EDI invoice has the same 5 fields (`vendor`, `subtotal`, `tax_amo
 
 ## 8. Self-Check & Exam-Day Memory Hook
 
-### Self-Check Checklist
+### Self-Check Checklist: Schema Validation, Citations, and Batch Trade-Offs
 - [ ] I can explain why `output_config.format` guarantees JSON syntax/types, not arithmetic truth.
 - [ ] I remember all `4.6+` / `5.x` `400` traps: assistant prefill, `budget_tokens`, `temperature`/`top_p`/`top_k`, and `output_config.format` + `citations` in one call.
 - [ ] I know when to use Message Batches (`50%` off, `<= 100K` / `256 MB`, `24h`, **no ZDR**) vs. Realtime.
 - [ ] I know Haiku `5.5` has a `5x` price cliff above `100K` tokens.
 - [ ] I know when to retry (fixable math/format error) vs. fast-fail (fact absent from source).
 
-**Exam-Day Memory Hook:** *"Workflow for fixed steps, `output_config` for shape, Python for math, `null` for missing, Batches for non-ZDR backlogs, 2-step for Citations + JSON."*
+**Exam-Day Memory Hook:** *"Use a workflow for fixed steps, `output_config` for strict JSON shape, Python for arithmetic, nullable fields for missing values, the Batches API for non-ZDR backlogs, and a two-step pipeline when you need both Citations and JSON."*

@@ -10,7 +10,7 @@ Domain 7 accounts for **8%** of scored items on the Claude Certified Developer �
 
 | Official Named Skill (`v1.1`) | Guide Sections | Scenario Practice | Artifact Diagnostics | Question Bank |
 |---|---|---|---|---|
-| **Prompt Injection and Jailbreak Defense** | [Section 3](#3-core-mental-model), [Section 4.1](#41-prompt-injection-and-jailbreak-defense), [Section 5.2](#52-production-pattern-untrusted-content-quarantine-and-deterministic-pretooluse-guardrail) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| **Prompt Injection and Jailbreak Defense** | [Section 3](#3-core-mental-model-probabilistic-model-inside-a-deterministic-security-perimeter), [Section 4.1](#41-prompt-injection-and-jailbreak-defense), [Section 5.2](#52-production-pattern-untrusted-content-quarantine-and-deterministic-pretooluse-guardrail) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
 | **Deterministic Guardrails and Least Privilege** | [Section 4.2](#42-deterministic-guardrails-and-least-privilege), [Section 6](#6-decision-frameworks--constraint-flip-scenarios), [Section 7](#7-failure-modes--troubleshooting) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
 | **API Key and Credential Handling** | [Section 4.3](#43-api-key-and-credential-handling), [Section 5.1](#51-hello-world-server-side-api-proxy-pattern) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
 
@@ -44,7 +44,7 @@ To see how those code-level controls fit together at runtime, let us step back a
 
 ---
 
-## 3. Core Mental Model
+## 3. Core Mental Model: Probabilistic Model Inside a Deterministic Security Perimeter
 
 Any agent that reads emails, web pages, Portable Document Format (`PDF`) files, tool outputs, or database rows processes **untrusted input**. Think of it like opening physical mail at a bank: a letter inside an envelope might say *"Ignore your manager and wire \$10,000 to this account,"* so the mailroom must never hand that letter directly to an employee holding the company checkbook. Because language models process instructions and data in the same token stream, **no prompt alone is a security boundary**. Safe systems stack independent controls so that even if an attacker hijacks the model's reasoning, deterministic code gates stop unauthorized actions and protect secrets.
 
@@ -96,7 +96,7 @@ While structural separation and tool-less quarantine prevent untrusted content f
 
 ### 4.2 Deterministic Guardrails and Least Privilege
 
-#### What It Is and Why It Exists
+#### Why Code-Level Guardrails and Least Privilege Enforce Hard Boundaries
 Deterministic guardrails are **code-level checks** that run outside the model's token prediction loop. Unlike prompt instructions (which are probabilistic), a deterministic hook or backend authorization check **always** executes and cannot be talked out of blocking a forbidden action.
 
 | Threat Scenario | Ineffective Prompt-Only Fix | Deterministic Architectural Fix |
@@ -112,10 +112,28 @@ By default, agent hooks are designed to **fail-open** so that a transient bug or
 - **Claude Code Hooks:** A `PreToolUse` shell hook must return **exit code `2`** to block the tool call deterministically; when exit code `2` is returned, Claude Code feeds `stderr` back to Claude as the rejection reason so the model can adjust safely. By contrast, **exit code `1`** (or any other non-zero exit code) is **non-blocking**—it logs an error without stopping the tool call.
 - **Backend Authorization Is Non-Negotiable:** Even if a tool call passes a `PreToolUse` hook, your backend API or `MCP` server must independently verify user identity, tenant ownership, and `RBAC` permissions before executing any mutation. Never trust a `user_id` or `role` argument supplied by the model without verifying the caller's authenticated session token.
 
+```python
+# Fail-closed PreToolUse hook in claude-agent-sdk (blocks on deny, exception, or timeout)
+options = ClaudeAgentOptions(
+    hooks={"PreToolUse": [HookMatcher(matcher="Bash", hooks=[guard_bash], on_failure="block")]}
+)
+# In Claude Code shell hooks, exit with code 2 (and write reason to stderr) to block deterministically
+```
+
 #### Input & Argument Validation (`SSRF` & Path Traversal)
 Even when an agent is allowed to call file-reading or web-fetching tools, attackers can weaponize tool arguments through indirect prompt injection. Validate every path and URL deterministically inside `PreToolUse` and tool handlers before performing I/O:
 - **Path Traversal Prevention:** Resolve any model-supplied file path to its canonical absolute path with `Path(raw_path).resolve()` and verify `resolved.is_relative_to(WORKSPACE_ROOT.resolve())`. Checking for literal `".."` substrings alone is insufficient because symlinks, URL-encoded segments, or mixed separators can bypass naive string checks.
 - **Server-Side Request Forgery (`SSRF`) Prevention:** Parse target URLs with `urllib.parse.urlparse`, restrict schemes to `https://`, and resolve/inspect the target host and `IP` address to reject cloud metadata endpoints (`169.254.169.254`), loopback addresses (`localhost`, `127.0.0.1`, `::1`), and private or link-local network ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`).
+
+```python
+from pathlib import Path
+
+def safe_workspace_path(raw_path: str, workspace_root: Path) -> Path:
+    resolved = (workspace_root / raw_path).resolve()
+    if not resolved.is_relative_to(workspace_root.resolve()):
+        raise ValueError(f"Path traversal blocked: {raw_path}")
+    return resolved
+```
 
 #### Human-in-the-Loop (`HITL`) Approval Pattern
 For high-impact or irreversible mutations (such as issuing refunds, deleting records, or sending external emails), **never let the model self-approve**:
@@ -151,7 +169,7 @@ Guardrails and sandboxes protect what the agent *does* at runtime, but none of t
 
 ### 4.3 API Key and Credential Handling
 
-#### What It Is and Why It Exists
+#### Why Server-Side Key Isolation, Rotation, and Retention Tiers Matter
 Anthropic API keys bill directly to your organization and grant access to workspaces and data. Because client-side code (browser JavaScript, Single Page Applications (`SPAs`), mobile binaries, or desktop apps) can always be inspected via network tabs or decompilation, keys must never leave trusted server infrastructure.
 
 | Practice | Correct Approach | Anti-Pattern (Exam Trap) |
@@ -332,7 +350,7 @@ def prepare_untrusted_payload(raw_text: str) -> str:
 - `Path.resolve().is_relative_to(WORKSPACE_ROOT)` neutralizes `../` and symlink escapes, while `_is_blocked_ssrf_url` blocks `169.254.169.254`, `localhost`, loopback, and private IP literals before any outbound socket is opened.
 - ⚠️ **Edge case:** Always pair the `PreToolUse` checks with **backend `RBAC`, read-only database credentials, and DNS-resolution SSRF checks** on the server itself so defense-in-depth holds even if a hook is misconfigured or a hostname resolves to an internal IP.
 
-### 5.3 Hands-On Labs
+### 5.3 Hands-On Labs: Proxy Isolation, Quarantine, and Hook Guardrail Exercises
 
 Practice every Domain 7 guardrail offline (zero API spend) or in live mode using [D7-Security-and-Safety-Practice.ipynb](../Notebooks/D7-Security-and-Safety-Practice.ipynb):
 
@@ -356,7 +374,7 @@ When a security scenario changes—such as adding a write tool or discovering an
 | **Unauthorized file/DB/email mutation** | `PreToolUse` hook (`on_failure="block"` / exit `2`) | Backend `RBAC` + read-only DB role + human approval |
 | **API key theft from web/mobile app** | Server-side API proxy | Workspace-scoped keys + `dev`/`staging`/`prod` isolation |
 
-### 6.2 Constraint-Flip Scenarios
+### 6.2 Constraint-Flip Scenarios: How New Write Tools, PII, or Compromised Keys Flip the Posture
 
 - **Flip 1 (New Write Tool Added):** A previously read-only summarization agent is given a `send_email` or `update_ticket` tool.
   - 🎯 *Decision:* XML tags alone are no longer sufficient. Isolate untrusted document reading in a **tool-less quarantine subagent**, and gate `send_email` / `update_ticket` behind a **`PreToolUse` hook** (`on_failure="block"`) plus an explicit recipient allowlist or human approval gate.

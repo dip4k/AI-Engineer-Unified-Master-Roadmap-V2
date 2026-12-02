@@ -135,4 +135,4 @@ Ten engineering squads want to adopt a standardized PR review workflow consistin
 - [ ] I know when to pick `CLAUDE.md` vs. `.claude/rules/*.md` (`paths:`) vs. `SKILL.md` (`context: fork`) vs. Hook (`exit 2`) vs. Plugin.
 - [ ] I know `--allowedTools` (auto-approve) vs. `--tools` (restrict available toolset) and why CI pins exact model IDs.
 
-**Exam-Day Memory Hook:** *"Managed beats Local beats User; `deny` beats `allow`; Rules for `paths:`, Skills for recipes, Hooks (`exit 2`) for gates, Plugins for teams."*
+**Exam-Day Memory Hook:** *"Enterprise Managed Policy overrides Local, which overrides User, and `deny` always overrides `allow`; use Rules for `paths:` filtering, Skills for reusable recipes, Hooks (`exit 2`) for deterministic gates, and Plugins to share bundles across teams."*

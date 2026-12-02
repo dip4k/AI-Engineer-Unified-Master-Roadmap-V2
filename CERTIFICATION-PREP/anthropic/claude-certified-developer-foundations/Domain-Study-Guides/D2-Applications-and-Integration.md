@@ -10,9 +10,9 @@ Domain 2 carries the **highest weight (`20%`)** on Claude Certified Developer �
 
 | `v1.1` Named Skill | Study Guide Section | Scenario Bank (`Scenarios.md`) | Artifact Diagnostics (`Diagnostics.md`) | Question Bank (`Questions.md`) |
 |---|---|---|---|---|
-| **1. Messages API Mechanics** | [Section 3](#3-core-mental-model), [Section 4.1](#41-messages-api-mechanics), [Section 5](#5-progressive-worked-examples-python-312) | [`S05`](../Scenario-Bank/Scenarios.md#s05--streaming-multi-block-truncation-bug-d21-messages-api--sse-lifecycle), [`S06`](../Scenario-Bank/Scenarios.md#s06--overnight-50000-document-classification-d21-realtime-vs-batch--zdr) | [`AD03`](../Artifact-Diagnostics/Diagnostics.md#ad03--streaming-ui-truncates-multi-block-responses-d21-d24), [`AD11`](../Artifact-Diagnostics/Diagnostics.md#ad11--vision-28x28-patch--8000px-dimension-rejection-d21) | `Q06`, `Q07` |
-| **2. Application Boundary and Surface Behavior** | [Section 4.2](#42-application-boundary-and-surface-behavior) | [`S07`](../Scenario-Bank/Scenarios.md#s07--surface-instruction-differences--cloud-parity-d22-d24) | [`AD04`](../Artifact-Diagnostics/Diagnostics.md#ad04--mcp-client-fails-to-import--connect-d22-d23-d82) | `Q08` |
-| **3. Configuration and SDLC Integration** | [Section 4.3](#43-configuration-and-sdlc-integration) | [`S08`](../Scenario-Bank/Scenarios.md#s08--regulated-pipeline-model-pinning--retirement-d23-sdlc--deprecations) | [`AD04`](../Artifact-Diagnostics/Diagnostics.md#ad04--mcp-client-fails-to-import--connect-d22-d23-d82) | `Q09` |
+| **1. Messages API Mechanics** | [Section 3](#3-core-mental-model-stateless-request-response-state-machine--streaming), [Section 4.1](#41-messages-api-mechanics), [Section 5](#5-progressive-worked-examples-python-312) | [`S05`](../Scenario-Bank/Scenarios.md#s05--streaming-multi-block-truncation-bug-d21-messages-api--sse-lifecycle), [`S06`](../Scenario-Bank/Scenarios.md#s06--overnight-50000-document-classification-d21-realtime-vs-batch--zdr) | [`AD03`](../Artifact-Diagnostics/Diagnostics.md#ad03--streaming-ui-truncates-multi-block-responses-d21-d24), [`AD11`](../Artifact-Diagnostics/Diagnostics.md#ad11--vision-28x28-patch--8000px-dimension-rejection-d21) | `Q06`, `Q07` |
+| **2. Application Boundary and Surface Behavior** | [Section 4.2](#42-application-boundary-and-surface-behavior-first-party-api-vs-managed-surfaces) | [`S07`](../Scenario-Bank/Scenarios.md#s07--surface-instruction-differences--cloud-parity-d22-d24) | [`AD04`](../Artifact-Diagnostics/Diagnostics.md#ad04--mcp-client-fails-to-import--connect-d22-d23-d82) | `Q08` |
+| **3. Configuration and SDLC Integration** | [Section 4.3](#43-configuration-and-sdlc-integration-versioning-prompts-schemas-and-model-pins) | [`S08`](../Scenario-Bank/Scenarios.md#s08--regulated-pipeline-model-pinning--retirement-d23-sdlc--deprecations) | [`AD04`](../Artifact-Diagnostics/Diagnostics.md#ad04--mcp-client-fails-to-import--connect-d22-d23-d82) | `Q09` |
 | **4. Integration Resilience** | [Section 4.4](#44-integration-resilience-files-api--cloud-parity), [Section 7](#7-failure-modes--troubleshooting) | [`S07`](../Scenario-Bank/Scenarios.md#s07--surface-instruction-differences--cloud-parity-d22-d24), [`S09`](../Scenario-Bank/Scenarios.md#s09--retry-storm-on-400-and-429-spend-cap-d24-integration-resilience) | [`AD03`](../Artifact-Diagnostics/Diagnostics.md#ad03--streaming-ui-truncates-multi-block-responses-d21-d24), [`AD05`](../Artifact-Diagnostics/Diagnostics.md#ad05--zero-prompt-cache-reads-despite-cache_control-d24-d53) | `Q10`, `Q11` |
 
 Before diving into code-level mechanics, verify which foundational concepts transfer from architecture work and which SDK-specific details you need to practice hands-on.
@@ -49,7 +49,7 @@ With those prerequisites in place, let us anchor your intuition around the singl
 
 ---
 
-## 3. Core Mental Model
+## 3. Core Mental Model: Stateless Request-Response State Machine & Streaming
 
 Every Messages API integration is a **stateless request/response state machine**. Unlike a chat User Interface (`UI`) that stores conversation history for you, `POST /v1/messages` requires your application to send the full `messages` array on every turn—strictly alternating between `user` and `assistant` turns and starting with `user`.
 
@@ -128,7 +128,7 @@ Every Messages API request (`client.messages.create`, `.stream`, or `.parse`) us
 | `citations` | Enables span-level source citations (incompatible with `output_config.format`). | `{"enabled": True}` on document-backed requests. |
 | `cache_control` | Marks a prompt-cache breakpoint (`Tools -> System -> Messages` order). | `{"type": "ephemeral"}` or `{"type": "ephemeral", "ttl": "5m" \| "1h"}`. |
 
-#### Always Inspect `stop_reason`
+#### Why You Must Always Inspect `stop_reason` After HTTP 200
 An HTTP `200 OK` only means the API server processed your request without a transport or validation error; it does **not** guarantee that Claude finished answering your question. The model can still stop early because it hit your token ceiling (`max_tokens`), paused to call a tool (`tool_use`), or triggered a safety refusal (`refusal`), so your code must always branch on `stop_reason`:
 
 - `end_turn`: The model completed its response naturally.
@@ -138,12 +138,40 @@ An HTTP `200 OK` only means the API server processed your request without a tran
 - `stop_sequence`: The model emitted one of your configured `stop_sequences`.
 - `refusal`: A safety classifier or policy boundary refused the request.
 
-#### Structured Outputs (`anthropic>=2.14.0`)
+```python
+# Always branch on stop_reason rather than assuming HTTP 200 means a complete answer
+if response.stop_reason == "tool_use":
+    tool_calls = [b for b in response.content if b.type == "tool_use"]
+elif response.stop_reason == "max_tokens":
+    raise RuntimeError("Response truncated; increase max_tokens or paginate.")
+elif response.stop_reason == "pause_turn":
+    messages.append({"role": "assistant", "content": response.content})
+elif response.stop_reason == "refusal":
+    handle_policy_refusal(response)
+```
+
+#### Guaranteed Structured Outputs via Constrained Decoding (`anthropic>=2.14.0`)
 Prompting alone cannot guarantee valid JSON under complex nesting, so Structured Outputs use **constrained decoding**—the sampler masks out any token that would violate your compiled JSON Schema grammar. Setting `additionalProperties: false` on every object schema prevents the model from inventing unrequested keys, ensuring deterministic downstream parsing:
 
 - On `client.messages.create()`, pass `output_config={"format": {"type": "json_schema", "schema": ...}}` (with `strict: true` / `additionalProperties: false`).
 - On `client.messages.parse()` or `client.messages.stream()`, pass `output_format=YourPydanticModel` and read `response.parsed_output`.
 - 🚨 **Verified Anthropic constraint:** `output_config={"format": ...}` is **incompatible with Citations**—combining both in the same request returns HTTP `400`. ([Structured Outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs))
+
+```python
+from pydantic import BaseModel
+
+class Invoice(BaseModel):
+    invoice_id: str
+    total_usd: float
+
+# Constrained decoding guarantees response.parsed_output matches Invoice
+response = client.messages.parse(
+    model="claude-sonnet-5-5",
+    max_tokens=512,
+    messages=[{"role": "user", "content": "Extract invoice INV-42 ($149.99)."}],
+    output_format=Invoice,
+)
+```
 
 #### Vision Sizing & Token Mechanics
 Claude processes images in **`28 x 28` pixel patches** (~1 token per patch), governed by the token formula **`ceil(w / 28) * ceil(h / 28)`**. Images larger than **`1568px`** on the long edge (or `2576px` on `4.7+`/`5.x` high-res modes) are automatically downscaled server-side before inference, wasting upload bandwidth without improving Optical Character Recognition (`OCR`) accuracy. Images exceeding **`8000px`** on either dimension (or `> 2000px` when sending many images in one request) are rejected with **HTTP `400`**. Pre-resize images client-side so the long edge is **`<= 1568px`** while preserving aspect ratio.
@@ -189,7 +217,7 @@ With single-request API mechanics in place, the next question is where your appl
 
 ---
 
-### 4.2 Application Boundary and Surface Behavior
+### 4.2 Application Boundary and Surface Behavior: First-Party API vs. Managed Surfaces
 
 A frequent source of production surprises is that **different Claude surfaces wrap the model in different harnesses**, and your backend owns the **application boundary** completely:
 
@@ -201,7 +229,7 @@ Once your backend boundary is cleanly separated from client surfaces, you need t
 
 ---
 
-### 4.3 Configuration and SDLC Integration
+### 4.3 Configuration and SDLC Integration: Versioning Prompts, Schemas, and Model Pins
 
 Treat prompts, tool schemas, and agent configs with the same rigor as application code across your Software Development Life Cycle (`SDLC`):
 
@@ -255,7 +283,7 @@ With the full API contract, surface boundaries, `SDLC` controls, and cloud parit
 
 With those API mechanics, surface boundaries, and cloud parity limits in mind, let us put them into practice with three Python examples—first a minimal structured-output call, then a resilient synchronous streaming handler, and finally an `AsyncAnthropic` async stream with `response.usage` token accounting—followed by a secondary TypeScript parity reference.
 
-### Hands-On Labs
+### Hands-On Labs: Streaming, Structured Outputs, and Batch API Exercises
 
 | Lab Notebook | Prerequisites | Expected Outcomes |
 |---|---|---|
@@ -462,7 +490,7 @@ When evaluating an integration question on the exam, look first for the **bindin
 - **When you have an offline bulk job (`<= 100K` requests or `256 MB`) that can wait up to 24 hours without `ZDR`:** Choose the **Message Batches API** to cut input and output token costs by `50%`.
 - **When you run repeated multi-turn question-answering over a large PDF (`> 32 MB`):** Choose the **Files API (`files-api-2025-04-14`)** on the first-party Anthropic API, or chunk and pre-extract the document on Bedrock, Vertex AI, and Microsoft Foundry.
 
-### Constraint-Flip Scenarios
+### Constraint-Flip Scenarios: How Latency, Volume, or ZDR Flips the Integration
 
 1. **Flip 1 — Urgent Interactive to Nightly Bulk:**
    *If* a document-classification pipeline shifts from a 3-second user-facing `UI` to an overnight 80,000-document backfill (and does **not** require `ZDR`), **flip from the Realtime API to the Message Batches API** to cut token costs by **50%**.
@@ -536,11 +564,11 @@ Use the mastery checklist below to verify your readiness across every Domain 2 s
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] ✅ **SSE & `stop_reason`:** I wait for `message_stop`, read `stop_reason` from `message_delta`, and handle `tool_use`, `max_tokens`, `refusal`, and mid-stream `error` events. *(If missed, review [Section 3](#3-core-mental-model) and [Section 4.1](#41-messages-api-mechanics).)*
+- [ ] ✅ **SSE & `stop_reason`:** I wait for `message_stop`, read `stop_reason` from `message_delta`, and handle `tool_use`, `max_tokens`, `refusal`, and mid-stream `error` events. *(If missed, review [Section 3](#3-core-mental-model-stateless-request-response-state-machine--streaming) and [Section 4.1](#41-messages-api-mechanics).)*
 - [ ] ✅ **API Compatibility:** I use `thinking={"type": "adaptive"}` + `output_config={"effort": ...}` on `4.7+`/`5.x`, avoid assistant prefill on `4.6+`, and never combine `output_config.format` with Citations. *(If missed, review [Section 4.1](#41-messages-api-mechanics) and [Section 5](#5-progressive-worked-examples-python-312).)*
 - [ ] ✅ **Vision & Batches:** I pre-resize Vision inputs to `<= 1568px` (`8000px` hard limit) and know Batch limits (`100K` req / `256 MB`, `24h`, `50%` off, `29d` retention, no `ZDR`). *(If missed, review [Section 4.1](#41-messages-api-mechanics).)*
 - [ ] ✅ **Resilience & Cloud Parity:** I never retry `400`, `401`/`403`, or `enforced_spend_limit_reached` `429` errors, and I account for Bedrock/Vertex `32 MB` caps and Foundry `400` exclusions. *(If missed, review [Section 4.4](#44-integration-resilience-files-api--cloud-parity) and [Section 7](#7-failure-modes--troubleshooting).)*
-- [ ] ✅ **SDLC & Surfaces:** I pin model snapshots, track retirements (`claude-sonnet-4-5-20250929` retired `2026-11-30`), and manage surface vs. raw API boundaries explicitly. *(If missed, review [Section 4.2](#42-application-boundary-and-surface-behavior) and [Section 4.3](#43-configuration-and-sdlc-integration).)*
+- [ ] ✅ **SDLC & Surfaces:** I pin model snapshots, track retirements (`claude-sonnet-4-5-20250929` retired `2026-11-30`), and manage surface vs. raw API boundaries explicitly. *(If missed, review [Section 4.2](#42-application-boundary-and-surface-behavior-first-party-api-vs-managed-surfaces) and [Section 4.3](#43-configuration-and-sdlc-integration-versioning-prompts-schemas-and-model-pins).)*
 
 All technical claims, SDK defaults, and retirement dates in this guide trace back to the verified Tier-1 sources listed below.
 

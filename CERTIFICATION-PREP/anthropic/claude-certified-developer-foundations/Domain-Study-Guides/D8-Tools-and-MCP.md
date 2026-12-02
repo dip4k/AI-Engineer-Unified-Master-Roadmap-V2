@@ -11,14 +11,14 @@ Domain 8 accounts for **10%** (~6 scored items) of the Claude Certified Develope
 | Official Named Skill (`v1.1`) | Guide Sections | Scenario Practice | Artifact Diagnostics | Question Bank |
 |---|---|---|---|---|
 | **Tool Design and Response Shaping** | [Section 4.1](#41-tool-design-and-response-shaping), [Section 5.1](#51-hello-world-custom-tool-schema-with-strict-true-and-is_error-handling) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
-| **MCP Server Development and Integration** | [Section 3](#3-core-mental-model), [Section 4.2](#42-mcp-server-development-and-integration-mcp230), [Section 5.2](#52-production-pattern-mcpserver-mcp230-with-shaped-responses-and-iserror-semantics) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
-| **Capability Mechanism Selection** | [Section 4.3](#43-capability-mechanism-selection), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| **MCP Server Development and Integration** | [Section 3](#3-core-mental-model-tool-contracts-mcp-primitives-and-capability-selection), [Section 4.2](#42-mcp-server-development-and-integration-mcp230), [Section 5.2](#52-production-pattern-mcpserver-mcp230-with-shaped-responses-and-iserror-semantics) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| **Capability Mechanism Selection** | [Section 4.3](#43-capability-mechanism-selection-choosing-between-tools-mcp-skills-hooks-and-subagents), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
 
 With the Domain 8 blueprint weights and named skills mapped out, the next step is checking the foundational API and schema concepts you need before diving into the core architecture.
 
 ---
 
-## 2. Prerequisites
+## 2. Prerequisites & Architect-to-Developer Transfer
 
 Before studying Domain 8, you should be comfortable with:
 - The Messages Application Programming Interface (`API`) `tool_use` and `tool_result` turn cycle.
@@ -45,7 +45,7 @@ Once you know where the developer-specific SDK and protocol rules sit, you can a
 
 ---
 
-## 3. Core Mental Model
+## 3. Core Mental Model: Tool Contracts, MCP Primitives, and Capability Selection
 
 Tools and Model Context Protocol (`MCP`) servers turn Claude from a text generator into an actionable system. Good tool engineering follows one principle: **make the right call obvious and cheap, and make failures recoverable**. Ambiguous parameter descriptions cause wrong arguments, unshaped 40-KB database dumps bloat context, and marking an empty search as an error traps Claude in retry loops.
 
@@ -76,6 +76,25 @@ When Claude passes a customer's name into `order_id`, the fix belongs **in the t
 1. **Exact format:** e.g., `"Alphanumeric order ID matching ORD-<digits>"`.
 2. **Concrete example:** e.g., `"such as 'ORD-10492'"`.
 3. **Missing-argument instruction:** e.g., `"Never guess or pass a customer name; ask the user if missing."`
+
+```python
+lookup_order_tool = {
+    "name": "get_order_status",
+    "description": "Look up an order by its exact order ID. Never pass a customer name.",
+    "strict": True,
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "order_id": {
+                "type": "string",
+                "description": "Alphanumeric order ID matching ORD-<digits> (e.g., 'ORD-10492'). Ask the user if missing.",
+            }
+        },
+        "required": ["order_id"],
+        "additionalProperties": False,
+    },
+}
+```
 
 #### Response Shaping & Valid Empty Sets
 
@@ -152,7 +171,7 @@ For full transport and security baselines, see the [MCP `2026-07-28` Specificati
 
 ---
 
-### 4.3 Capability Mechanism Selection
+### 4.3 Capability Mechanism Selection: Choosing Between Tools, MCP, Skills, Hooks, and Subagents
 
 ```mermaid
 ---
@@ -367,7 +386,7 @@ For team-shared local `stdio` MCP servers in Claude Code, commit a `.mcp.json` f
 }
 ```
 
-### 5.6 Hands-On Labs
+### 5.6 Hands-On Labs: Strict Schemas, MCPServer, and Tool-Search Exercises
 
 Practice all Domain 8 mechanisms offline (zero API spend) with `unittest` verification in the Domain 8 notebook:
 
@@ -394,7 +413,7 @@ Now that you have implemented both custom tools and `MCPServer` integrations in 
 | Local developer CLI / IDE tool | **`MCPServer` (`stdio`)** | Isolated local subprocess; configured in `.mcp.json` or `~/.claude.json` |
 | Shared company-wide Jira / Customer Relationship Management (`CRM`) service | **`MCPServer` (Streamable HTTP)** | Multi-user remote service secured with OAuth 2.1 + `Origin` check |
 
-### 6.2 Constraint-Flip Scenarios
+### 6.2 Constraint-Flip Scenarios: How Multi-App Reuse, Scale, or Determinism Flips the Mechanism
 
 - **Flip 1 (Single App -> Multi-App):** A custom in-app CRM tool later needs to serve Claude Code, an internal Slack bot, and a web dashboard.
   - 🎯 *Decision:* Extract it into a **Streamable HTTP `MCPServer`** with **OAuth 2.1 (`RFC 8707`/`9207`)** and **`Origin` validation** instead of duplicating custom tool code across three repositories.
@@ -427,8 +446,8 @@ Once you can spot those failure modes in logs and payloads, review the side-by-s
 |---|---|---|---|---|
 | **`isError` (MCP)** | **`is_error` (Messages API)** | MCP `CallToolResult` uses camelCase `isError`; Messages API `tool_result` uses snake_case `is_error` | Scenario shows raw MCP JSON vs. Anthropic `messages.create` `tool_result` | MCP responses use camelCase `isError`, whereas Messages API `tool_result` blocks use snake_case `is_error`. |
 | **`.mcp.json`** | **`~/.claude.json`** | `.mcp.json` is project/team-shared in Git (with `${ENV_VAR}`); `~/.claude.json` is personal local config | Scenario asks where to commit shared team MCP config vs. personal API servers | Commit `.mcp.json` in the team repository with `${ENV_VAR}` placeholders, and keep personal servers in `~/.claude.json`. |
-| **Skill (`SKILL.md`)** | **MCP Server (`MCPServer`)** | Skill = portable procedural instructions (no external I/O); MCP = live tools/resources over `stdio`/HTTP | Scenario asks how to package a 6-step checklist vs. a shared Jira API | Use a Skill for a portable playbook without external I/O, and build an MCP server for live shared services. |
-| **Valid Empty Set** | **Structured Recovery Error** | 0 matching search rows = `isError: false, count: 0`; bad input/transient outage = `isError: true` + category | Scenario shows Claude retrying a search 5 times when no records exist | Returning zero matching records is still a successful query, so always set `isError: false`. |
+| **Skill (`SKILL.md`)** | **MCP Server (`MCPServer`)** | A Skill packages portable procedural instructions without external I/O, whereas an MCP server exposes live tools and resources over `stdio` or HTTP. | Scenario asks how to package a 6-step checklist vs. a shared Jira API | Use a Skill for a portable playbook without external I/O, and build an MCP server for live shared services. |
+| **Valid Empty Set** | **Structured Recovery Error** | A query returning zero matching rows succeeds with `isError: false` and `count: 0`, whereas invalid input or a transient outage fails with `isError: true` and an error category. | Scenario shows Claude retrying a search 5 times when no records exist | Returning zero matching records is still a successful query, so always set `isError: false`. |
 
 To lock these distinctions into memory, test yourself on the active recall drills and teach-back prompts below before checking the answer key.
 
@@ -459,7 +478,7 @@ Use your performance on those recall prompts to check off the mastery criteria b
 - [ ] I write tool schemas with `strict: true` + `additionalProperties: false`, include format/example/missing-arg rules, shape minimal responses, and distinguish `isError: false` (0 hits) from structured recovery errors *(if missed, review [Section 4.1](#41-tool-design-and-response-shaping))*.
 - [ ] I know `tool_choice` modes (and the `"any"` + thinking `400` trap), limit specialists to 4–5 tools (or `tool_search`), and use `.mcp.json` vs. `~/.claude.json` correctly *(if missed, review [Section 4.1](#41-tool-design-and-response-shaping))*.
 - [ ] I build `MCPServer` (`mcp>=2.3.0`) with Tools/Resources/Prompts, pick `stdio` vs. `streamable_http_client`, and secure remote MCP with OAuth 2.1 (`RFC 8707`/`9207`) + `Origin` checks *(if missed, review [Section 4.2](#42-mcp-server-development-and-integration-mcp230))*.
-- [ ] I choose cleanly among Built-In Tools, Custom App Tools, Skills (`SKILL.md`), and MCP Servers *(if missed, review [Section 4.3](#43-capability-mechanism-selection))*.
+- [ ] I choose cleanly among Built-In Tools, Custom App Tools, Skills (`SKILL.md`), and MCP Servers *(if missed, review [Section 4.3](#43-capability-mechanism-selection-choosing-between-tools-mcp-skills-hooks-and-subagents))*.
 
 ---
 

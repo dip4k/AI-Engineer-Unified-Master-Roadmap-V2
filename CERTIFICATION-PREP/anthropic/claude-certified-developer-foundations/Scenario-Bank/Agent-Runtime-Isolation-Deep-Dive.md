@@ -142,4 +142,4 @@ An incident agent reads 14 log files (`112K` tokens) into its main `messages` ar
 - [ ] I know Managed Agents works on `1P` API and Bedrock AgentCore (Preview), **not** Vertex AI, Foundry, or air-gapped VPCs.
 - [ ] I fix context pollution with **subagent isolation** and repeated tool failures with **structured recovery errors**.
 
-**Exam-Day Memory Hook:** *"Fixed steps = workflow; Vertex/Foundry = self-hosted; noisy logs = subagent isolation; `ZDR` ≠ VPC residency."*
+**Exam-Day Memory Hook:** *"Use a workflow when steps are fixed, self-host on Vertex AI or Microsoft Foundry, isolate noisy log reads in a subagent, and remember that `ZDR` does not satisfy VPC residency."*

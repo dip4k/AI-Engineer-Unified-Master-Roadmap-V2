@@ -97,4 +97,4 @@ An internal HR assistant answers questions over a 12-page (`8,000`-token) handbo
 - [ ] I enforce `"not found"` abstention, escaped `<document>` tags, and pre-filter ACLs.
 - [ ] I use realistic few-shot edge cases (not tidy synthetic ones) when revising failing prompts.
 
-**Exam-Day Memory Hook:** *"`<= 80K` stable = cached full-context; `> 100K` or ACLs = Hybrid RAG (pre-filter!); never fine-tune for facts; always allow `'not found'`."*
+**Exam-Day Memory Hook:** *"Use cached full-context for stable corpora at or below `80K` tokens, switch to Hybrid RAG with pre-retrieval `ACL` filtering above `100K` tokens, never fine-tune for factual knowledge, and always allow a `'not found'` abstention."*

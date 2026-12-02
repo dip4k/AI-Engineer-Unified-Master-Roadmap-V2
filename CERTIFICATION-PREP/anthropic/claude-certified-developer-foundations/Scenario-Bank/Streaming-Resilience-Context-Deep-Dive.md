@@ -113,7 +113,7 @@ After 20 `pytest` runs bloat context to `120K` tokens, an engineer enables **bot
   - **A is wrong:** `400` parameter conflicts never succeed on retry.
   - **C is wrong:** Larger windows still suffer context rot and higher input cost.
   - **D is wrong:** Unrelated tasks require a fresh session (`/clear`), not a summary of the previous task.
-- **When to Pick Which (Exam Hint):** Never combine `compact-2026-01-12` + `clear_tool_uses_20250919`; use `/clear` for unrelated task switches.
+- **When to Pick Which (Exam Hint):** Never combine `compact-2026-01-12` with `clear_tool_uses_20250919` in the same request, and use `/clear` whenever the user switches to an unrelated task.
 
 </details>
 

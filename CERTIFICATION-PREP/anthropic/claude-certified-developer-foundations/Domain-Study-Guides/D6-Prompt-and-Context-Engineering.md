@@ -10,8 +10,8 @@ Domain 6 is the second-largest domain on the Claude Certified Developer – Foun
 
 | Official Named Skill (`v1.1`) | Guide Sections | Scenario Practice | Artifact Diagnostics | Question Bank |
 |---|---|---|---|---|
-| **Context Management for Long-Running Sessions** | [Section 3](#3-core-mental-model), [Section 4.1](#41-context-management-for-long-running-sessions), [Section 7](#7-failure-modes--troubleshooting) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
-| **Prompt Revision** | [Section 4.2](#42-prompt-revision), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| **Context Management for Long-Running Sessions** | [Section 3](#3-core-mental-model-context-as-working-memory-structural-boundaries--output-contracts), [Section 4.1](#41-context-management-for-long-running-sessions), [Section 7](#7-failure-modes--troubleshooting) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| **Prompt Revision** | [Section 4.2](#42-prompt-revision-evidence-driven-iteration-and-instruction-hierarchy), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
 | **Structured Output and Defensive Parsing** | [Section 4.3](#43-structured-output-and-defensive-parsing), [Section 5](#5-progressive-worked-examples-python-312) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
 | **Grounding and Source Citation** | [Section 4.4](#44-grounding-and-source-citation), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
 
@@ -44,7 +44,7 @@ Keeping those exact API constraints in mind, the next section builds a unified m
 
 ---
 
-## 3. Core Mental Model
+## 3. Core Mental Model: Context as Working Memory, Structural Boundaries & Output Contracts
 
 Even with a `1M`-token context window, stuffing stale tool outputs and ungrounded instructions into every turn causes **context rot**—slower responses, higher token spend, and forgotten rules. Think of the context window as **working memory, not a database**: every token competing for attention must earn its place, untrusted data must sit inside clear structural boundaries, and downstream code must validate outputs through strict contracts rather than trusting raw text.
 
@@ -75,12 +75,12 @@ Now that you can see how context health, prompting, and output validation connec
 
 ### 4.1 Context Management for Long-Running Sessions
 
-#### What It Is and Why It Exists
+#### Why Unmanaged Long Sessions Suffer From Context Bloat and Context Drift
 Long-running coding agents and multi-turn support sessions accumulate thousands of tokens of file reads, search results, and failed hypotheses. Without active management, two distinct failures emerge:
 - **Context Bloat:** Token volume balloons because old tool outputs (50-KB file reads, raw Structured Query Language (`SQL`) dumps, stack traces) remain in history, driving up latency and input cost.
 - **Context Drift (Context Rot):** The conversation accumulates contradictory debugging assumptions, failed attempts, or off-topic tangents, causing Claude to forget or override the original goal.
 
-#### Mechanism and Selection Rules
+#### Pruning, Compaction, and Isolation Selection Rules
 
 | Technique | When to Use | When NOT to Use | Critical API / Operational Constraint |
 |---|---|---|---|
@@ -113,9 +113,9 @@ Keeping your context window lean is only half the battle; once the right tokens 
 
 ---
 
-### 4.2 Prompt Revision
+### 4.2 Prompt Revision: Evidence-Driven Iteration and Instruction Hierarchy
 
-#### What It Is and Why It Exists
+#### Why Eval-Driven Prompt Revision Beats Ad-Hoc Prompt Patching
 When a regression evaluation fails, tacking an all-caps `"CRITICAL: DO NOT HALLUCINATE"` line onto the bottom of a prompt rarely fixes the failure—it does not tell Claude *what* went wrong or *how* to resolve the ambiguous edge case. Prompt revision is a disciplined, evidence-driven loop tied to your golden evaluation set.
 
 #### Five-Step Revision Mechanism
@@ -145,7 +145,7 @@ Even well-structured prompts can break downstream code if a model wraps JSON in 
 
 ### 4.3 Structured Output and Defensive Parsing
 
-#### What It Is and Why It Exists
+#### Why Constrained Decoding and Defensive Parsing Prevent JSON Failures
 Downstream code (databases, billing APIs, user interfaces) breaks when a model wraps JSON in markdown fences or invents extra keys. Structured output guarantees schema compliance at generation time, while defensive parsing protects your application whenever free-text fallbacks or legacy wrappers are involved.
 
 #### Verified Anthropic Behavior and Constraints
@@ -157,13 +157,33 @@ Downstream code (databases, billing APIs, user interfaces) breaks when a model w
 - **Anti-Hallucination Schema Design:** Allow `[]` for empty lists, `["string", "null"]` (`str | None`) for missing fields, and `"unclear"` for ambiguous or sarcastic sentiment. Forcing required non-null strings on missing document fields pressures Claude into fabricating values.
 - **Conflicting Sources:** When two supplied sources disagree (for example, `$1.2B` in a 2024 filing vs. `$1.4B` in a 2025 filing), **never average them** (`$1.3B`) and never let Claude silently pick a winner from memory—present both claims side-by-side with dates and citations (and render multi-year shifts as a timeline).
 
+```python
+# Enforce strict JSON output via output_config.format (must set additionalProperties: False)
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=512,
+    messages=[{"role": "user", "content": "Classify ticket #881."}],
+    output_config={
+        "format": {
+            "type": "json_schema",
+            "schema": {
+                "type": "object",
+                "properties": {"category": {"type": "string"}, "note": {"type": ["string", "null"]}},
+                "required": ["category", "note"],
+                "additionalProperties": False,
+            },
+        }
+    },
+)
+```
+
 Enforcing output structure guarantees valid syntax, but enterprise applications also need every factual claim traced to an authorized source with explicit abstention when evidence is missing.
 
 ---
 
 ### 4.4 Grounding and Source Citation
 
-#### What It Is and Why It Exists
+#### Why Document Grounding and Citations Prevent Unsupported Claims
 Enterprise knowledge tasks require every claim to trace back to an authorized source—and require Claude to abstain rather than guess when the source is silent.
 
 #### Grounding Rules, Citations API, and Application Abstention
@@ -332,7 +352,7 @@ async function classifyClaim(client: Anthropic, prompt: string): Promise<ClaimDe
 }
 ```
 
-### 5.4 Hands-On Labs
+### 5.4 Hands-On Labs: Compaction, Structured Extraction, and Citation Exercises
 
 Complete the interactive offline-capable labs in [D6-Prompt-and-Context-Engineering-Practice.ipynb](../Notebooks/D6-Prompt-and-Context-Engineering-Practice.ipynb) (runs with zero API spend when `LIVE_MODE=False`):
 
@@ -360,7 +380,7 @@ Use the decision matrix below to match a context-management or grounding require
 | Static 25K-token compliance manual | Full-corpus cached `system` prefix | Avoids chunking misses and costs `0.05x` on `sonnet-5-5` cache reads |
 | Live 50,000-ticket database updated every minute | Hybrid RAG (`BM25` + Vector + Rerank) | Exceeds window/budget and requires real-time freshness |
 
-### 6.2 Constraint-Flip Scenarios
+### 6.2 Constraint-Flip Scenarios: How Corpus Scale, Freshness, or Schema Needs Flip the Design
 
 - **Flip 1 (Corpus Freshness & Scale):** That static 30-page (`25K`-token) compliance manual becomes a live 50,000-ticket support database updated every minute.
   - 🎯 *Decision:* Full-corpus caching breaks on size and staleness—switch to **Hybrid RAG (`BM25` + Vector + Rerank)** and instruct Claude to cite retrieved ticket IDs or return `"not found"`.
@@ -429,7 +449,7 @@ Finally, use the mastery checklist below to audit your readiness and jump direct
 ## 10. Mastery Checklist & Remediation
 
 - [ ] I diagnose context bloat vs. context drift and choose among tool-output pruning (`clear_tool_uses_20250919`), compaction (`compact-2026-01-12` vs. `compact-2026-09-04`), subagent isolation, and fresh sessions *(if missed, review [Section 4.1](#41-context-management-for-long-running-sessions))*.
-- [ ] I revise failing prompts via instruction clarity, `system`-vs-`user` XML boundaries, targeted few-shot examples, input escaping, and golden-eval regression locking *(if missed, review [Section 4.2](#42-prompt-revision))*.
+- [ ] I revise failing prompts via instruction clarity, `system`-vs-`user` XML boundaries, targeted few-shot examples, input escaping, and golden-eval regression locking *(if missed, review [Section 4.2](#42-prompt-revision-evidence-driven-iteration-and-instruction-hierarchy))*.
 - [ ] I use `output_config.format` / `.parse()` instead of assistant prefill (`400` on `4.6+`/`5.x`), design nullable anti-hallucination schemas, handle conflicting sources without averaging, and wrap fallbacks in defensive parsing *(if missed, review [Section 4.3](#43-structured-output-and-defensive-parsing))*.
 - [ ] I enforce `"not found"` abstention, respect the Citations + `output_config.format` separation, and choose Full-Corpus Caching vs. Hybrid RAG using corpus size, cost, and freshness *(if missed, review [Section 4.4](#44-grounding-and-source-citation))*.
 

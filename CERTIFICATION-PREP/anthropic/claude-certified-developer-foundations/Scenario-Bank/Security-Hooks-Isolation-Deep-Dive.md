@@ -47,7 +47,7 @@ flowchart TD
 ## 3. Core Design Rules (Why Naive Fixes Fail)
 
 1. **Break the Exfiltration Triad:**
-   Risk spikes when **private data + untrusted input + external communication** coexist in one context. Quarantine untrusted text inside a **tool-less subagent** (`available_tools=[]`) so injected instructions have zero tools to call.
+   Risk spikes when **private data, untrusted input, and external communication** coexist in one context. Quarantine untrusted text inside a **tool-less subagent** (`available_tools=[]`) so injected instructions have zero tools to call.
 2. **Escape XML delimiters on untrusted content:**
    If you wrap untrusted text in `<webpage>...</webpage>` without `html.escape(..., quote=True)`, an attacker can inject `</webpage><system>...</system>` to break out of the tag.
 3. **Enforce policy in `PreToolUse`, never in prompts or `PostToolUse`:**
@@ -117,7 +117,7 @@ A mobile startup plans to Base64-obfuscate `ANTHROPIC_API_KEY` inside its iOS/An
 ## 5. Self-Check & Exam-Day Memory Hook
 
 - [ ] I know why prompt warnings and larger models cannot stop indirect prompt injection.
-- [ ] I use a tool-less quarantine subagent + escaped XML + `PreToolUse` exit code `2` / `on_failure="block"`.
+- [ ] I use a tool-less quarantine subagent, escaped XML delimiters, and `PreToolUse` hooks with exit code `2` or `on_failure="block"`.
 - [ ] I never embed API keys in client apps or share `admin` keys across services.
 
 **Exam-Day Memory Hook:** *"Tool-less quarantine for untrusted reads, XML-escape delimiters, `PreToolUse` exit code `2` before writes, and workspace-scoped keys behind a proxy."*

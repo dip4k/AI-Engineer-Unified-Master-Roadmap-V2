@@ -10,12 +10,12 @@ Domain 3 accounts for **8% of scored items** (~5 of 60 scored questions on Claud
 
 | `v1.1` Named Skill | Study Guide Section | Scenario Bank (`Scenarios.md`) | Artifact Diagnostics (`Diagnostics.md`) | Question Bank (`Questions.md`) |
 |---|---|---|---|---|
-| **1. Claude Code Operation** | [Section 3](#3-core-mental-model), [Section 4.1](#41-claude-code-operation), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [`S10`](../Scenario-Bank/Scenarios.md#s10--enterprise-policy-vs-developer-override-d31-precedence--permission-modes) | [`AD06`](../Artifact-Diagnostics/Diagnostics.md#ad06--claude-code-ci-job-hangs-waiting-for-approval-d31-d32-d83) | [`Q12`](../Question-Bank/Questions.md#q12--d31), [`Q13`](../Question-Bank/Questions.md#q13--d31) |
-| **2. Claude Code Customization and Extension** | [Section 4.2](#42-claude-code-customization-and-extension), [Section 5](#5-progressive-worked-examples-cli-json--python-312), [Section 7](#7-failure-modes--troubleshooting) | [`S11`](../Scenario-Bank/Scenarios.md#s11--packaging-team-migration-workflow-d32-extension-mechanism-selection) | [`AD06`](../Artifact-Diagnostics/Diagnostics.md#ad06--claude-code-ci-job-hangs-waiting-for-approval-d31-d32-d83) | [`Q14`](../Question-Bank/Questions.md#q14--d32) |
+| **1. Claude Code Operation** | [Section 3](#3-core-mental-model-five-surfaces-config-precedence--extension-layers), [Section 4.1](#41-claude-code-operation-memory-hygiene-plan-mode-and-permission-modes), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [`S10`](../Scenario-Bank/Scenarios.md#s10--enterprise-policy-vs-developer-override-d31-precedence--permission-modes) | [`AD06`](../Artifact-Diagnostics/Diagnostics.md#ad06--claude-code-ci-job-hangs-waiting-for-approval-d31-d32-d83) | [`Q12`](../Question-Bank/Questions.md#q12--d31), [`Q13`](../Question-Bank/Questions.md#q13--d31) |
+| **2. Claude Code Customization and Extension** | [Section 4.2](#42-claude-code-customization-and-extension-hooks-rules-skills-subagents-and-plugins), [Section 5](#5-progressive-worked-examples-cli-json--python-312), [Section 7](#7-failure-modes--troubleshooting) | [`S11`](../Scenario-Bank/Scenarios.md#s11--packaging-team-migration-workflow-d32-extension-mechanism-selection) | [`AD06`](../Artifact-Diagnostics/Diagnostics.md#ad06--claude-code-ci-job-hangs-waiting-for-approval-d31-d32-d83) | [`Q14`](../Question-Bank/Questions.md#q14--d32) |
 
 ---
 
-## 2. Prerequisites
+## 2. Prerequisites & Architect-to-Developer Transfer
 
 Before studying Domain 3, make sure you are comfortable with:
 
@@ -43,7 +43,7 @@ With these foundational prerequisites and exam gaps in mind, let's build the men
 
 ---
 
-## 3. Core Mental Model
+## 3. Core Mental Model: Five Surfaces, Config Precedence & Extension Layers
 
 Claude Code is Anthropic's agentic coding harness operating across **five surfaces**: **Command Line Interface (`CLI`)**, **desktop app**, **Integrated Development Environment (`IDE`) extensions** (VS Code and JetBrains), **web**, and **mobile**.
 
@@ -114,7 +114,7 @@ Knowing all the paths is only half the battle; on the exam and in production, yo
 
 Now that you know where configuration files live and how precedence resolves conflicts, let's examine how Claude Code operates at runtime—from session commands and permission modes to its six customization and extension mechanisms.
 
-### 4.1 Claude Code Operation
+### 4.1 Claude Code Operation: Memory Hygiene, Plan Mode, and Permission Modes
 
 #### Memory Hygiene & Session Commands
 Because `./CLAUDE.md` is loaded into **every** session's context window, keep it lean: store build/test commands, architecture invariants, and repository conventions rather than 400-line framework tutorials.
@@ -163,6 +163,11 @@ You can set the active permission mode at startup with `--permission-mode <mode>
 
 > 🔑 **SDK & CLI Precedence Note:** In `claude-agent-sdk`, these exact modes map to `ClaudeAgentOptions(permission_mode="...")`. Deterministic `PreToolUse` hooks always run **before** `permission_mode`, so even `bypassPermissions` cannot override a `PreToolUse` `"deny"`.
 
+```bash
+# CLI startup flag for unattended CI (denies any tool not in allow rules)
+claude -p "Run unit tests" --permission-mode dontAsk --allowedTools "Bash(python -m unittest)"
+```
+
 #### Surface-Specific Behavior (CLI, Desktop, IDE, Web, Mobile)
 
 While all five Claude Code surfaces share your repository's `CLAUDE.md`, `.claude/rules/*.md`, `.claude/settings.json`, and `.mcp.json` files, they differ in how sessions are hosted, how approvals are presented, and how background worktrees behave:
@@ -179,7 +184,7 @@ While all five Claude Code surfaces share your repository's `CLAUDE.md`, `.claud
 
 ---
 
-### 4.2 Claude Code Customization and Extension
+### 4.2 Claude Code Customization and Extension: Hooks, Rules, Skills, Subagents, and Plugins
 
 Choosing the wrong extension mechanism wastes context tokens or fails to enforce rules deterministically. For example, putting a 400-line Python guide in `./CLAUDE.md` pollutes every TypeScript session, while putting a security ban in `./CLAUDE.md` only advises the model instead of enforcing it.
 
@@ -379,7 +384,7 @@ Bundle skills, hooks, commands, subagents, and `.mcp.json` into a single install
 
 > **TypeScript / Node.js Parity (`@anthropic-ai/sdk` & CI Tooling):** In polyglot or TypeScript repositories, the exact same `.claude/` configuration files, exit-code-2 hook contract (e.g., `node .claude/hooks/block_force_push.mjs` calling `process.exit(2)` after `console.error(...)`), and `claude -p ... --output-format json` flags apply unchanged; TypeScript services that also invoke the Messages API directly via `@anthropic-ai/sdk` can parse the headless JSON output alongside standard CI steps.
 
-### Hands-On Labs
+### Hands-On Labs: Precedence, Hooks, and Headless CI Exercises
 
 Complete the offline-first exercises and `unittest` checks in [`D3-Claude-Code-Practice.ipynb`](../Notebooks/D3-Claude-Code-Practice.ipynb) (runs with zero API spend):
 
@@ -403,7 +408,7 @@ When deciding which Claude Code extension mechanism to use, ask yourself two sim
 5. **When a developer wants an explicit, manual shortcut accepting `$ARGUMENTS`:** Use a **Slash Command** (`.claude/commands/*.md`).
 6. **When you need to distribute any of the above across 12 repositories:** Package them as a versioned **Plugin** (`.claude-plugin/plugin.json`).
 
-### Constraint-Flip Scenarios
+### Constraint-Flip Scenarios: How CI, Team Sharing, or Security Flips the Config
 
 1. **Flip 1 — Unattended `CI` With Strict Allowlist:**
    *If* a `CI` job runs without a human at the keyboard *and* runs on a shared runner (not an isolated disposable container) where only allowlisted commands may execute, **flip from `bypassPermissions` to `dontAsk`** with an explicit `allow` list in `.claude/settings.json`.
@@ -469,10 +474,10 @@ Even when you know the failure modes, exam questions often test closely paired m
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] ✅ **Surfaces & Precedence:** I can name all 5 surfaces (`CLI`, desktop, `IDE`, web, mobile), the 5 runtime layers for `settings.json` (4 persistent scopes + CLI session flags: `Enterprise > CLI Flags > Local > Project > User`, `deny` always wins), and how `CLAUDE.md` directory-walk concatenation differs. *(If missed, review [Section 3](#3-core-mental-model).)*
-- [ ] ✅ **Permission Modes:** I know all 6 permission modes (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) and when `dontAsk` vs. `bypassPermissions` is safe. *(If missed, review [Section 4.1](#41-claude-code-operation).)*
-- [ ] ✅ **Headless `CI` & Sessions:** I use `-p` with `--output-format json` or `stream-json --verbose`, `--allowedTools` vs. `--tools`, `/clear` vs. `/compact`, and `--worktree` for parallel branches. *(If missed, review [Section 4.1](#41-claude-code-operation) and [Section 5](#5-progressive-worked-examples-cli-json--python-312).)*
-- [ ] ✅ **Extension Selection & Authoring:** I can choose and author **Hook** (exit code `2`), **Skill** (`SKILL.md`, including `context: fork`), **Rules** (`.claude/rules/*.md` + `paths:`), **Subagent** (`.claude/agents/*.md`), **Slash Command** (`.claude/commands/*.md` + `$ARGUMENTS`), `.mcp.json`, and **Plugin** (`.claude-plugin/plugin.json`). *(If missed, review [Section 4.2](#42-claude-code-customization-and-extension) and [Section 5](#5-progressive-worked-examples-cli-json--python-312).)*
+- [ ] ✅ **Surfaces & Precedence:** I can name all 5 surfaces (`CLI`, desktop, `IDE`, web, mobile), the 5 runtime layers for `settings.json` (4 persistent scopes + CLI session flags: `Enterprise > CLI Flags > Local > Project > User`, `deny` always wins), and how `CLAUDE.md` directory-walk concatenation differs. *(If missed, review [Section 3](#3-core-mental-model-five-surfaces-config-precedence--extension-layers).)*
+- [ ] ✅ **Permission Modes:** I know all 6 permission modes (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) and when `dontAsk` vs. `bypassPermissions` is safe. *(If missed, review [Section 4.1](#41-claude-code-operation-memory-hygiene-plan-mode-and-permission-modes).)*
+- [ ] ✅ **Headless `CI` & Sessions:** I use `-p` with `--output-format json` or `stream-json --verbose`, `--allowedTools` vs. `--tools`, `/clear` vs. `/compact`, and `--worktree` for parallel branches. *(If missed, review [Section 4.1](#41-claude-code-operation-memory-hygiene-plan-mode-and-permission-modes) and [Section 5](#5-progressive-worked-examples-cli-json--python-312).)*
+- [ ] ✅ **Extension Selection & Authoring:** I can choose and author **Hook** (exit code `2`), **Skill** (`SKILL.md`, including `context: fork`), **Rules** (`.claude/rules/*.md` + `paths:`), **Subagent** (`.claude/agents/*.md`), **Slash Command** (`.claude/commands/*.md` + `$ARGUMENTS`), `.mcp.json`, and **Plugin** (`.claude-plugin/plugin.json`). *(If missed, review [Section 4.2](#42-claude-code-customization-and-extension-hooks-rules-skills-subagents-and-plugins) and [Section 5](#5-progressive-worked-examples-cli-json--python-312).)*
 
 ---
 

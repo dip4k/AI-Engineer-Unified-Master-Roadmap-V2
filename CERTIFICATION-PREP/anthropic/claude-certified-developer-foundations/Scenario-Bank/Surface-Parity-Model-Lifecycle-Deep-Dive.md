@@ -113,4 +113,4 @@ A compliance pipeline uses a floating model alias and stores prompts in an unver
 - [ ] I know Microsoft Foundry rejects Files API, Agent Skills, dynamic filtering, programmatic tool calling, and Managed Agents.
 - [ ] I pin dated model IDs, version prompts in Git, and run golden-set evals before model upgrades.
 
-**Exam-Day Memory Hook:** *"API is stateless; pin dated models + gate upgrades with golden evals; check cloud parity before using `1P` betas."*
+**Exam-Day Memory Hook:** *"The Messages API is stateless, so pin dated model snapshots, gate upgrades with golden evaluations, and verify cloud-provider parity before relying on first-party (`1P`) beta headers."*

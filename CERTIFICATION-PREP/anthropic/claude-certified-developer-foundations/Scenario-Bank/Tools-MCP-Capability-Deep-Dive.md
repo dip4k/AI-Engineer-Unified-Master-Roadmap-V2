@@ -103,4 +103,4 @@ A web desk, a Slack bot, and Claude Code all need live access to an internal inv
 - [ ] I know `isError: False` for empty search results, `isError` (MCP) vs. `is_error` (API), and `tool_search` for `45+` tools.
 - [ ] I know when to pick Built-in vs. Custom Tool vs. `SKILL.md` vs. `MCPServer`.
 
-**Exam-Day Memory Hook:** *"Skills for recipes, Custom for local, `MCPServer` for shared I/O; shape responses, `isError: False` on empty, `tool_search` at 45+."*
+**Exam-Day Memory Hook:** *"Use Skills for portable recipes, custom tools for single-app logic, and `MCPServer` for shared external I/O; shape tool responses, return `isError: False` on valid empty sets, and enable `tool_search` once a catalog grows past 20–45+ tools."*

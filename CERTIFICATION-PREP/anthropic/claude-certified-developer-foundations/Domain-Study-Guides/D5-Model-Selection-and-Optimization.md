@@ -10,7 +10,7 @@ Domain 5 accounts for **12%** of scored items on the Claude Certified Developer 
 
 | Official Named Skill (`v1.1`) | Guide Sections | Scenario Practice | Artifact Diagnostics | Question Bank |
 |---|---|---|---|---|
-| **Generation Mechanics and Model Options** | [Section 3](#3-core-mental-model), [Section 4.1](#41-generation-mechanics-and-model-options), [Section 5.1](#51-hello-world-adaptive-thinking-and-effort-configuration) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| **Generation Mechanics and Model Options** | [Section 3](#3-core-mental-model-token-volume-thinking-budget-and-cache-prefix-economics), [Section 4.1](#41-generation-mechanics-and-model-options), [Section 5.1](#51-hello-world-adaptive-thinking-and-effort-configuration) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
 | **Model Tier Selection and Release Planning** | [Section 4.2](#42-model-tier-selection-and-release-planning), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
 | **Cost Diagnosis and Optimization** | [Section 4.3](#43-cost-diagnosis-and-layered-prompt-caching), [Section 5.2](#52-production-pattern-validating-layered-and-rolling-cache-breakpoints), [Section 7](#7-failure-modes--troubleshooting) | [Scenarios.md](../Scenario-Bank/Scenarios.md) | [Diagnostics.md](../Artifact-Diagnostics/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
 
@@ -18,7 +18,7 @@ Domain 5 accounts for **12%** of scored items on the Claude Certified Developer 
 
 ## 2. Prerequisites, Architect Transfer & Developer Gaps
 
-### 2.1 Prerequisites
+### 2.1 Prerequisites: Tokenization, Pricing Tiers, and Latency Basics
 Before studying Domain 5, you should be comfortable with:
 - Basic Messages Application Programming Interface (`API`) request/response structure (`model`, `system`, `messages`, `tools`, `max_tokens`, and `usage` counters).
 - Reading token-based billing tables (input tokens, output tokens, and cache read/write multipliers).
@@ -37,7 +37,7 @@ The `CCDV-F` developer exam tests exact API mechanics and quantitative calculati
 
 ---
 
-## 3. Core Mental Model
+## 3. Core Mental Model: Token Volume, Thinking Budget, and Cache Prefix Economics
 
 Every Claude API call is governed by three coupled levers: **how many tokens enter the window**, **how deeply the model reasons per token**, and **which tier prices those tokens**. Optimizing one lever in isolation often backfires—for example, switching to a cheaper model tier (`claude-haiku-5-5`) while sending `140K` input tokens triggers a `5x` pricing cliff, and turning on adaptive thinking without bounding `effort` or `max_tokens` inflates latency and output spend.
 
@@ -69,7 +69,7 @@ With that prefix-first mental model in place, let us examine the exact API mecha
 
 ### 4.1 Generation Mechanics and Model Options
 
-#### What It Is and Why It Exists
+#### Why Tokenization, Sampling, and Adaptive Thinking Govern Output Behavior
 Generation mechanics govern how Claude tokenizes input, samples the next token, allocates internal reasoning steps, and bounds output length. Understanding these mechanics lets you explain *why* an output varied, *why* latency spiked, or *why* an API call failed with Hypertext Transfer Protocol (`HTTP`) `400`.
 
 #### Tokens and Context Windows (`200K` vs. `1M`)
@@ -125,7 +125,7 @@ response = client.messages.create(
 
 ### 4.2 Model Tier Selection and Release Planning
 
-#### What It Is and Why It Exists
+#### Why Workload-to-Tier Matching Beats Defaulting to the Largest Model
 Model tier selection matches a workload's accuracy, latency, and budget constraints to the right Claude family (`Haiku`, `Sonnet`, `Opus`, or `Fable`), while release planning ensures model upgrades and deprecations never break production behavior silently.
 
 ```mermaid
@@ -441,7 +441,7 @@ When an exam question asks you to pick a model tier or cut API spend, identify t
 | Offline bulk processing (24h window acceptable) | Message Batches API (`0.5x`) + layered caching | Stacks `50%` batch discount on top of `90%–95%` cache savings |
 | Hard architecture synthesis or failing Sonnet edge cases | `claude-opus-5-5` + `effort="high"` | Maximum reasoning depth; keep `max_tokens` bounded |
 
-### 6.2 Constraint-Flip Scenarios
+### 6.2 Constraint-Flip Scenarios: How Latency SLAs, Volume, or Model Retirements Flip the Choice
 
 - **Flip 1 (Latency SLA vs. Cost):** An overnight batch summarization pipeline (`0.5x` Batch API) is promoted to a synchronous user-facing endpoint with a 3-second SLA.
   - 🎯 *Decision:* Drop the asynchronous Batch API immediately; keep **layered prompt caching + `output_config={"effort": "low"}`** on `claude-haiku-5-5` (if `<=100K` tokens) or `claude-sonnet-5-5` (if `>100K` tokens).
@@ -508,7 +508,7 @@ To lock in these distinctions before moving to hands-on labs, test yourself on t
 
 Once you can answer those prompts without peeking, cement each calculation in code using the Domain 5 notebook and verify every skill on the checklist below.
 
-### 10.1 Hands-On Labs
+### 10.1 Hands-On Labs: Adaptive Thinking, Cache Breakpoints, and Batch Cost Exercises
 
 Practice every Domain 5 calculation and guard offline (zero API spend) or with an optional live check in the Domain 5 notebook:
 
