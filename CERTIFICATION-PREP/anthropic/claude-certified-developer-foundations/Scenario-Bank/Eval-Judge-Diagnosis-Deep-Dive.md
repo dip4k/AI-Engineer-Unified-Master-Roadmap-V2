@@ -82,7 +82,7 @@ A support-automation team evaluates a new agent on 200 golden tickets (`k=3` tri
   - **A is wrong:** `pass@3` only requires 1 of 3 trials to pass, and even frontier judges need human calibration.
   - **C is wrong:** `temperature=0.0` returns `400` on `4.7+`/`5.x` and is not bitwise deterministic even on `4.5`/`4.6`.
   - **D is wrong:** Overall averages hide cohort-specific failures (Simpson's Paradox); keep 5–10% stratified audits.
-- **When to Pick Which (Exam Hint):** Production reliability = **`pass^k`**; exploratory best-of-N = **`pass@k`**; LLM judge = **always calibrate against human labels**.
+- **When to Pick Which (Exam Hint):** Use **`pass^k`** for production reliability, **`pass@k`** for exploratory best-of-N coding, and **always calibrate LLM judges against human labels**.
 
 </details>
 

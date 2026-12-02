@@ -126,6 +126,21 @@ Remote HTTP endpoints must be secured with **OAuth 2.1**. On an unauthenticated 
 
 > ⚠️ **`ToolAnnotations` Trust Rule:** MCP `ToolAnnotations` (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`—mapped to snake_case `read_only_hint`, `destructive_hint`, etc. in Python) are **purely advisory UI/agent hints**. Clients must treat annotations from third-party servers as **untrusted** and never rely on `readOnlyHint=True` as a security boundary instead of deterministic `PreToolUse` hooks or sandbox enforcement.
 
+```python
+from mcp.server import MCPServer
+from mcp.types import ToolAnnotations
+
+mcp = MCPServer("CatalogServer")
+
+@mcp.tool(
+    title="Search Catalog",
+    annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
+)
+def search_catalog(query: str) -> dict[str, object]:
+    """Read-only catalog search; hints guide UI prompts but are not a security lock."""
+    return {"matches": [], "isError": False}
+```
+
 For full transport and security baselines, see the [MCP `2026-07-28` Specification](https://modelcontextprotocol.io/specification/2026-07-28), the [Official `mcp` Python SDK (`2.3.0`)](https://pypi.org/project/mcp/), and the Open Worldwide Application Security Project ([OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/)).
 
 ---

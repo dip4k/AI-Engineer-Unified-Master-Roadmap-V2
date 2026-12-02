@@ -232,7 +232,7 @@ Every incoming EDI invoice has the same 5 fields (`vendor`, `subtotal`, `tax_amo
   - **A is wrong:** Over-agentification adds multiple LLM round-trips and risks non-deterministic tool ordering.
   - **C is wrong:** Self-checked LLM arithmetic is probabilistic and not an auditable financial control.
   - **D is wrong:** Doubles LLM cost and latency to check arithmetic that Python verifies in `< 1 ms`.
-- **When to Pick Which (Exam Hint):** Fixed steps + strict SLA + deterministic arithmetic = **Python workflow**, never an autonomous ReAct loop.
+- **When to Pick Which (Exam Hint):** Fixed steps with a strict SLA and deterministic arithmetic always call for a **Python workflow**, never an autonomous ReAct loop.
 
 </details>
 

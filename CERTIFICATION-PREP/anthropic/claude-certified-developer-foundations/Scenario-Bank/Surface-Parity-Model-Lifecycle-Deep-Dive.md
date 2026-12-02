@@ -78,7 +78,7 @@ An application working on the first-party Anthropic API uses `beta.files` (Files
   - **A is wrong:** `400` feature rejections never succeed on retry.
   - **C is wrong:** `temperature=0.0` triggers `400` on `4.7+`/`5.x` and does not enable unsupported features.
   - **D is wrong:** Managed Agents is also unavailable on Microsoft Foundry.
-- **When to Pick Which (Exam Hint):** Microsoft Foundry + `400` on Files API / Skills / Managed Agents = **cloud parity gap** (use inline content + standard self-hosted tools).
+- **When to Pick Which (Exam Hint):** When Microsoft Foundry returns `400` on Files API, Skills, or Managed Agents, you are hitting a **cloud parity gap**—switch to inline content and standard self-hosted tools.
 
 </details>
 
@@ -101,7 +101,7 @@ A compliance pipeline uses a floating model alias and stores prompts in an unver
   - **B is wrong:** `temperature=0.0` returns `400` on `4.7+`/`5.x` and does not make different model versions identical.
   - **C is wrong:** Removing system prompts destroys task specification.
   - **D is wrong:** Hits Haiku `5.5`'s `>100K` `5x` price cliff without solving release governance.
-- **When to Pick Which (Exam Hint):** Regulated/CI pipeline + model migration = **pinned dated model ID + versioned prompts + golden-set regression gate**.
+- **When to Pick Which (Exam Hint):** Regulated or CI pipelines migrating across model versions need a **pinned dated model ID, versioned prompts, and a golden-set regression gate**.
 
 </details>
 

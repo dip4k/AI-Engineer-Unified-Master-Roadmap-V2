@@ -191,6 +191,17 @@ If the cumulative tokens from the start of the request up to a breakpoint fall b
 - **Rolling Multi-Turn Breakpoint:** In a 20-turn conversation, a static breakpoint after `System` alone still re-bills turns 1–19 at full `1.0x` input cost on turn 20 (quadratic cost growth). Advancing a single rolling `cache_control` breakpoint onto the latest stable turn keeps all prior turns warm at `0.05x`–`0.1x` while only the newest user message pays full price.
 - **Top-Level Automatic Caching:** When you pass a top-level `cache_control={"type": "ephemeral"}` parameter on the request instead of manually moving block markers, Anthropic's API automatically places and advances the cache breakpoint on the last cacheable block in multi-turn conversations. Keep explicit block-level `cache_control` breakpoints when you need deterministic layered separation between static `Tools + System` and periodic policy documents.
 
+```python
+# Layered breakpoint structure: Tools -> System (cached) -> Messages (dynamic user text uncached)
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=512,
+    tools=[*static_tools[:-1], {**static_tools[-1], "cache_control": {"type": "ephemeral"}}],
+    system=[{"type": "text", "text": static_policy, "cache_control": {"type": "ephemeral"}}],
+    messages=[{"role": "user", "content": dynamic_user_query}],
+)
+```
+
 #### `5m` (`1.25x`) vs. `1h` (`2.0x`) TTL Break-Even Guidance
 Choosing the default **5-minute (`5m`) TTL (`1.25x` write multiplier)** versus the **1-hour (`1h`) TTL (`2.0x` write multiplier)** depends on request cadence:
 - **Use `5m` (`1.25x`)** for active, high-frequency traffic where requests arrive at least once every few minutes—each cache hit refreshes the `5m` window, and the lower `1.25x` write surcharge breaks even on the **first warm read (2nd request total)** (`1.25x + 0.10x = 1.35x < 2.00x`).

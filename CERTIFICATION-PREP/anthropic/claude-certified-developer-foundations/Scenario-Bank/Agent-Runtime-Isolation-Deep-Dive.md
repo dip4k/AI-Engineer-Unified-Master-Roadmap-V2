@@ -83,7 +83,7 @@ flowchart TD
 | Dimension | Raw Messages API (`Anthropic().messages.create`) | `claude-agent-sdk` (`query()` / `ClaudeSDKClient`) |
 |---|---|---|
 | **Default Tools** | **`0` built-in tools.** Declare every custom JSON-schema tool or server tool in `tools=[...]`. | **Built-in Claude Code toolset:** `Read`, `Write`, `Edit`, `MultiEdit`, `Bash`, `Glob`, `Grep`, `WebFetch`, `WebSearch`, `Agent`/`Task`, `TodoWrite`. |
-| **Tool Filtering** | Manual allow/block checks inside your `while` loop. | `allowed_tools` = auto-approve without prompting; `tools` = restrict available toolset; `disallowed_tools` = explicit deny; `permission_mode` (`dontAsk`, etc.); custom tools via `@tool` + `create_sdk_mcp_server()` (**`mcp__<server>__<tool>`**). Pass **`setting_sources=["user","project","local"]`** to load `CLAUDE.md`. |
+| **Tool Filtering** | Implement manual allow and block checks inside your Python `while` loop. | Use `allowed_tools` to auto-approve tools without prompting, `tools` to restrict which built-in tools exist, and `disallowed_tools` to block specific tools. Configure `permission_mode` (`dontAsk`, etc.), register custom tools with `@tool` and `create_sdk_mcp_server()` (referenced as **`mcp__<server>__<tool>`**), and pass **`setting_sources=["user","project","local"]`** whenever the SDK should load `CLAUDE.md`. |
 | **Response Parsing** | Single `Message` (`response.content`). **Never index `content[0].text`**—with `thinking` enabled, `content[0]` is `ThinkingBlock` (preserve `.thinking` + `.signature` verbatim!). Filter by `block.type`. | Async stream of `SystemMessage`, `AssistantMessage` (iterate `.content` with `isinstance(block, TextBlock)` / `ToolUseBlock`), and final **`ResultMessage`** (`.result`, `.is_error`, `.num_turns`, `.total_cost_usd`). |
 
 ---
@@ -107,7 +107,7 @@ A healthcare team requires all inference to stay inside their **Google Cloud Ver
   - **A is wrong:** Managed Agents cannot run on Vertex AI.
   - **B is wrong:** `ZDR` controls retention duration, not GCP VPC residency.
   - **D is wrong:** Managed Agents is also unavailable on Microsoft Foundry.
-- **When to Pick Which (Exam Hint):** Vertex AI / Foundry / air-gapped VPC = **self-hosted harness**; `1P` API or Bedrock AgentCore = **Managed Agents**.
+- **When to Pick Which (Exam Hint):** Choose a **self-hosted harness** for Vertex AI, Foundry, or air-gapped VPCs, and reserve **Managed Agents** for the `1P` API or Bedrock AgentCore.
 
 </details>
 
@@ -130,7 +130,7 @@ An incident agent reads 14 log files (`112K` tokens) into its main `messages` ar
   - **A is wrong:** More turns and a larger window worsen context pollution and cost.
   - **C is wrong:** Higher temperature adds randomness (and `temperature` returns `400` on `4.7+`/`5.x`).
   - **D is wrong:** `query()` drops multi-turn state and hooks.
-- **When to Pick Which (Exam Hint):** Noisy file/log exploration causing constraint drift = **subagent isolation**; repeated failing calls = **structured recovery error + circuit breaker**.
+- **When to Pick Which (Exam Hint):** Use **subagent isolation** when noisy file or log exploration causes constraint drift, and add a **structured recovery error plus circuit breaker** for repeated failing tool calls.
 
 </details>
 

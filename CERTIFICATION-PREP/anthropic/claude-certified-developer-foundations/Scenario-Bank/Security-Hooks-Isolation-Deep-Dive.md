@@ -85,7 +85,7 @@ A support agent summarizes external URLs and can call `send_email` for internal 
   - **A is wrong:** Prompt instructions are probabilistic (and `temperature=0.0` returns `400` on `4.7+`/`5.x`).
   - **B is wrong:** Breaks the core legitimate summarization feature.
   - **D is wrong:** `PostToolUse` fires *after* the email is already sent, and exit code `1` does not deterministically block in Claude Code (`2` is required).
-- **When to Pick Which (Exam Hint):** Untrusted input + privileged tools = **tool-less quarantine subagent + `PreToolUse` deterministic block (exit code `2`)**.
+- **When to Pick Which (Exam Hint):** Whenever untrusted input coexists with privileged tools, combine a **tool-less quarantine subagent** with a **`PreToolUse` deterministic block (exit code `2`)**.
 
 </details>
 
@@ -108,7 +108,7 @@ A mobile startup plans to Base64-obfuscate `ANTHROPIC_API_KEY` inside its iOS/An
   - **A is wrong:** Client-side obfuscation is reversible, and a shared admin key exposes the entire organization if one service is compromised.
   - **C is wrong:** Commits credentials into Git history.
   - **D is wrong:** Admin keys must never be distributed to end-user devices.
-- **When to Pick Which (Exam Hint):** Client apps = **server-side proxy**; backend services = **per-service workspace-scoped keys**, never shared admin keys.
+- **When to Pick Which (Exam Hint):** Route client apps through a **server-side proxy**, and give backend services **per-service workspace-scoped keys** rather than shared admin keys.
 
 </details>
 

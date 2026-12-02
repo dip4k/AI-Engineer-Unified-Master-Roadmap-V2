@@ -100,7 +100,7 @@ Security requires that `git push` be blocked on every developer's laptop regardl
   - **A is wrong:** `CLAUDE.md` is probabilistic prompt guidance, not a hard block.
   - **B is wrong:** User settings sit at the *lowest* precedence and can be overridden by project or local settings.
   - **D is wrong:** Skills are on-demand playbooks, not global security deny policies.
-- **When to Pick Which (Exam Hint):** Org-wide non-overridable block = **Enterprise Managed Policy `settings.json`**.
+- **When to Pick Which (Exam Hint):** Use **Enterprise Managed Policy `settings.json`** whenever an organization-wide rule must never be overridden.
 
 </details>
 
@@ -123,7 +123,7 @@ Ten engineering squads want to adopt a standardized PR review workflow consistin
   - **A is wrong:** Copy-pasting bloats `CLAUDE.md` and has no versioned upgrade path.
   - **C is wrong:** `settings.local.json` is gitignored and for personal overrides, not team distribution.
   - **D is wrong:** MCP servers are for live external I/O, not packaging Claude Code extensions.
-- **When to Pick Which (Exam Hint):** Distributable bundle of Skills + Hooks + Commands across teams = **Plugin**.
+- **When to Pick Which (Exam Hint):** Package a reusable bundle of Skills, Hooks, and Commands across teams as a **Plugin**.
 
 </details>
 

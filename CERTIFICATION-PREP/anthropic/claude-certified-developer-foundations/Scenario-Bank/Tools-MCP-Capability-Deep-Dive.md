@@ -91,7 +91,7 @@ A web desk, a Slack bot, and Claude Code all need live access to an internal inv
   - **A is wrong:** `FastMCP` is legacy `1.x`, `stdio` is for local subprocesses, and 45-KB payloads bloat context.
   - **C is wrong:** Skills are procedural playbooks, not shared authenticated REST servers.
   - **D is wrong:** Adding duplicate tools causes tool-set bloat, and `0` stock (or empty search) is a valid result (`isError: False`), not a tool crash.
-- **When to Pick Which (Exam Hint):** Shared live API = **`MCPServer` (Streamable HTTP + OAuth 2.1 + `Origin`)**; local single-machine CLI = **`stdio`**; procedural checklist = **`SKILL.md`**.
+- **When to Pick Which (Exam Hint):** Choose **`MCPServer` (Streamable HTTP + OAuth 2.1 + `Origin`)** for a shared live API, **`stdio`** for a local single-machine CLI, and **`SKILL.md`** for a procedural checklist.
 
 </details>
 

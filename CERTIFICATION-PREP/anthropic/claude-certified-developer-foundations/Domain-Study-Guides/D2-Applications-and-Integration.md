@@ -100,6 +100,18 @@ Because `POST /v1/messages` is completely stateless, Anthropic's servers do not 
 - **Tool-use handshake:** When Claude returns `stop_reason == "tool_use"`, its `assistant` message contains one or more `tool_use` blocks, each with a unique `id`. Your code must execute those tools and send a **new `user` turn** whose `tool_result` blocks reference **every single `tool_use_id`** before any new `text` block. Dropping an ID or breaking `user`/`assistant` alternation triggers an immediate HTTP `400`. To restrict Claude to **at most one** tool call per turn when your loop cannot handle concurrent calls, set `tool_choice={"type": "auto", "disable_parallel_tool_use": True}`.
 - **Content-block indexing trap:** Never assume `response.content[0]` is a `TextBlock`. With `thinking` enabled or during `tool_use`, `content[0]` may be a `ThinkingBlock` or `ToolUseBlock`—always filter by `block.type`.
 
+```python
+# Restrict Claude to at most one tool call per turn and filter blocks safely
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    tool_choice={"type": "auto", "disable_parallel_tool_use": True},
+    tools=[lookup_order_schema],
+    messages=messages,
+)
+tool_calls = [block for block in response.content if block.type == "tool_use"]
+```
+
 #### Always Inspect `stop_reason`
 An HTTP `200 OK` only means the API server processed your request without a transport or validation error; it does **not** guarantee that Claude finished answering your question. The model can still stop early because it hit your token ceiling (`max_tokens`), paused to call a tool (`tool_use`), or triggered a safety refusal (`refusal`), so your code must always branch on `stop_reason`:
 

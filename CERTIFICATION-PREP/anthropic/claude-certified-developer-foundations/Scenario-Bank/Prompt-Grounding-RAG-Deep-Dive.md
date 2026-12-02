@@ -85,7 +85,7 @@ An internal HR assistant answers questions over a 12-page (`8,000`-token) handbo
   - **A is wrong:** Unnecessary infrastructure that risks splitting policy exceptions across `500`-token chunks.
   - **C is wrong:** Fine-tuning does not guarantee verbatim grounding or `"not found"` abstention.
   - **D is wrong:** Private company policies are not in pretraining weights.
-- **When to Pick Which (Exam Hint):** `<= 80K` + stable + shared access = **cached full-context**; `> 100K` / rapid updates / per-user ACLs = **Hybrid RAG with pre-filter ACLs**.
+- **When to Pick Which (Exam Hint):** Choose **cached full-context** when the corpus is `<= 80K` tokens, stable, and shared; choose **Hybrid RAG with pre-filter ACLs** when it exceeds `100K` tokens, updates rapidly, or requires per-user permissions.
 
 </details>
 

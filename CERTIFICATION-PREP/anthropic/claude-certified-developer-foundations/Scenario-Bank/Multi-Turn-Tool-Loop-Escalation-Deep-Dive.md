@@ -96,7 +96,7 @@ In turn 1, Claude returns two `tool_use` blocks (`id="toolu_1"` and `id="toolu_2
   - **A is wrong:** Parallel tool calls (`2+` `tool_use` blocks in one turn) are standard.
   - **C is wrong:** Messages API uses snake_case `is_error` (MCP uses camelCase `isError`).
   - **D is wrong:** `temperature=0.0` returns `400` on `4.7+`/`5.x` and is unrelated to `tool_result` pairing.
-- **When to Pick Which (Exam Hint):** `400` right after `stop_reason="tool_use"` = check **missing/mismatched `tool_use_id`** in the next `user` message.
+- **When to Pick Which (Exam Hint):** If `HTTP 400` appears right after `stop_reason="tool_use"`, check for a **missing or mismatched `tool_use_id`** in the next `user` message.
 
 </details>
 
@@ -119,7 +119,7 @@ A non-streaming extraction call returns `stop_reason == "max_tokens"` with `{"ve
   - **A is wrong:** Closing brackets on truncated JSON fabricates/loses remaining line items.
   - **C is wrong:** Only `"end_turn"` / `"stop_sequence"` indicate normal completion.
   - **D is wrong:** Sending an orphaned `tool_result` triggers `HTTP 400`.
-- **When to Pick Which (Exam Hint):** `stop_reason == "max_tokens"` = **truncated output** (never commit partial JSON).
+- **When to Pick Which (Exam Hint):** Treat `stop_reason == "max_tokens"` as **truncated output**, and never parse or commit partial JSON.
 
 </details>
 

@@ -129,6 +129,16 @@ When agents execute generated code or read untrusted files, apply three determin
 - **Path-Traversal Prevention:** Canonicalize requested file paths with `Path.resolve()` and enforce `resolved_path.is_relative_to(workspace_root)` before reading or writing.
 - **OS-Level Isolation & Output PII Redaction:** Wrap command runners in Linux namespaces, `seccomp` filters, read-only root filesystems, and egress allowlists via [Anthropic Sandbox Runtime (`srt`)](https://github.com/anthropics/sandbox-runtime) or microVMs. Run a deterministic post-generation PII scrubber before logging or returning text to end users.
 
+```python
+import html
+from pathlib import Path
+
+safe_email_body = html.escape(untrusted_email_text, quote=False)
+target_path = (workspace_root / requested_path).resolve()
+if not target_path.is_relative_to(workspace_root.resolve()):
+    raise PermissionError("Path traversal blocked outside workspace root.")
+```
+
 Guardrails and sandboxes protect what the agent *does* at runtime, but none of those controls can save an application if its Anthropic API credentials are exposed to end users or over-scoped across environments.
 
 ---

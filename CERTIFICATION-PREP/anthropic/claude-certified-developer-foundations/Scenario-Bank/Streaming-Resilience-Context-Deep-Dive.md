@@ -90,7 +90,7 @@ A streaming handler loops over SSE events, appends `event.delta.text`, and execu
   - **A is wrong:** Higher `max_tokens` does not stop `break` from exiting after block `0`.
   - **C is wrong:** `message_start` fires before any content deltas arrive.
   - **D is wrong:** `temperature=0.0` returns `400` on `4.7+`/`5.x` and does not prevent multi-block responses.
-- **When to Pick Which (Exam Hint):** `content_block_stop` = end of **one block**; `message_delta` = **`stop_reason`**; `message_stop` = **end of message**.
+- **When to Pick Which (Exam Hint):** Remember that `content_block_stop` closes **one block**, `message_delta` delivers **`stop_reason`**, and `message_stop` marks the **end of the message**.
 
 </details>
 

@@ -150,9 +150,22 @@ When moving between the **Raw Messages API (`anthropic`)** and **`claude-agent-s
 | Dimension | Raw Messages API (`Anthropic().messages.create`) | `claude-agent-sdk` (`query()` / `ClaudeSDKClient`) |
 |---|---|---|
 | **Default Tools** | **`0` built-in tools.** You must declare every custom JSON-schema tool or server tool in `tools=[...]`. | **Built-in Claude Code toolset:** `Read`, `Write`, `Edit`, `MultiEdit`, `Bash`, `Glob`, `Grep`, `WebFetch`, `WebSearch`, `Agent`/`Task`, `TodoWrite`. |
-| **Tool Filtering & Custom Tools** | Manual allow/block checks inside your Python `while` loop. | `allowed_tools` = **auto-approve** without prompting; `tools` = **restrict available toolset**; `disallowed_tools` = **explicitly block**; custom tools via `@tool` + `create_sdk_mcp_server(name="utils", tools=[...])` (referenced as `mcp__utils__<tool_name>`). Pass `setting_sources=["user", "project", "local"]` when the SDK must load `CLAUDE.md` / `.claude/settings.json` (omitted by default in isolated SDK mode). |
+| **Tool Filtering & Custom Tools** | Implement manual allow and block checks inside your Python `while` loop. | Use `allowed_tools` to auto-approve tools without prompting, `tools` to restrict which built-in tools exist, and `disallowed_tools` to block specific tools. Register custom tools with `@tool` and `create_sdk_mcp_server(name="utils", tools=[...])`, then allowlist them as `mcp__utils__<tool_name>`. Pass `setting_sources=["user", "project", "local"]` whenever the SDK should load `CLAUDE.md` and `.claude/settings.json`, because isolated SDK mode omits them by default. |
 | **Response Structure** | Single `Message` (`response.content` list of `ThinkingBlock`, `TextBlock`, `ToolUseBlock`). | Async stream of `SystemMessage`, `AssistantMessage` (`.content` blocks), `UserMessage`, and final **`ResultMessage`** (`.result`, `.is_error`, `.num_turns`, `.total_cost_usd`). |
 | **Finding the Actual Content Block** | **Never index `response.content[0].text`!** With `thinking` enabled, `content[0]` is `ThinkingBlock`. Filter by `block.type == "text"` / `"tool_use"`. | In `AssistantMessage`, iterate `for block in msg.content:` with `isinstance(block, TextBlock)` / `ToolUseBlock`; read final summary from **`ResultMessage.result`**. |
+
+```python
+# Raw Messages API: filter by block.type (never assume content[0] is TextBlock)
+text_parts = [block.text for block in response.content if block.type == "text"]
+
+# claude-agent-sdk: custom in-process MCP tool + setting_sources + ResultMessage
+server = create_sdk_mcp_server(name="utils", tools=[calculate])
+options = ClaudeAgentOptions(
+    mcp_servers={"utils": server},
+    allowed_tools=["mcp__utils__calculate"],
+    setting_sources=["project"],
+)
+```
 
 #### Extended Thinking (`ThinkingBlock`) & `pause_turn` History Rules
 When you manage the Messages API history directly (outside `claude-agent-sdk`), two server-side invariants protect reasoning integrity:

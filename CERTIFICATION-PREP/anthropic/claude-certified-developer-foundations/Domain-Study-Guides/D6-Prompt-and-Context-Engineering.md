@@ -92,6 +92,17 @@ Long-running coding agents and multi-turn support sessions accumulate thousands 
 
 **Trade-off:** Compaction preserves continuity across milestones, but aggressive summarization can round exact values (turning `$149.99` into `~$150`). Always pin exact **Case Facts** (order IDs, dollar amounts, timestamps) at the top of context outside rolling summaries. For full API details, see the [Context Editing documentation](https://platform.claude.com/docs/en/build-with-claude/context-editing) and Anthropic's [Effective Context Engineering for AI Agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents).
 
+```python
+# Safe pairing: tool-output pruning + on-demand compaction (never combine compact-2026-01-12 with pruning)
+response = client.beta.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    betas=["context-management-2025-06-27", "compact-2026-09-04"],
+    context_management={"edits": [{"type": "clear_tool_uses_20250919", "trigger": {"type": "input_tokens", "value": 40_000}}]},
+    messages=messages,
+)
+```
+
 Keeping your context window lean is only half the battle; once the right tokens are in place, you still need a disciplined way to iterate on instructions when evaluations fail.
 
 ---
