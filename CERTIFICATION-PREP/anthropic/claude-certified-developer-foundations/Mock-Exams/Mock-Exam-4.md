@@ -73,7 +73,7 @@
 - D. Checking `message_delta` for `stop_reason` (e.g., `"end_turn"`, `"max_tokens"`, `"tool_use"`) and treating `ping` events as no-ops.
 
 **M10 (D2).** A Python service runs on **Google Cloud Vertex AI** (`AnthropicVertex`) and wants to use Claude Managed Agents (`managed-agents-2026-04-01`). What will happen?
-- A. It fails—Claude Managed Agents is available only on the first-party Anthropic API.
+- A. It fails—Claude Managed Agents is available on the first-party Anthropic API and in Public Preview on Amazon Bedrock (AgentCore), but unavailable on Google Cloud Vertex AI and Microsoft Foundry.
 - B. It succeeds if `betas=["managed-agents-2026-04-01"]` is passed in the `AnthropicVertex` client call.
 - C. Vertex AI accepts the beta header and provisions a managed container in Google Cloud Run.
 - D. It works on Vertex AI only when paired with `claude-haiku-4-5` and `thinking` disabled.
@@ -311,12 +311,12 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
   - 💡 **When to Pick Which (Exam Hint):** Always drive SSE loops to `message_stop`, ignore `ping`, and check `message_delta.delta.stop_reason` for `"end_turn"`, `"max_tokens"`, `"tool_use"`, or `"pause_turn"`.
 
 - **M10: A** — **Domain 2 · Applications and Integration (Managed Agents on Vertex AI)**
-  - ✅ **Why Correct:** Claude Managed Agents (`managed-agents-2026-04-01`) is available only on the first-party Anthropic API (`api.anthropic.com`) and fails on Google Cloud Vertex AI (`AnthropicVertex`).
+  - ✅ **Why Correct:** Claude Managed Agents (`managed-agents-2026-04-01`) is available on the first-party Anthropic API and in Public Preview on Amazon Bedrock (AgentCore), but unavailable on Google Cloud Vertex AI and Microsoft Foundry, so it fails on `AnthropicVertex`.
   - ❌ **Why Other Options Are Incorrect:**
     - **B:** Passing `betas=["managed-agents-2026-04-01"]` to `AnthropicVertex` is unsupported and does not enable Managed Agents on Vertex AI.
     - **C:** Vertex AI does not provision Managed Agents containers in Cloud Run.
     - **D:** Managed Agents unavailability on Vertex AI applies across all model tiers, including `claude-haiku-4-5`.
-  - 💡 **When to Pick Which (Exam Hint):** Use a self-hosted harness (`claude-agent-sdk` or `langgraph`) on Bedrock, Vertex AI, or Foundry; use Managed Agents only on the first-party Anthropic API.
+  - 💡 **When to Pick Which (Exam Hint):** Use a self-hosted harness (`claude-agent-sdk` or `langgraph`) on Vertex AI or Microsoft Foundry (or air-gapped VPCs); use Managed Agents on the first-party Anthropic API or in Public Preview on Amazon Bedrock (AgentCore).
 
 - **M11: C** — **Domain 2 · Applications and Integration (Surface Boundary Differences)**
   - ✅ **Why Correct:** Surface boundaries differ: `claude.ai` injects its own system instructions, file parsing, and session state, whereas a bare `client.messages.create()` call only sees what your code explicitly sends.

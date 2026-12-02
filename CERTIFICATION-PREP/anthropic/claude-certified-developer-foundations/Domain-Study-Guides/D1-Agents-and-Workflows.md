@@ -6,7 +6,7 @@
 
 ## 1. Exam Scope & Objective Coverage Map
 
-Domain 1 accounts for **17% of scored items** (~10 of 60 scored questions on `CCDV-F v1.1`). It tests whether you can pick the simplest control architecture that meets business and audit requirements, wire deterministic lifecycle hooks in the Claude Agent Software Development Kit (`claude-agent-sdk`), and diagnose misbehaving agent traces.
+Domain 1 accounts for **17% of scored items** (~10 of 60 scored questions on Claude Certified Developer — Foundations (`CCDV-F v1.1`)). It tests whether you can pick the simplest control architecture that meets business and audit requirements, wire deterministic lifecycle hooks in the Claude Agent Software Development Kit (`claude-agent-sdk`), and diagnose misbehaving agent traces.
 
 | `v1.1` Named Skill | Study Guide Section | Scenario Bank (`Scenarios.md`) | Artifact Diagnostics (`Diagnostics.md`) | Question Bank (`Questions.md`) |
 |---|---|---|---|---|
@@ -14,15 +14,30 @@ Domain 1 accounts for **17% of scored items** (~10 of 60 scored questions on `CC
 | **2. Agent SDK Construction and Hooks** | [Section 4.2](#42-agent-sdk-construction-and-hooks), [Section 5](#5-progressive-worked-examples-python-312) | [`S03`](../Scenario-Bank/Scenarios.md#s03--enforcing-mandatory-test-runs-before-git-push-d12-agent-sdk--hooks) | [`AD01`](../Artifact-Diagnostics/Diagnostics.md#ad01--agent-skips-mandatory-compliance-check-d12-d81) | `Q03`, `Q04` |
 | **3. Agent Pattern Diagnosis** | [Section 4.3](#43-agent-pattern-diagnosis), [Section 7](#7-failure-modes--troubleshooting) | [`S04`](../Scenario-Bank/Scenarios.md#s04--runaway-research-loop--context-pollution-d13-agent-pattern-diagnosis) | [`AD02`](../Artifact-Diagnostics/Diagnostics.md#ad02--agent-loops-forever-on-missing-parameter-d13-d61) | `Q05` |
 
+Before diving into those three skills, verify that your Python async fundamentals and cloud deployment mental model match what `CCDV-F` expects.
+
 ---
 
-## 2. Prerequisites
+## 2. Prerequisites & Architect-to-Developer Transfer
 
 Before studying Domain 1 in depth, make sure you are comfortable with:
 
 - **Python `async`/`await` and async context managers (`async with`):** `claude-agent-sdk` uses asynchronous generators (`query()`) and async context managers (`ClaudeSDKClient`).
 - **Basic Messages API tool-use turn structure:** How Claude emits a `tool_use` content block with an `id`, pauses with `stop_reason="tool_use"`, and resumes when your code supplies a matching `tool_result` block in the next `user` turn.
-- **Cloud deployment basics:** Knowing the difference between calling Anthropic's first-party Application Programming Interface (`API`) directly versus deploying Claude through **Amazon Bedrock**, **Google Vertex AI**, or **Microsoft Foundry** inside a private enterprise network.
+- **Cloud deployment basics:** Knowing the difference between calling Anthropic's first-party (`1P`) Application Programming Interface (`API`) directly versus deploying Claude through **Amazon Bedrock**, **Google Vertex AI**, or **Microsoft Foundry** inside a private enterprise network.
+
+### Architect Foundations Knowledge That Transfers vs. Developer-Specific Gaps
+
+If you already hold **Claude Certified Architect — Foundations (`CCAR-F`)** or have studied system-level agent design, your high-level architectural judgment transfers directly. What is new on `CCDV-F` is **implementation-level exactness**: exact SDK entry points, hook return schemas, history-replay invariants, and runtime-parity boundaries.
+
+| Area | Transfers Directly from Architect Foundations | New Developer-Specific Mastery Required (`CCDV-F`) |
+|---|---|---|
+| **Control Architecture** | Workflow vs. agent taxonomy (Prompt Chaining, Routing, Parallelization, Orchestrator-Workers, Evaluator-Optimizer) and bounded autonomy. | Implementing custom `while stop_reason == "tool_use":` loops with `max_turns` / `max_budget_usd` termination guards in Python (`anthropic>=2.14.0`). |
+| **SDK & Lifecycle Control** | Knowing that deterministic guardrails beat prompt-only rules and that subagents isolate noisy context. | Choosing `query()` (stateless) vs. `ClaudeSDKClient` (stateful + hooks), writing exact `HookMatcher` callbacks (`PreToolUse`, `PostToolUse`, `Stop`), and setting `on_failure="block"`. |
+| **History & Thinking State** | Multi-turn tool-use mental model (`tool_use` followed by `tool_result`). | Preserving `ThinkingBlock` (`type: "thinking"`, `signature`) **verbatim** to avoid HTTP `400`, and replaying `stop_reason == "pause_turn"` assistant turns unchanged. |
+| **Runtime & Cloud Parity** | Choosing between managed sandboxing and self-hosted Virtual Private Cloud (`VPC`) execution. | Knowing **Claude Managed Agents (`managed-agents-2026-04-01`)** is available on the `1P` Anthropic API and in **Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway**, whereas **Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs** require self-hosted `claude-agent-sdk`. |
+
+With those implementation boundaries in mind, we can establish the core decision model that governs every Domain 1 question.
 
 ---
 
@@ -30,7 +45,14 @@ Before studying Domain 1 in depth, make sure you are comfortable with:
 
 Before writing a single line of agent code, ask one question: **who should control the next step—your Python code or the model?**
 
-In a **workflow**, your application code defines the exact sequence of steps in advance, and Claude is called at specific nodes to classify, extract, or summarize. Because the execution path is fixed at design time, you get predictable latency, bounded token cost, and a clean audit trail. In an **autonomous agent**, you hand the steering wheel to Claude: the model inspects tool outputs, decides which tool to call next, and decides when the job is finished inside a bounded loop. That flexibility is essential for open-ended investigation, but it introduces token variance and requires deterministic guardrails outside the prompt.
+In a **workflow**, your application code defines the exact sequence of steps in advance, and Claude is called at specific nodes to classify, extract, or summarize. Because the execution path is fixed at design time, you get predictable latency, bounded token cost, and a clean audit trail. In an **autonomous agent**, you hand the steering wheel to Claude: the model inspects tool outputs, decides which tool to call next, and decides when the job is finished inside a bounded loop. That flexibility is essential for open-ended investigation, but it introduces token variance and requires deterministic Human-in-the-Loop (`HITL`) or hook guardrails outside the prompt.
+
+Every autonomous agent runs the same **5-step loop**, driven by the API's `stop_reason` field:
+1. **Observe:** Your harness sends the user goal, tool definitions, and conversation history to Claude.
+2. **Reason:** Claude evaluates what it knows so far and decides whether it needs more information or can answer directly.
+3. **Act:** If Claude needs a tool, it emits a `tool_use` block and pauses with `stop_reason="tool_use"`.
+4. **Receive results:** Your Python harness executes the requested tool (after any `PreToolUse` checks) and appends a matching `tool_result` block in the next `user` turn.
+5. **Continue:** The loop repeats until Claude finishes with `stop_reason="end_turn"` or your harness hits a safety ceiling such as `max_turns`.
 
 ```mermaid
 ---
@@ -46,12 +68,12 @@ flowchart TD
     Q1 -->|No| Q2{"Are side effects reversible\nor approval-guarded?"}
     Q2 -->|Yes| AGT["Use Bounded Agent Loop"]
     Q2 -->|No| HITL["Insert HITL Gate\nBefore Side Effect"]
-    AGT --> ENV{"Self-hosted infra or\nzero-ops sandbox?"}
-    ENV -->|"Custom VPC or\nBedrock/Vertex/Foundry"| SELF["Self-Hosted Harness\n(claude-agent-sdk)"]
-    ENV -->|"First-party Anthropic\nmanaged sandbox"| CMA["Claude Managed Agents\n(2026-04-01)"]
+    AGT --> ENV{"Self-hosted infra or\nmanaged sandbox?"}
+    ENV -->|"Custom VPC or\nVertex AI / Foundry"| SELF["Self-Hosted Harness\n(claude-agent-sdk)"]
+    ENV -->|"1P Anthropic API or\nBedrock AgentCore"| CMA["Claude Managed Agents\n(2026-04-01)"]
 ```
 
-Notice the second fork in the diagram: **even when an autonomous agent is justified, you still have to choose where its loop runs.** If you need custom Virtual Private Cloud (`VPC`) networking, local filesystem access, or cloud-hosted inference on Bedrock, Vertex AI, or Microsoft Foundry, you run a self-hosted harness with `claude-agent-sdk`. If you are on the first-party Anthropic API and want zero-ops container sandboxing and session state, Claude Managed Agents (`managed-agents-2026-04-01`) handles that infrastructure for you.
+Notice the second fork in the diagram: **even when an autonomous agent is justified, you still have to choose where its loop runs.** If you need air-gapped custom `VPC` networking, local filesystem access, or cloud-hosted inference on **Google Vertex AI** or **Microsoft Foundry**, you run a self-hosted harness with `claude-agent-sdk`. If you are on the `1P` Anthropic API—or on **Amazon Bedrock** using its **Public Preview via AgentCore Runtime/Gateway**—Claude Managed Agents (`managed-agents-2026-04-01`) can manage container sandboxing and session state for you.
 
 ---
 
@@ -60,7 +82,7 @@ Notice the second fork in the diagram: **even when an autonomous agent is justif
 ### 4.1 Architecture and Runtime Selection
 
 #### What It Is and Why It Exists
-Engineering teams often reach for a Reasoning and Acting (`ReAct`) autonomous agent when a deterministic workflow would be cheaper, faster, and far easier to audit. Anthropic's architectural guidance draws a sharp line between **workflows** (systems where LLMs and tools are orchestrated through predefined code paths) and **agents** (systems where LLMs dynamically direct their own processes and tool usage).
+Engineering teams often reach for a Reasoning and Acting (`ReAct`) autonomous agent when a deterministic workflow would be cheaper, faster, and far easier to audit. Anthropic's architectural guidance draws a sharp line between **workflows** (systems where Large Language Models (`LLMs`) and tools are orchestrated through predefined code paths) and **agents** (systems where `LLMs` dynamically direct their own processes and tool usage).
 
 #### The Five Canonical Workflow Patterns vs. Autonomous Agent Loop
 
@@ -70,20 +92,24 @@ Engineering teams often reach for a Reasoning and Acting (`ReAct`) autonomous ag
 | **Routing** | Classifier directs input to specialized prompts or models. | High-volume triage (billing vs. technical support, Haiku for simple queries vs. Sonnet for complex ones) with tight cost control. | Do not use when every request requires the same deep multi-step synthesis. |
 | **Parallelization** | Fan-out independent subtasks concurrently, then aggregate (sectioning or voting). | Independent document chunks, multi-perspective code reviews, or consensus voting where latency matters. | Do not use when Step B depends directly on the output of Step A. |
 | **Orchestrator-Workers** | Central planner dynamically breaks down work and delegates to worker calls. | Tasks where subtask count is unknown ahead of time (e.g., editing an unknown set of files across a repository). | Do not use when subtasks are fixed upfront (use Parallelization or Prompt Chaining instead). |
-| **Evaluator-Optimizer** | Generator produces a draft; evaluator critiques against criteria in a retry loop. | Iterative refinement with clear grading rubrics (e.g., translation polish, SQL syntax repair) up to a hard iteration cap. | Do not use when there is no objective evaluation rubric or when single-pass accuracy is already high. |
-| **Autonomous Agent Loop** | Model inspects environment/tool outputs and chooses next tool until `end_turn` or `max_turns`. | Open-ended investigation (incident debugging, multi-hop research) where you accept higher token variance and enforce strict tool/step bounds. | Do not use for deterministic pipelines (e.g., invoice PDF -> tax validation -> Enterprise Resource Planning (`ERP`) write). |
+| **Evaluator-Optimizer** | Generator produces a draft; evaluator critiques against criteria in a retry loop. | Iterative refinement with clear grading rubrics (e.g., translation polish, Structured Query Language (`SQL`) syntax repair) up to a hard iteration cap. | Do not use when there is no objective evaluation rubric or when single-pass accuracy is already high. |
+| **Autonomous Agent Loop** | Model inspects environment/tool outputs and chooses next tool until `end_turn` or `max_turns`. | Open-ended investigation (incident debugging, multi-hop research) where you accept higher token variance and enforce strict tool/step bounds. | Do not use for deterministic pipelines (e.g., invoice Portable Document Format (`PDF`) -> tax validation -> Enterprise Resource Planning (`ERP`) write). |
+
+Reference: [Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents).
 
 #### Self-Hosted (`claude-agent-sdk`) vs. Claude Managed Agents
 
-- **Self-Hosted Harness (`claude-agent-sdk`):** You run the Python harness on your own compute. Choose this when you require custom `VPC` networking, custom durable execution state, local filesystem or database access, or deployment on **Amazon Bedrock**, **Google Vertex AI**, or **Microsoft Foundry**.
-- **Claude Managed Agents (`managed-agents-2026-04-01`):** Anthropic's first-party hosted runtime providing managed container sandboxing, session state, and built-in execution infrastructure out of the box.
-  - 🚨 **Verified Anthropic constraint:** Managed Agents is a first-party Anthropic API capability and is **unavailable** on Amazon Bedrock, Google Vertex AI, and Microsoft Foundry. Choosing Managed Agents in a Bedrock/Vertex/Foundry scenario is an automatic wrong answer on the exam.
+- **Self-Hosted Harness (`claude-agent-sdk`):** You run the Python harness on your own compute. Choose this when you require air-gapped custom `VPC` networking, custom durable execution state, local filesystem or database access, or deployment on **Google Vertex AI** or **Microsoft Foundry** (or **Amazon Bedrock** outside AgentCore).
+- **Claude Managed Agents (`managed-agents-2026-04-01`):** Anthropic's hosted runtime providing managed container sandboxing, session state, and built-in execution infrastructure out of the box.
+  - 🚨 **Verified Anthropic constraint:** Managed Agents is available on the **`1P` Anthropic API** and in **Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway**, but it is **unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs**. Choosing Managed Agents in a Vertex AI, Microsoft Foundry, or air-gapped custom `VPC` scenario is an automatic wrong answer on the exam.
+
+Once you have chosen the right control architecture and runtime boundary, the next step is implementing deterministic guardrails and lifecycle control in `claude-agent-sdk`.
 
 ---
 
 ### 4.2 Agent SDK Construction and Hooks
 
-#### What It Is and Why It Exists
+#### SDK Entry Points, `ClaudeAgentOptions`, and `permission_mode`
 In the Python `claude-agent-sdk` (`0.2.x`), you choose between two primary entry points based on session lifetime:
 
 - **`query()`:** A stateless, single-turn async generator for one-shot tasks that do not require interactive follow-ups or persistent client state.
@@ -91,37 +117,64 @@ In the Python `claude-agent-sdk` (`0.2.x`), you choose between two primary entry
 
 You configure the client using `ClaudeAgentOptions`, which controls `model`, `max_turns`, `allowed_tools` (explicit allowlist—include `"Agent"` so a coordinator can spawn subagents), `disallowed_tools` (explicit denylist), `permission_mode`, and `hooks`.
 
+Before any tool executes, the SDK evaluates **Stage-1 tool filtering and `PreToolUse` hooks** before checking `permission_mode`:
+- **`allowed_tools` / `disallowed_tools` (Stage-1 surface control):** Restricts which tools Claude can even see or invoke (`disallowed_tools` overrides `allowed_tools` if a tool appears in both).
+- **`permission_mode` options:**
+  - `"default"`: Prompts for approval on sensitive/mutating actions while allowing safe read-only operations per policy.
+  - `"acceptEdits"`: Auto-approves file edits (`Edit`/`Write`) while still prompting for shell or external side effects.
+  - `"plan"`: Restricts the agent to read-only analysis and planning without mutating files or running destructive commands.
+  - `"auto"`: Uses automated policy evaluation to approve low-risk actions and escalate risky ones.
+  - `"dontAsk"`: Denies any action that would otherwise require an interactive prompt (useful for headless non-interactive jobs).
+  - `"bypassPermissions"`: Skips interactive permission prompts for trusted sandboxes—**but Stage-1 `PreToolUse` hooks still run first**, so a `PreToolUse` `"deny"` still blocks execution.
+
 #### Why Hooks Beat Prompt Instructions
 Think of a system prompt as a polite sign on a warehouse door asking workers to wear hard hats, whereas a hook is a locked turnstile that physically refuses to open unless a hard hat is detected. Never rely on system-prompt wording alone (such as `"CRITICAL: Never run DROP TABLE"`) to block destructive actions or enforce compliance checks. Prompts are probabilistic and degrade under indirect prompt injection or long-context drift. Hooks execute deterministic Python code at lifecycle boundaries (`PreToolUse`, `PostToolUse`, `Stop`), guaranteeing that policy checks run every single time.
 
-#### Exact Hook & History Invariants (Verified Anthropic Behavior)
+#### Exact Hook Matching, Fail-Closed Priority & Return Schemas
 
 1. **Hook Matching & Fail-Closed Priority:**
    - Hook event names are case-sensitive (`PreToolUse`, `PostToolUse`, `Stop`).
-   - `HookMatcher(matcher=..., hooks=[...])` matches **tool names only** (for example `"run_sql"` or `"Bash|Edit"`), *not* file paths or arguments. To inspect file paths or SQL strings, read `input_data.get("tool_input", {})` inside your hook callback.
+   - `HookMatcher(matcher=..., hooks=[...])` matches **tool names only** (for example `"run_sql"` or `"Bash|Edit"`), *not* file paths or arguments. To inspect file paths or `SQL` strings, read `input_data.get("tool_input", {})` inside your hook callback.
    - When multiple hooks match a tool call, they run in parallel and their decisions resolve with strict priority: **`deny` > `defer` > `ask` > `allow`**.
    - Register matchers with `on_failure="block"` for safety-critical hooks so that a hook exception or timeout **fails closed** (blocks tool execution rather than silently allowing it).
-   - **Stage-1 precedence:** `PreToolUse` hooks run *before* `permission_mode`. Even if `permission_mode="bypassPermissions"` is set, a `PreToolUse` hook returning `"deny"` still blocks the tool call.
 
 2. **Exact Hook Callback Signature & Return Schema:**
    Every hook callback in `claude-agent-sdk` receives `(input_data, tool_use_id, context)` and returns a `HookJSONOutput` dictionary:
-   - **`PreToolUse`:** Returns `{}` for no-opinion/proceed, or returns `hookSpecificOutput` with `hookEventName: "PreToolUse"`, `permissionDecision` (`"allow"`, `"deny"`, `"ask"`, or `"defer"`), `permissionDecisionReason` (shown to Claude when denied so it can recover), and optional `updatedInput` (to sanitize or rewrite tool arguments before execution). **Do not** return top-level `{"decision": "block"}` from `PreToolUse`—that belongs to `Stop`, not `PreToolUse`.
-   - **`PostToolUse`:** Runs *after* the tool executes (so it cannot undo a side effect). Returns `hookSpecificOutput` with `hookEventName: "PostToolUse"` and `additionalContext` or `updatedToolOutput` to redact secrets or trim bloated 40-field payloads before they pollute the model's context window.
-   - **`Stop`:** Runs when the agent attempts to finish. Returns `{}` to allow stopping, or `{"decision": "block", "reason": "..."}` to force the agent to continue until required verification steps (such as running tests or logging a compliance audit) are complete.
+   - **`PreToolUse`:** Return `{}` to express no opinion and let execution proceed. To intervene, return a `hookSpecificOutput` dictionary with `hookEventName: "PreToolUse"`, a `permissionDecision` (`"allow"`, `"deny"`, `"ask"`, or `"defer"`), and a `permissionDecisionReason` (which Claude sees when denied so it can recover). You can also include `updatedInput` to sanitize or rewrite tool arguments before the tool runs. **Do not** return top-level `{"decision": "block"}` from `PreToolUse`—that shape belongs to `Stop`, not `PreToolUse`.
+   - **`PostToolUse`:** This hook runs *after* the tool executes, so it cannot undo a side effect. Return `hookSpecificOutput` with `hookEventName: "PostToolUse"` and either `additionalContext` or `updatedToolOutput` to redact secrets or trim bloated 40-field payloads before they pollute the model's context window.
+   - **`Stop`:** This hook runs when the agent attempts to finish. Return `{}` to allow stopping, or `{"decision": "block", "reason": "..."}` to force the agent to continue until required verification steps (such as running tests or logging a compliance audit) are complete.
 
-3. **Thinking-Block & `pause_turn` History Rules:**
-   - When extended thinking is enabled, preserve `ThinkingBlock` elements (`type: "thinking"`, `signature`) **verbatim** when appending the assistant turn back to `messages`. Stripping or modifying signatures triggers an immediate **Hypertext Transfer Protocol (`HTTP`) `400`** error.
-   - If the API returns `stop_reason == "pause_turn"`, send the assistant turn back unchanged so the server-side tool loop can continue.
+#### Extended Thinking (`ThinkingBlock`) & `pause_turn` History Rules
+When you manage the Messages API history directly (outside `claude-agent-sdk`), two server-side invariants protect reasoning integrity:
+- **Why `ThinkingBlock` signatures must be preserved verbatim:** Claude signs each extended-thinking block (`type: "thinking"`, `signature`) so the API can cryptographically verify that prior reasoning was not altered or fabricated across turns. Stripping, editing, or re-serializing `signature` triggers an immediate **Hypertext Transfer Protocol (`HTTP`) `400`** error—always append the assistant's `resp.content` list unchanged.
+- **Why `pause_turn` is replayed unchanged:** Long-running server-side tools can pause mid-loop with `stop_reason == "pause_turn"` before producing a final answer. Sending that assistant turn back verbatim lets the server resume its internal loop right where it stopped.
 
-4. **Flat Subagent Isolation & Parallel Spawning:**
-   - Subagents start with an **empty memory (`[]`)** and do *not* inherit the coordinator's chat history. Always pass required context explicitly in the subagent task prompt.
-   - Keep topology flat (hub-and-spoke via the coordinator, never mesh subagent-to-subagent chatter) and emit multiple `Agent` tool calls in **one coordinator turn** when subtasks are independent.
-   - 🔍 **Diagnostic rule:** If a final report misses an entire topic while every individual subagent's own output is accurate, the bug is in the **coordinator's decomposition or synthesis**, not the subagents.
+#### Flat Subagent Isolation & Parallel Spawning
+- **Why subagents start with empty memory (`[]`):** Subagents do *not* inherit the coordinator's chat history, which prevents noisy file dumps or unrelated logs from polluting their reasoning—or leaking back into the coordinator. Because their memory starts empty, you must pass every required file path, constraint, and goal explicitly in the subagent task prompt.
+- **Flat hub-and-spoke topology & parallel dispatch:** Keep topology flat (coordinator -> worker subagents -> coordinator, never mesh subagent-to-subagent chatter) and emit multiple `Agent` tool calls in **one coordinator turn** when subtasks are independent.
+- **Single-agent vs. multi-agent trade-off:** Do *not* reach for multi-agent orchestration by default. A **single agent with focused tools** beats multi-agent whenever subtasks are sequential, share tight working state, or fit comfortably in context—because it avoids coordinator planning overhead, serialization loss between agents, and extra round-trip latency. Reserve subagents for noisy exploration or genuinely independent parallel workstreams.
+- 🔍 **Diagnostic rule:** If a final report misses an entire topic while every individual subagent's own output is accurate, the bug is in the **coordinator's decomposition or synthesis**, not the subagents.
 
-5. **Two-Pass Review & Session Lifecycle:**
-   - For large multi-file reviews (15+ files), use **two passes** (Pass 1: per-file finding cards -> Pass 2: cross-file integration) rather than stuffing every file into one prompt.
-   - Use `fork_session=True` (`--fork-session`) to compare two candidate designs from a clean baseline.
-   - After a `git rebase` or major file rewrite, never resume silently—either name changed files explicitly or start a **fresh session with a short structured summary**.
+```python
+# Coordinator configured to spawn parallel subagents in one turn
+coordinator_options = ClaudeAgentOptions(
+    model="claude-sonnet-5-5",
+    max_turns=6,
+    allowed_tools=["Read", "Agent"],  # "Agent" enables subagent delegation
+    permission_mode="dontAsk",
+)
+# Prompt instructs the coordinator to emit independent Agent calls in parallel:
+# "Spawn two parallel Agent subagents: (1) audit auth.py, (2) audit billing.py, then synthesize."
+```
+
+#### Two-Pass Multi-File Review & Session Lifecycle
+- **Why two-pass review beats single-prompt stuffing:** For large multi-file reviews (15+ files), stuffing every file into one prompt degrades attention across the middle of the context. Run **Pass 1** (per-file finding cards in isolated contexts) followed by **Pass 2** (cross-file integration over the concise cards).
+- **Why `fork_session=True` (`--fork-session`) exists:** Forking creates a clean branch from an existing session checkpoint so you can A/B test two candidate designs or prompts without mutating the original baseline history.
+- **Why `git rebase` breaks resumed sessions:** A resumed session caches prior line numbers, commit hashes, and file-structure assumptions in its conversation history. After a `git rebase` or major file rewrite, never resume silently—either name changed files explicitly or start a **fresh session with a short structured summary**.
+
+Reference: [anthropics/claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python).
+
+With the SDK's deterministic hooks, history invariants, and subagent isolation rules in place, let us look at how to diagnose traces when a production agent still goes off the rails.
 
 ---
 
@@ -138,6 +191,8 @@ When an agent misbehaves in production, resist the urge to tweak `temperature` o
 | Main orchestrator forgets initial goal after reading 5 large files | **Subagent Isolation** | Delegate noisy file/log exploration to a subagent with its own isolated context window and return only a concise structured summary to the orchestrator. |
 | Agent forgets user preferences or prior incident facts across separate sessions | **Persistent Memory** (`memory_20250818` or external database) | Store durable facts outside the ephemeral message array and retrieve only relevant entries at session start. |
 | Reasoning quality degrades mid-session as old tool payloads accumulate | **Context-Window Management** | Prune stale tool results (`clear_tool_uses_20250919`) or trigger server/client compaction (`compact-2026-01-12` / `compact-2026-09-04`). |
+
+Reference: [Context Editing & Compaction](https://platform.claude.com/docs/en/build-with-claude/context-editing).
 
 ---
 
@@ -304,6 +359,138 @@ if __name__ == "__main__":
 - Because `HookMatcher` matches *tool names* (`"run_sql"`), not SQL strings or file paths, all argument inspection must live inside `block_destructive_sql`.
 - In multi-request servers, store `_AUDIT_LOGGED` per-session (e.g., keyed by session ID in `context` or a `dict`) rather than in a module-level global.
 
+### Example 3: Custom Raw Messages API Agent Loop (`ThinkingBlock` Signatures & `pause_turn`)
+
+When you build a custom agent loop directly on `anthropic>=2.14.0` without `claude-agent-sdk` (for example, inside a custom workflow engine or regulated microservice), you are responsible for preserving `ThinkingBlock` signatures verbatim, matching every `tool_use` ID with a `tool_result`, and replaying `pause_turn` responses unchanged:
+
+```python
+import json
+from typing import Any
+from anthropic import Anthropic
+
+
+def run_raw_messages_loop(
+    client: Anthropic,
+    user_prompt: str,
+    tools: list[dict[str, Any]],
+    tool_registry: dict[str, Any],
+    max_turns: int = 6,
+) -> str:
+    """Custom raw Messages API loop preserving ThinkingBlock signatures & pause_turn."""
+    messages: list[dict[str, Any]] = [{"role": "user", "content": user_prompt}]
+
+    for _ in range(max_turns):
+        resp = client.messages.create(
+            model="claude-sonnet-4-6",
+            max_tokens=2048,
+            thinking={"type": "enabled", "budget_tokens": 1024},
+            tools=tools,
+            messages=messages,
+        )
+
+        # Preserve ThinkingBlock (type="thinking", signature) verbatim on assistant turn
+        messages.append({"role": "assistant", "content": resp.content})
+
+        if resp.stop_reason == "end_turn":
+            return "\n".join(b.text for b in resp.content if b.type == "text")
+
+        if resp.stop_reason == "pause_turn":
+            # Server-side tool loop paused; replay assistant turn unchanged to continue
+            continue
+
+        if resp.stop_reason == "tool_use":
+            tool_results: list[dict[str, Any]] = []
+            for block in resp.content:
+                if block.type != "tool_use":
+                    continue
+                fn = tool_registry.get(block.name)
+                if fn is None:
+                    tool_results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "is_error": True,
+                        "content": f"Unknown tool '{block.name}'.",
+                    })
+                    continue
+                try:
+                    output = fn(**block.input)
+                    tool_results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": json.dumps(output),
+                    })
+                except Exception as exc:
+                    tool_results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "is_error": True,
+                        "content": f"Tool error: {exc}",
+                    })
+            # All tool_result blocks must follow in the immediate next user turn
+            messages.append({"role": "user", "content": tool_results})
+            continue
+
+        raise RuntimeError(f"Unhandled stop_reason: {resp.stop_reason}")
+
+    raise RuntimeError(f"Exceeded max_turns={max_turns} without end_turn.")
+```
+
+✅ **Why this works:** Appending `resp.content` directly preserves every `ThinkingBlock` (`type="thinking"`, `signature`) byte-for-byte, preventing HTTP `400` signature errors, while `tool_results` are collected in order and returned in `snake_case` (`is_error: True` on failure).
+
+> **Model note (`claude-sonnet-4-6` vs. `claude-sonnet-5-5`):** Example 3 pins `claude-sonnet-4-6` to show explicit `thinking={"type": "enabled", "budget_tokens": 1024}` history replay on Claude 4.x integrations; for new greenfield agents, prefer `claude-sonnet-5-5` (as in Examples 1–2), which enforces the same verbatim `ThinkingBlock` invariant.
+
+### Example 4: Claude Managed Agents (`managed-agents-2026-04-01`) & TypeScript Parity
+
+- **Claude Managed Agents (`managed-agents-2026-04-01`):** Available on the **`1P` Anthropic API** and in **Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway**, Managed Agents provisions a sandboxed container and durable session state on managed infrastructure. You register an agent definition (`client.beta.agents.create(...)` with the `managed-agents-2026-04-01` beta header), create a session, and stream events until completion—without writing your own `while stop_reason == "tool_use":` loop. (When targeting **Google Vertex AI**, **Microsoft Foundry**, or an **air-gapped custom `VPC`**, use self-hosted `claude-agent-sdk` instead.)
+
+```python
+from anthropic import Anthropic
+
+client = Anthropic()
+agent = client.beta.agents.create(
+    name="triage-agent",
+    model="claude-sonnet-5-5",
+    system="Investigate logs and summarize root causes concisely.",
+    betas=["managed-agents-2026-04-01"],
+)
+environment = client.beta.environments.create(
+    name="triage-env",
+    betas=["managed-agents-2026-04-01"],
+)
+session = client.beta.sessions.create(
+    agent=agent.id,
+    environment_id=environment.id,
+    betas=["managed-agents-2026-04-01"],
+)
+print(f"Created Managed Agents session: {session.id}")
+```
+
+- **TypeScript Parity (`@anthropic-ai/sdk` / `@anthropic-ai/claude-agent-sdk`, secondary to Python 3.12+):** Polyglot teams using TypeScript follow the exact same `query()` / `PreToolUse` hook contract:
+
+```typescript
+// Secondary TypeScript parity snippet (@anthropic-ai/claude-agent-sdk)
+import { query } from "@anthropic-ai/claude-agent-sdk";
+
+for await (const msg of query({
+  prompt: "List TypeScript files in src/ and summarize the entry point.",
+  options: { model: "claude-sonnet-5-5", maxTurns: 3, allowedTools: ["Read", "Glob"] },
+})) {
+  console.log(msg);
+}
+```
+
+### Hands-On Labs (Practice Notebook)
+
+Practice all Domain 1 patterns offline (zero API spend) or in live mode using [D1-Agents-and-Workflows-Practice.ipynb](../Notebooks/D1-Agents-and-Workflows-Practice.ipynb):
+
+| Lab Exercise | Notebook Section | Prerequisites | Expected Outcome |
+|---|---|---|---|
+| **1. Architecture & Runtime Selector** | Section 1 | Python 3.12+, basic understanding of workflow vs. agent and `1P` vs. `VPC` constraints. | `recommend_architecture()` maps fixed Extract, Transform, Load (`ETL`) to a deterministic workflow and `VPC` bug hunts to self-hosted `claude-agent-sdk`. |
+| **2. Custom Raw Messages API Agent Loop** | Sections 2 & 2A | Understanding of `stop_reason`, `ThinkingBlock` signatures, and `tool_result` ordering. | Offline loop runs `while stop_reason == "tool_use":` with `max_turns`, `PreToolUse`/`PostToolUse` hooks, and verbatim `ThinkingBlock` preservation. |
+| **3. `ClaudeSDKClient` & `HookMatcher`** | Section 2B | `claude-agent-sdk` (`0.2.x`) installed (`%pip install claude-agent-sdk`). | `block_destructive_sql` returns `hookSpecificOutput.permissionDecision="deny"` on `DROP TABLE` with `on_failure="block"`. |
+| **4. Subagent Isolation Simulation** | Section 3 | Familiarity with context-window token accumulation. | Simulation shows orchestrator context dropping from `125,000` tokens to `120` tokens via subagent isolation. |
+| **5. `unittest` Verification & Cloud-Parity Lab** | Section 4 | Completion of Exercises 1–4. | `unittest` suite passes `my_pre_tool_hook`, `detect_infinite_loop`, `Stop` hook blocking, and Managed-Agents cloud-parity checks. |
+
 ---
 
 ## 6. Decision Frameworks & Constraint-Flip Scenarios
@@ -314,7 +501,7 @@ When you read an exam scenario, start by identifying the **binding constraint**�
 1. **When the steps are known upfront and you need a strict audit trail or predictable `SLA`:** Choose a **Workflow** (`Prompt Chaining`, `Routing`, or `Parallelization`) so your application code controls every transition.
 2. **When the number of subtasks is unknown until runtime:** Choose **Orchestrator-Workers** in a flat hub-and-spoke layout so a coordinator can split work dynamically.
 3. **When the task requires open-ended investigation with tool feedback:** Choose a **Bounded Agent Loop** protected by `max_turns` and deterministic `PreToolUse` hooks.
-4. **When the workload runs on Amazon Bedrock, Google Vertex AI, Microsoft Foundry, or a custom Virtual Private Cloud (`VPC`):** Choose a **Self-Hosted `claude-agent-sdk`** harness, because Claude Managed Agents is only available on the first-party Anthropic API.
+4. **When the workload runs on Google Vertex AI, Microsoft Foundry, or an air-gapped custom `VPC`:** Choose a **Self-Hosted `claude-agent-sdk`** harness, because Claude Managed Agents is unavailable on Vertex AI, Microsoft Foundry, and air-gapped custom VPCs (it is available on the `1P` Anthropic API and in Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway).
 
 ### Constraint-Flip Scenarios
 
@@ -323,7 +510,7 @@ When you read an exam scenario, start by identifying the **binding constraint**�
 2. **Flip 2 — Read-Only Analysis to Irreversible Side Effect:**
    *If* a customer-support agent upgrades from drafting refund emails to actually issuing `$5,000` wire transfers, **insert a deterministic `PreToolUse` Human-in-the-Loop (`HITL`) approval gate** (`permissionDecision="ask"` or `"deny"` without signed approval token) before the payout tool executes.
 3. **Flip 3 — First-Party Anthropic API to Regulated Cloud Parity:**
-   *If* a prototype built on Claude Managed Agents (`managed-agents-2026-04-01`) must migrate to Google Cloud Vertex AI for data-residency compliance, **replace Managed Agents with a self-hosted `claude-agent-sdk` runtime** inside your own Google Cloud `VPC`.
+   *If* a prototype built on Claude Managed Agents (`managed-agents-2026-04-01`) on the `1P` API or Amazon Web Services (`AWS`) Bedrock AgentCore Preview must migrate to **Google Cloud Vertex AI** or **Microsoft Foundry** for data-residency compliance, **replace Managed Agents with a self-hosted `claude-agent-sdk` runtime** inside your own private `VPC`.
 4. **Flip 4 — Single-Turn One-Shot to Multi-Turn Guarded Session:**
    *If* a one-shot script built with `query()` suddenly requires interactive user clarifications and `PreToolUse` compliance hooks, **flip from `query()` to `ClaudeSDKClient`**.
 
@@ -339,8 +526,11 @@ Even well-designed agents can misbehave when a guardrail or history rule is miss
 | `PreToolUse` hook still blocks tool even though `permission_mode="bypassPermissions"` | Operator assumed `bypassPermissions` disables hooks | Trace showing `PreToolUse` denial reason | `PreToolUse` hooks execute *before* `permission_mode` in the SDK pipeline | Keep safety hooks active; adjust hook condition only if the rule itself is wrong | Assuming `bypassPermissions` bypasses `PreToolUse` hooks |
 | Agent repeats `read_file("missing.log")` 6 times until `max_turns` | Tool returns raw exception without recovery guidance; no loop circuit breaker | Repeated identical `(tool_name, tool_input)` tuples in trace | Missing **Loop Termination & Actionable Errors** pattern | Return actionable error hints (`"File not found; call list_dir first"`) and trip a duplicate-call breaker | Raising `max_turns` from `10` to `30` (wastes more tokens) |
 | Final report drops an entire topic even though each subagent's output is accurate | Coordinator failed to spawn or synthesize one topic's subagent | Compare individual subagent outputs vs. coordinator `Agent` calls | Bug is in **coordinator decomposition/synthesis**, not the subagents | Fix coordinator task-splitting prompt and verify parallel `Agent` calls in one turn | Rewriting subagent prompts when subagent outputs were already accurate |
+| Latency and token cost spike while coordinator spawns 12+ micro-subagents for trivial single-file lookups | Coordinator over-decomposes simple work without a granularity threshold | Trace showing dozens of `Agent` calls with 1–2 line outputs | **Excessive subagent decomposition (over-spawning)** | Reserve subagents for noisy or independent multi-step exploration; handle trivial lookups inline or with Parallelization | Assuming "more subagents" always improves accuracy |
 | HTTP `400` after appending assistant turn with extended thinking enabled | Application stripped or modified `ThinkingBlock.signature` in `messages` | Request payload `messages` array vs. raw API response | Violated verbatim `ThinkingBlock` preservation invariant | Store and replay `thinking` blocks (`type: "thinking"`, `signature`) byte-for-byte | Stripping `thinking` blocks to "save tokens" in multi-turn tool loops |
-| Deployment fails with unsupported feature error on Amazon Bedrock | Code targets `managed-agents-2026-04-01` on Bedrock | Runtime endpoint config & API error payload | Managed Agents is first-party Anthropic API only | Switch to self-hosted `claude-agent-sdk` inside your AWS `VPC` | Assuming all Anthropic beta headers work on Bedrock/Vertex/Foundry |
+| Deployment fails with unsupported feature error on Google Vertex AI or Microsoft Foundry | Code targets `managed-agents-2026-04-01` on Vertex AI or Foundry | Runtime endpoint config & API error payload | Managed Agents is unavailable on Vertex AI and Microsoft Foundry (supported on `1P` API and Bedrock AgentCore Public Preview only) | Switch to self-hosted `claude-agent-sdk` inside your private `VPC` | Assuming all Anthropic beta headers work on Vertex AI or Microsoft Foundry |
+
+Many of these troubleshooting traps stem from subtle boundary confusions between similar-sounding SDK primitives, which the comparison table below untangles side by side.
 
 ---
 
@@ -351,7 +541,7 @@ Even well-designed agents can misbehave when a guardrail or history rule is miss
 | **Orchestrator-Workers** | **Parallelization** | Orchestrator-Workers dynamically decides subtasks at runtime; Parallelization fans out a fixed, known set of subtasks. | Look for *"unknown number of files/subtasks"* (Orchestrator-Workers) vs. *"fixed 3 perspectives / fixed chunks"* (Parallelization). | Use Orchestrator-Workers when the subtask count is dynamic, and Parallelization when it is fixed upfront. |
 | **`query()`** | **`ClaudeSDKClient`** | `query()` is a stateless single-turn async generator; `ClaudeSDKClient` is a stateful async context manager supporting multi-turn sessions and hooks. | Need `PreToolUse` hooks, custom in-process tools, or multi-turn state? Pick `ClaudeSDKClient`. | Choose `query()` for one-shot scripts, and `ClaudeSDKClient` whenever you need state or hooks. |
 | **`PreToolUse` return** | **`Stop` return** | `PreToolUse` uses `hookSpecificOutput.permissionDecision` (`"allow"`/`"deny"`/`"ask"`/`"defer"`); `Stop` uses `{"decision": "block", "reason": ...}` or `{}`. | Check the hook event name in `ClaudeAgentOptions.hooks`. | `PreToolUse` decides with `permissionDecision`, whereas `Stop` blocks completion with `decision: "block"`. |
-| **Claude Managed Agents** | **Self-Hosted `claude-agent-sdk`** | Managed Agents is a first-party Anthropic hosted sandbox; `claude-agent-sdk` runs on your compute and works with Bedrock/Vertex/Foundry. | Any mention of **Bedrock, Vertex AI, Foundry, or custom `VPC`** forces `claude-agent-sdk`. | Any cloud-provider parity or private `VPC` requirement points directly to the self-hosted SDK. |
+| **Claude Managed Agents** | **Self-Hosted `claude-agent-sdk`** | Managed Agents runs on the `1P` Anthropic API and Amazon Bedrock (Public Preview via AgentCore Runtime/Gateway); `claude-agent-sdk` runs on your compute across all clouds. | Any mention of **Google Vertex AI, Microsoft Foundry, or an air-gapped custom `VPC`** forces `claude-agent-sdk`. | Vertex AI, Microsoft Foundry, or air-gapped `VPC` parity points directly to the self-hosted SDK. |
 | **Increasing `max_turns`** | **Subagent Isolation** | Raising `max_turns` lets a polluted context keep spinning; Subagent Isolation keeps noisy exploration out of the main context. | Trace shows context bloat and forgotten initial constraints after reading large files. | Fix context pollution with subagent isolation rather than giving a confused agent more turns. |
 
 ---
@@ -362,7 +552,7 @@ Even well-designed agents can misbehave when a guardrail or history rule is miss
 
 1. **Flashcard 1:** In `claude-agent-sdk`, what is the exact priority order when multiple `PreToolUse` hooks match the same tool call, and what happens if a hook with `on_failure="block"` times out?
 2. **Flashcard 2:** Can `HookMatcher(matcher="...")` match on a file path like `"/etc/passwd"`? Why or why not?
-3. **Scenario Prompt:** A fintech team runs on Amazon Bedrock inside an isolated AWS `VPC`. They want to deploy a multi-turn agent that enforces compliance before executing fund transfers. Should they use Claude Managed Agents (`managed-agents-2026-04-01`) or `claude-agent-sdk` with `ClaudeSDKClient`? Why?
+3. **Scenario Prompt:** A healthcare team runs on **Google Vertex AI** inside an isolated Google Cloud `VPC`. They want to deploy a multi-turn agent that enforces compliance before executing patient-record updates. Should they use Claude Managed Agents (`managed-agents-2026-04-01`) or `claude-agent-sdk` with `ClaudeSDKClient`? Why?
 4. **Teach-Back Prompt:** Explain in 2–3 plain sentences why a `PostToolUse` hook cannot undo a destructive database write, and what it *should* be used for instead.
 5. **Debug Prompt:** A trace shows `stop_reason == "pause_turn"` during a server-side tool execution. What should your application send in the next API call?
 
@@ -370,7 +560,7 @@ Even well-designed agents can misbehave when a guardrail or history rule is miss
 
 1. **Answer 1:** Priority is **`deny` > `defer` > `ask` > `allow`**. If a hook with `on_failure="block"` times out or raises an error, it **fails closed** and blocks tool execution.
 2. **Answer 2:** **No.** `HookMatcher` matches **tool names only** (for example `"Bash"` or `"Write"`). To inspect file paths or arguments, read `input_data.get("tool_input", {})` inside your hook function.
-3. **Answer 3:** Use **`claude-agent-sdk` with `ClaudeSDKClient`** inside their AWS `VPC`. Claude Managed Agents is a first-party Anthropic API feature and is unavailable on Amazon Bedrock, Google Vertex AI, and Microsoft Foundry.
+3. **Answer 3:** Use **`claude-agent-sdk` with `ClaudeSDKClient`** inside their Google Cloud `VPC`. Claude Managed Agents is unavailable on Google Vertex AI and Microsoft Foundry (it is available only on the `1P` Anthropic API and in Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway).
 4. **Answer 4:** `PostToolUse` runs *after* the tool has already executed, so any external side effect has already happened—blocking mutations requires `PreToolUse`. Instead, use `PostToolUse` to audit the call, redact secrets, or trim bloated payloads via `updatedToolOutput` and `additionalContext` before they enter the model's context.
 5. **Answer 5:** Send the assistant turn back **unchanged** in `messages` so the server-side tool loop can resume.
 
@@ -379,8 +569,8 @@ Even well-designed agents can misbehave when a guardrail or history rule is miss
 ## 10. Mastery Checklist & Remediation
 
 - [ ] ✅ **Architecture Selection:** I can justify when to use one of the 5 workflow patterns vs. an autonomous agent loop based on predictability, latency, and audit constraints. *(If missed, review [Section 4.1](#41-architecture-and-runtime-selection).)*
-- [ ] ✅ **Runtime Parity:** I know that Claude Managed Agents (`managed-agents-2026-04-01`) is unavailable on Bedrock, Vertex AI, and Microsoft Foundry, and when to use self-hosted `claude-agent-sdk`. *(If missed, review [Section 3](#3-core-mental-model) and [Section 4.1](#41-architecture-and-runtime-selection).)*
-- [ ] ✅ **SDK & Hook Contract:** I can wire `ClaudeSDKClient`, `allowed_tools`/`disallowed_tools`, and `HookMatcher(..., on_failure="block")` using the exact `PreToolUse` (`hookSpecificOutput.permissionDecision`), `PostToolUse`, and `Stop` schemas. *(If missed, review [Section 4.2](#42-agent-sdk-construction-and-hooks) and [Section 5](#5-progressive-worked-examples-python-312).)*
+- [ ] ✅ **Runtime Parity:** I know that Claude Managed Agents (`managed-agents-2026-04-01`) is available on the `1P` Anthropic API and in Public Preview on Amazon Bedrock (AgentCore Runtime/Gateway), but unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs—where self-hosted `claude-agent-sdk` is required. *(If missed, review [Section 3](#3-core-mental-model) and [Section 4.1](#41-architecture-and-runtime-selection).)*
+- [ ] ✅ **SDK & Hook Contract:** I can wire `ClaudeSDKClient`, `allowed_tools`/`disallowed_tools`, `permission_mode`, and `HookMatcher(..., on_failure="block")` using the exact `PreToolUse` (`hookSpecificOutput.permissionDecision`), `PostToolUse`, and `Stop` schemas. *(If missed, review [Section 4.2](#42-agent-sdk-construction-and-hooks) and [Section 5](#5-progressive-worked-examples-python-312).)*
 - [ ] ✅ **History & Subagent Rules:** I preserve `ThinkingBlock` signatures verbatim, handle `pause_turn`, isolate subagents with empty initial memory, and spawn independent subagents in parallel. *(If missed, review [Section 4.2](#42-agent-sdk-construction-and-hooks).)*
 - [ ] ✅ **Trace Diagnosis:** I can diagnose runaway loops, missing subagent isolation, missing persistent memory, and context-window pollution from a production trace. *(If missed, review [Section 4.3](#43-agent-pattern-diagnosis) and [Section 7](#7-failure-modes--troubleshooting).)*
 
@@ -393,5 +583,7 @@ Even well-designed agents can misbehave when a guardrail or history rule is miss
 - **Official requirement (`CCDV-F v1.1`):** Domain 1 (`17%`, ~10 scored items) covers `Architecture and Runtime Selection`, `Agent SDK Construction and Hooks`, and `Agent Pattern Diagnosis` — [CCDV-F Exam Blueprint](../Exam-Blueprint.md).
 - **Officially documented behavior:** Composable workflow patterns vs. autonomous agents — [Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents).
 - **Officially documented behavior:** `claude-agent-sdk` (`0.2.x`) `query()`, `ClaudeSDKClient`, `ClaudeAgentOptions`, `HookMatcher`, and `PreToolUse`/`PostToolUse`/`Stop` contracts — [anthropics/claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python).
-- **Officially documented behavior:** Claude Managed Agents (`managed-agents-2026-04-01`) availability and cloud-provider parity (unavailable on Bedrock, Vertex AI, Microsoft Foundry) — [Claude on Amazon Bedrock](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock).
+- **Officially documented behavior:** Claude Managed Agents (`managed-agents-2026-04-01`) availability (`1P` Anthropic API and Amazon Bedrock Public Preview via AgentCore Runtime/Gateway; unavailable on Google Vertex AI and Microsoft Foundry) — [Claude on Amazon Bedrock](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock).
+- **Officially documented behavior:** Context editing (`clear_tool_uses_20250919`) and compaction (`compact-2026-01-12` / `compact-2026-09-04`) — [Context Editing & Compaction](https://platform.claude.com/docs/en/build-with-claude/context-editing).
+- **Official learning platform:** Applied Claude workflows, Claude Code, and Agent SDK training — [Claude Academy](https://academy.claude.com).
 - **Engineering best practice:** Two-pass multi-file reviews, fail-closed `on_failure="block"` hooks, and flat hub-and-spoke subagent decomposition.

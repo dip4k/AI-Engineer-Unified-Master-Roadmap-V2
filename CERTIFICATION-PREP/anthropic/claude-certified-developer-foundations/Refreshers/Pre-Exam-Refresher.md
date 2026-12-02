@@ -26,12 +26,15 @@
 | *What is the terminal SSE event in Messages API streaming?* | **`message_stop`** (and read `stop_reason` from **`message_delta`**). |
 | *What are the 4 prompt-caching minimum token floors?* | **`512`** (`5.2`/`5.5`), **`1,024`** (`sonnet-4-6`/`4-8`/`sonnet-5`), **`2,048`** (`opus-4-7`), **`4,096`** (`opus-4-5`/`4-6`/`haiku-4-5`). |
 | *Where is the `claude-haiku-5-5` pricing cliff?* | Above **`100K` input tokens** (`5x` price jump—trim context or switch to `claude-sonnet-5-5`). |
-| *Which cloud platform rejects Files API and Agent Skills with `400`?* | **Microsoft Foundry** (and **Claude Managed Agents** is unavailable on Bedrock, Vertex, and Foundry). |
+| *Which cloud platform rejects Files API and Agent Skills with `400`?* | **Microsoft Foundry** (and **Claude Managed Agents** is unsupported on **Vertex AI** and **Microsoft Foundry**; **Bedrock** is Public Preview via AgentCore). |
+| *When do you switch from `query()` to `ClaudeSDKClient` in `claude-agent-sdk`?* | Use **`query()`** for one-shot stateless tasks; use **`ClaudeSDKClient`** for multi-turn, custom tools, or hooks (and preserve **`ThinkingBlock`** signatures verbatim). |
 | *What replaced `FastMCP` in `mcp>=2.0.0`/`2.3.0`?* | **`MCPServer`** (`from mcp.server import MCPServer`) and **`streamable_http_client`**. |
 | *Who controls MCP Tools, Resources, and Prompts?* | **Tools** = Model-controlled · **Resources** = App-controlled · **Prompts** = User-controlled. |
 | *Can you combine `output_config.format` with Citations?* | **No**—they are incompatible in one request (use a 2-step pipeline: cite first, extract JSON second). |
 | *Can you combine `compact-2026-01-12` with `context-management-2025-06-27`?* | **No**—threshold compaction conflicts with pruning; use **`compact-2026-09-04`** (on-demand) instead. |
 | *What is the difference between `pass@k` and `pass^k`?* | **`pass@k`** = at least 1 of `k` succeeds; **`pass^k`** = all `k` succeed. |
+| *When do you optimize Precision vs. Recall vs. F1?* | **Precision** when false positives are costly (auto-refunds); **Recall** when false negatives are dangerous (safety/fraud); **F1** for balanced tradeoffs. |
+| *How do you secure untrusted inputs and high-risk tool calls?* | Parse untrusted data in a **tool-less quarantine subagent** (`allowed_tools=[]`), validate URLs against **`SSRF`**, and gate high-risk writes via **`HITL` (`"ask"`/`"defer"`)** + out-of-band token. |
 | *Which Claude Code config wins in a conflict?* | **Enterprise Managed Policy** > CLI Flags > `.claude/settings.local.json` > `.claude/settings.json` > `~/.claude/settings.json`. |
 | *When should you use the Message Batches API?* | Latency-tolerant bulk jobs (**24h** window, **`50%`** discount, **`29d`** retention, **no `ZDR`**). |
 | *What is the difference between `429 rate_limit_error` and `enforced_spend_limit_reached`?* | Retry `rate_limit_error` with backoff + jitter; **never retry `enforced_spend_limit_reached`** (halt & alert billing). |
@@ -41,7 +44,7 @@
 
 ## ⏱️ 3. Domain-Weight Pacing Cues (`120`-Minute / `70`-Item Live Exam)
 
-The top four domains (**D2**, **D1**, **D6**, **D5**) account for **`64%`** of your total score. Budget roughly **90 seconds per question** (`~105 minutes` for the first pass), reserving **15 minutes** at the end to review flagged `Select TWO` and multi-constraint architecture items.
+The exam has **70 items** (`60` scored + `10` unscored pretest) with a **`720`** passing score (`100–1,000` scale). The top four domains (**D2**, **D1**, **D6**, **D5**) account for **`64%`** of your total score. Budget roughly **90 seconds per question** (`~105 minutes` for the first pass), reserving **15 minutes** at the end to review flagged `Select TWO` and multi-constraint architecture items.
 
 | Domain | Weight | Items (~70) | Time Budget | 🔍 Pacing & Triage Focus |
 |---|---:|---:|---:|---|
@@ -51,8 +54,8 @@ The top four domains (**D2**, **D1**, **D6**, **D5**) account for **`64%`** of y
 | 💰 **D5** Model Selection & Optimization | `12%` | `~8–9` | `~13 min` | Check cache floors (`512`/`1,024`/`2,048`/`4,096`), `Tools -> System -> Messages` order, `>100K` Haiku cliff, and `adaptive` thinking. |
 | 🧪 **D4** Eval, Testing & Debugging | `10%` | `~7` | `~10 min` | Separate `pass@k` vs. `pass^k`, isolate integration bugs before rewriting prompts, and calibrate judges ($\kappa \ge 0.7$). |
 | 🛠️ **D8** Tools & MCP | `10%` | `~7` | `~10 min` | Distinguish `MCPServer` vs. `SKILL.md` vs. custom tool, `isError` (0 hits = `false`), and `strict: true` schemas. |
-| 💻 **D3** Claude Code | `8%` | `~5–6` | `~8 min` | Check precedence (`Managed Policy` > `settings.local.json` > `settings.json`), `dontAsk` vs. `bypassPermissions`, and `-p` flags. |
-| 🔒 **D7** Security & Safety | `8%` | `~5–6` | `~9 min` | Eliminate prompt-only security options; enforce server-side proxies, workspace-scoped keys, and tool-less quarantine subagents. |
+| 💻 **D3** Claude Code | `8%` | `~5–6` | `~8–9 min` | Check **5 surfaces** (`CLI`, `desktop`, `IDE`, `web`, `mobile`), precedence (`Managed Policy` > `CLI Flags` > `settings.local.json` > `settings.json` > `~/.claude/settings.json`), `dontAsk` vs. `bypassPermissions`, and `-p` flags. |
+| 🔒 **D7** Security & Safety | `8%` | `~5–6` | `~8–9 min` | Eliminate prompt-only security options; enforce server-side proxies, workspace-scoped keys, and tool-less quarantine subagents. |
 | 🔄 **Review Buffer** | — | Flagged | `~15 min` | Re-read `Select TWO` stems to confirm you selected **two** answers and respected every binding constraint. |
 
 ---

@@ -1,6 +1,6 @@
 # 💰 Domain 5: Model Selection and Optimization (`12%`)
 
-🎯 **Blueprint Target:** ~7 of 60 scored items (`CCDV-F` `v1.1`) · 🔑 **Named Skills (`v1.1`):** `Generation Mechanics and Model Options`, `Model Tier Selection and Release Planning`, `Cost Diagnosis and Optimization` · 📚 **Core Modules:** [M01](../../../../01-LLM-FOUNDATIONS/README.md), [M03](../../../../03-CONTEXT-ENGINEERING/README.md), [M07](../../../../07-EVALUATION-ENGINEERING/README.md), [M10](../../../../10-COST-LATENCY-AND-SCALE/README.md)
+🎯 **Blueprint Target:** ~7 of 60 scored items (Claude Certified Developer — Foundations, `CCDV-F` `v1.1`) · 🔑 **Named Skills (`v1.1`):** `Generation Mechanics and Model Options`, `Model Tier Selection and Release Planning`, `Cost Diagnosis and Optimization` · 📚 **Core Modules:** [M01](../../../../01-LLM-FOUNDATIONS/README.md), [M03](../../../../03-CONTEXT-ENGINEERING/README.md), [M07](../../../../07-EVALUATION-ENGINEERING/README.md), [M10](../../../../10-COST-LATENCY-AND-SCALE/README.md)
 
 ---
 
@@ -16,12 +16,24 @@ Domain 5 accounts for **12%** of scored items on the Claude Certified Developer 
 
 ---
 
-## 2. Prerequisites
+## 2. Prerequisites, Architect Transfer & Developer Gaps
 
+### 2.1 Prerequisites
 Before studying Domain 5, you should be comfortable with:
 - Basic Messages Application Programming Interface (`API`) request/response structure (`model`, `system`, `messages`, `tools`, `max_tokens`, and `usage` counters).
 - Reading token-based billing tables (input tokens, output tokens, and cache read/write multipliers).
 - Running a simple evaluation script with Python 3.12+ and the `anthropic` Software Development Kit (`SDK`, `>=2.14.0`).
+
+### 2.2 Architect Foundations Knowledge That Transfers
+If you have studied Claude Certified Architect — Professional (`CCAR-P`), your high-level mental models transfer directly:
+- **Capability-tier trade-offs:** Balancing `Haiku`, `Sonnet`, `Opus`, and `Fable` across accuracy, latency, and unit economics.
+- **Cost vs. latency framing:** Knowing when a synchronous Service Level Agreement (`SLA`) rules out asynchronous batch processing, and why model upgrades require golden-set regression gating before production cutover.
+
+### 2.3 Developer-Specific Knowledge Gaps
+The `CCDV-F` developer exam tests exact API mechanics and quantitative calculations that go beyond architectural concepts:
+- **Generation & thinking mechanics:** Understanding how `output_config.effort`, adaptive thinking, and `max_tokens` replace legacy `budget_tokens` and sampling knobs on modern models.
+- **Model tier & lifecycle discipline:** Navigating tier trade-offs (including the `Haiku 5.5` long-context pricing cliff), pinned model IDs, and regression-gated deprecation cutovers.
+- **Cache prefixes & quantitative accounting:** Enforcing exact prefix ordering, model-specific cache floors, cache-aware rate limits, Batch API stacking, and Time To First Token (`TTFT`) vs. total latency attribution.
 
 ---
 
@@ -53,30 +65,42 @@ The central habit to build for the exam is **prefix-first thinking**: think of C
 
 ## 4. Concepts & Technical Deep Dives
 
+With that prefix-first mental model in place, let us examine the exact API mechanics, pricing cliffs, and caching rules that govern every Domain 5 calculation.
+
 ### 4.1 Generation Mechanics and Model Options
 
 #### What It Is and Why It Exists
 Generation mechanics govern how Claude tokenizes input, samples the next token, allocates internal reasoning steps, and bounds output length. Understanding these mechanics lets you explain *why* an output varied, *why* latency spiked, or *why* an API call failed with Hypertext Transfer Protocol (`HTTP`) `400`.
 
 #### Tokens and Context Windows (`200K` vs. `1M`)
-Claude models process text in subword **tokens** (roughly 3.5–4 characters per token in English, though code, JSON, and non-English text tokenize more densely). Standard deployments use a **`200K`-token** context window, while extended-context configurations support **`1M` tokens**.
+Claude models process text in subword **tokens** (roughly 3.5–4 characters per token in English, though code, JavaScript Object Notation (`JSON`), and non-English text tokenize more densely). Standard deployments use a **`200K`-token** context window, while extended-context configurations support **`1M` tokens**.
 
 A larger context window does **not** make extra tokens free or harmless. Stuffing unneeded history into a `1M` window increases Time To First Token (`TTFT`), raises per-turn input cost, and dilutes attention over critical instructions. Use `1M` windows when the task genuinely requires cross-document synthesis over large payloads, and prune or cache aggressively otherwise.
 
 #### Sampling and Non-Determinism (`temperature`, `top_p`, `top_k`)
-- **`temperature` (`0.0` to `1.0`):** Scales logit sharpness before softmax. Lower values (`0.0`–`0.2`) concentrate probability mass on the highest-scoring tokens for extraction and classification; higher values (`0.7`–`1.0`) increase lexical diversity for brainstorming.
-- **`top_p` (nucleus sampling) and `top_k`:** `top_p` restricts sampling to the smallest token set whose cumulative probability reaches `p`; `top_k` caps candidates to the top `k` tokens. Adjust **either** `temperature` **or** `top_p`—avoid tuning both simultaneously unless you have a measured eval reason.
-- **Why `temperature=0` Still Has Variance:** Setting `temperature=0` selects the highest-probability token at each step, but **it does not guarantee bitwise determinism**. Parallel Graphics Processing Unit (`GPU`) floating-point reductions are non-associative, and dynamic request batching or Mixture-of-Experts (`MoE`) routing can flip near-tie logits across runs.
-  - **When to use `temperature=0`:** Structured extraction, classification, and regression evaluations where you want minimal variance.
-  - **When NOT to rely on `temperature=0` alone:** Downstream code that requires strict JSON schema compliance. Always pair `temperature=0` with `output_config={"format": ...}` and code-level validation.
+When Claude generates text, it scores every possible next token and selects one. On **non-thinking `4.5` and `4.6` requests**, three sampling parameters control how narrowly or broadly the model chooses:
+- **`temperature` (`0.0` to `1.0`):** Controls how predictable or varied word choice is. Lower values (`0.0`–`0.2`) keep Claude focused on the most likely tokens for extraction and classification, whereas higher values (`0.7`–`1.0`) allow less-likely tokens to win for creative brainstorming. Under the hood, it scales the raw token scores (logits) before softmax normalization.
+- **`top_p` (nucleus sampling) and `top_k`:** Instead of scaling scores, these parameters trim the candidate list. `top_p` keeps only the smallest group of top tokens whose probabilities add up to `p` (for example, `0.9`), while `top_k` caps selection to the top `k` candidates. Adjust **either** `temperature` **or** `top_p`—avoid tuning both simultaneously unless you have a measured evaluation reason.
+- **Incompatible with thinking modes and `4.7+`/`5.x` models:** `temperature`, `top_p`, and `top_k` are **incompatible** with thinking modes and with all **`4.7+` and `5.x` models** (`4.7`, `4.8`, `claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`). Passing any of these three parameters returns **`400 invalid_request_error`**. On `4.7+`/`5.x` models—or whenever thinking is enabled—steer reasoning depth with `output_config.effort` and enforce predictable formatting with `output_config.format` and prompt/schema constraints instead.
+- **Why `temperature=0` Still Has Variance (on non-thinking `4.5`/`4.6`):** Setting `temperature=0` selects the highest-probability token at each step, but **it does not guarantee bitwise determinism**. Parallel Graphics Processing Unit (`GPU`) floating-point reductions are non-associative, and dynamic request batching or Mixture-of-Experts (`MoE`) routing can flip near-tie logits across runs.
+  - **When to use `temperature=0`:** Non-thinking `4.5`/`4.6` extraction, classification, and regression evaluations where you want minimal variance.
+  - **When NOT to rely on `temperature=0` alone:** Downstream code that requires strict `JSON` schema compliance. Always pair sampling or effort controls with `output_config={"format": ...}` and code-level validation.
 
 #### Adaptive Thinking and Effort (`4.7+` / `5.x`)
 Older Claude models (`4.5`, `4.6`) accepted a manual `thinking={"type": "enabled", "budget_tokens": N}` parameter. On modern Claude models (`claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `4.7`, and `4.8`), **manual `budget_tokens` is rejected with HTTP `400`**.
 
-Instead, enable **`thinking={"type": "adaptive"}`** and steer reasoning depth with **`output_config={"effort": "low" | "medium" | "high" | "max"}`**:
+Instead, enable **`thinking={"type": "adaptive"}`** and steer reasoning depth with **`output_config={"effort": "low" | "medium" | "high" | "xhigh" | "max"}`**:
 - **Mechanism:** Claude dynamically decides whether and how much to think based on prompt complexity, capped by your `effort` setting (`opus-5-5` and `haiku-5-5` default to `"medium"`).
-- **Trade-offs:** `"low"` minimizes TTFT and output token spend for classification or routing; `"high"` or `"max"` improves multi-step code synthesis and edge-case debugging at the cost of higher latency and thinking-token billing.
+- **Trade-offs:** `"low"` minimizes TTFT and output token spend for classification or routing; `"high"`, `"xhigh"`, or `"max"` improves multi-step code synthesis and edge-case debugging at the cost of higher latency and thinking-token billing.
+- **Tool-choice constraint (`HTTP 400`):** When thinking is enabled, only `tool_choice="auto"` or `tool_choice="none"` is valid—forcing a tool with `tool_choice="any"` or `{"type": "tool", ...}` returns **HTTP `400`**.
 - **Cache interaction:** Changing `output_config.effort` between turns alters prefix framing and invalidates downstream cached blocks—keep `effort` constant across a cached conversation.
+
+#### `max_tokens` & Thinking-Token Billing
+`max_tokens` sets the hard upper bound on generated tokens for a single response, up to the model's **`128K`** maximum output cap (note that `128K` output capacity is distinct from the `200K`/`1M` total context window). Two billing and budgeting rules trip up developers most often:
+- **Thinking tokens bill as output tokens:** Internal thinking tokens are billed at the **output token rate** and count toward both your `max_tokens` limit and the `128K` output cap. Because **output tokens cost ~3x–5x input tokens**, leaving `output_config.effort` high or setting `max_tokens` carelessly inflates unit cost—and setting `max_tokens` too tight while thinking is active can exhaust the budget before a `text` block is emitted (`stop_reason="max_tokens"`).
+- **Pre-flight budgeting with `client.messages.count_tokens()`:** Before dispatching large or variable-length prompts, call `client.messages.count_tokens()` to measure exact input token counts offline from billing. This lets you detect whether a `claude-haiku-5-5` prompt would cross the `100K` price cliff, verify that a static prefix meets the model's minimum cache floor, and reserve enough headroom under your `max_tokens` and context limits.
+
+*References: [Models Overview](https://platform.claude.com/docs/en/models/overview) · [Adaptive Thinking & Effort](https://platform.claude.com/docs/en/build-with-claude/thinking)*
 
 ---
 
@@ -107,15 +131,24 @@ flowchart TD
 
 | Model Tier | Best-Fit Workloads | When NOT to Use | Key Pricing / Operational Watchout |
 |---|---|---|---|
-| **`claude-haiku-5-5`** | High-throughput classification, routing, extraction, and low-latency UIs | Prompts exceeding `100K` tokens or deep multi-hop architecture synthesis | Hits a **`5x` input price cliff above `100K` tokens**; cache read is `0.1x` |
+| **`claude-haiku-5-5`** | High-throughput classification, routing, extraction, and low-latency User Interfaces (`UIs`) | Prompts exceeding `100K` tokens or deep multi-hop architecture synthesis | Hits a **`5x` input price cliff above `100K` tokens**; cache read is `0.1x` |
 | **`claude-sonnet-5-5`** | Balanced default for coding, tool-using agents, and production Retrieval-Augmented Generation (`RAG`) | Ultra-simple routing where Haiku (`<=100K`) meets accuracy at lower cost | Best cost-to-quality ratio for general agent loops; **`0.05x`** cache read multiplier |
 | **`claude-opus-5-5`** | Complex multi-step reasoning, architecture synthesis, and hard edge cases | High-volume classification where latency and per-token cost dominate | Higher per-token cost and latency; test `effort="medium"` or `"high"` before `"max"` |
-| **`claude-fable-5-2`** | Creative and long-form narrative synthesis workloads | Deterministic extraction or tight-latency tool routing | Shares the `512`-token minimum cache floor with `5.5` models |
+| **`claude-fable-5-2`** | Flagship frontier model for demanding reasoning, coding, science, finance, and long-horizon agentic tasks (`1M` context, `128K` max output, adaptive thinking always on defaulting to `"high"` effort) | Ultra-simple, latency-sensitive routing where Haiku 5.5 (`<=100K`) meets accuracy at a fraction of the cost (`$8.00 / $40.00` per MTok) | Shares the `512`-token minimum cache floor with `5.5` models; **`0.025x`** cache read multiplier (`$0.20 / $8.00`) |
 
-#### Release Planning, Model Pinning, and Deprecations
+#### Release Planning, Lifecycle Stages, and Deprecations
+Anthropic manages every released model snapshot through **four lifecycle stages**:
+1. **`Active`:** Current, recommended production model with full support.
+2. **`Legacy`:** Superseded by a newer release; still callable, but no longer recommended for new workloads.
+3. **`Deprecated`:** Scheduled for shutdown with at least a **60-day deprecation notice** before removal.
+4. **`Retired`:** Permanently shut down—any API request targeting a retired model ID fails with **`404 not_found_error`**.
+
 - **Pin exact dated model IDs in production:** Never deploy floating aliases in production services; dated IDs prevent silent behavior shifts in tool calling, formatting, or refusal boundaries.
-- **Track retirement dates actively:** For example, **`claude-sonnet-4-5-20250929` retired on `2026-11-30`**, and **`claude-opus-4-5-20251101` is deprecated and retires on `2027-01-22`**.
-- **Regression-gated cutover:** Before switching a production service to a newer model (such as migrating `opus-4-5` to `opus-5-5` or `sonnet-5-5`), run your golden evaluation suite to verify accuracy, structured output adherence, `thinking` parameter compatibility (`budget_tokens` -> `adaptive`), and latency Service Level Agreements (`SLAs`).
+- **Track retirement dates and cloud-provider schedules:** For example, on Anthropic's first-party API, **`claude-sonnet-4-5-20250929` retired on `2026-11-30`**, and **`claude-opus-4-5-20251101` is deprecated and retires on `2027-01-22`**. Note that **Amazon Bedrock and Google Cloud Vertex AI** maintain independent lifecycle and retirement schedules for hosted Claude models, so always verify dates against your active deployment platform.
+- **Regression-gated model cutover:** Before switching a production service to a newer model (such as migrating `opus-4-5` to `opus-5-5` or `sonnet-5-5`), run your golden evaluation suite to verify accuracy, structured output adherence, parameter compatibility (replacing `budget_tokens` with `adaptive` thinking and removing any `temperature`/`top_p`/`top_k`), and latency Service Level Agreements (`SLAs`).
+- **Tuning `effort` against `p95` latency:** When tuning reasoning depth, **step `output_config.effort` upward (`low` -> `medium` -> `high`) on your golden eval set and stop at the lowest setting that meets your accuracy bar while keeping 95th-percentile (`p95`) latency within your SLA**, rather than defaulting to `"max"` or a higher-cost tier.
+
+*References: [Models Overview](https://platform.claude.com/docs/en/models/overview) · [Model Deprecations](https://platform.claude.com/docs/en/about-claude/models/model-deprecations) · [Pricing & Tier Cliffs](https://platform.claude.com/docs/en/models-and-pricing/pricing)*
 
 ---
 
@@ -143,7 +176,7 @@ If the cumulative tokens from the start of the request up to a breakpoint fall b
 
 | Model Family | Minimum Prefix Floor | Cache Read Multiplier | Cache Write Multiplier |
 |---|---:|---|---|
-| `claude-fable-5-2`, `opus-5-5`, `sonnet-5-5`, `haiku-5-5` | **`512` tokens** | `0.05x` (Sonnet/Opus 5.5) / `0.1x` (Haiku 5.5) | `1.25x` (5-min TTL) / `2.0x` (1-hr TTL) |
+| `claude-fable-5-2`, `opus-5-5`, `sonnet-5-5`, `haiku-5-5` | **`512` tokens** | `0.025x` (Fable 5.2) / `0.05x` (Sonnet/Opus 5.5) / `0.1x` (Haiku 5.5) | `1.25x` (5-min TTL) / `2.0x` (1-hr TTL) |
 | `claude-sonnet-4-6`, `sonnet-4-8`, `sonnet-5` | **`1,024` tokens** | `0.1x` | `1.25x` (5-min TTL) / `2.0x` (1-hr TTL) |
 | `claude-opus-4-7` | **`2,048` tokens** | `0.1x` | `1.25x` (5-min TTL) / `2.0x` (1-hr TTL) |
 | `claude-opus-4-5`, `opus-4-6`, `haiku-4-5` | **`4,096` tokens** | `0.1x` | `1.25x` (5-min TTL) / `2.0x` (1-hr TTL) |
@@ -152,10 +185,16 @@ If the cumulative tokens from the start of the request up to a breakpoint fall b
 - **Cache-aware Input Tokens Per Minute (`ITPM`):** On Anthropic's API, cached read tokens (`cache_read_input_tokens`) do **not** count against your `ITPM` rate limit on `4.x`/`5.x` models—only uncached input tokens and `cache_creation_input_tokens` count. That means fixing a broken cache both cuts spend and unlocks higher throughput.
 - **Parameter-driven cache invalidation:** Changing `output_config.effort`, toggling `citations` on or off, or switching `tool_choice` mid-session alters internal prefix framing and invalidates downstream cached blocks. Keep those settings constant across cached turns.
 
-#### Single vs. Layered vs. Rolling Breakpoints
+#### Single vs. Layered vs. Rolling Breakpoints (and Automatic Caching)
 - **Single Breakpoint:** Place one `cache_control` at the end of your static `Tools + System` block when user turns are short and single-turn.
 - **Layered Breakpoints:** Place Breakpoint 1 after `Tools + System` (changes rarely) and Breakpoint 2 after shared policy docs or few-shot examples (changes hourly/daily). Even if the policy doc updates, `Tools + System` remains a cache hit.
 - **Rolling Multi-Turn Breakpoint:** In a 20-turn conversation, a static breakpoint after `System` alone still re-bills turns 1–19 at full `1.0x` input cost on turn 20 (quadratic cost growth). Advancing a single rolling `cache_control` breakpoint onto the latest stable turn keeps all prior turns warm at `0.05x`–`0.1x` while only the newest user message pays full price.
+- **Top-Level Automatic Caching:** When you pass a top-level `cache_control={"type": "ephemeral"}` parameter on the request instead of manually moving block markers, Anthropic's API automatically places and advances the cache breakpoint on the last cacheable block in multi-turn conversations. Keep explicit block-level `cache_control` breakpoints when you need deterministic layered separation between static `Tools + System` and periodic policy documents.
+
+#### `5m` (`1.25x`) vs. `1h` (`2.0x`) TTL Break-Even Guidance
+Choosing the default **5-minute (`5m`) TTL (`1.25x` write multiplier)** versus the **1-hour (`1h`) TTL (`2.0x` write multiplier)** depends on request cadence:
+- **Use `5m` (`1.25x`)** for active, high-frequency traffic where requests arrive at least once every few minutes—each cache hit refreshes the `5m` window, and the lower `1.25x` write surcharge breaks even on the **first warm read (2nd request total)** (`1.25x + 0.10x = 1.35x < 2.00x`).
+- **Use `1h` (`2.0x`)** when requests arrive at sparse intervals between 5 and 60 minutes apart (for example, low-traffic internal tools or scheduled batch stages). Paying `2.0x` once per hour is cheaper than letting a `5m` cache expire and repeatedly paying `1.25x` cold writes (`2 * 1.25x = 2.5x` after only two expirations).
 
 #### Worked Numerical Cost-Optimization Trace (`claude-sonnet-5-5`, `1,760` Input Tokens/Request)
 Suppose each request sends `350` tool tokens (static), `450` system tokens (static), `900` policy-doc tokens (periodic), and `60` user-query tokens (per-request) across `1,000` steady-state calls within the 5-minute TTL (`1` cold write + `999` warm reads):
@@ -169,9 +208,39 @@ Suppose each request sends `350` tool tokens (static), `450` system tokens (stat
 
 Pair caching with explicit **token budgets** (`max_tokens` sized to expected output, plus `output_config={"effort": "low"}` for simple routing) so runaway verbosity never erodes input savings.
 
+*References: [Prompt Caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Pricing](https://platform.claude.com/docs/en/models-and-pricing/pricing)*
+
+---
+
+### 4.4 Cost Attribution and Latency Measurement
+
+#### Cost Attribution by Tenant, Feature, and Workspace Key
+In production multi-tenant systems, aggregate monthly bills hide which workflow or customer is driving spend. Attribute cost at the request level by logging `response.usage` counters (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`) alongside application metadata (`tenant_id`, `feature`, `model`, and `is_batch`), or by isolating environments and teams behind separate Anthropic **workspace API keys**.
+
+When computing attributed United States Dollar (`USD`) spend per request, apply the exact multiplier for each token bucket rather than multiplying total input tokens by the base rate:
+- **Uncached input:** `input_tokens * base_input_rate` (watch for the `5x` cliff on `claude-haiku-5-5` above `100K` tokens).
+- **Cache write:** `cache_creation_input_tokens * base_input_rate * (1.25 for 5m TTL or 2.0 for 1h TTL)`.
+- **Cache read:** `cache_read_input_tokens * base_input_rate * (0.05 on Sonnet/Opus 5.5, 0.10 on Haiku 5.5 / 4.x)`.
+- **Batch discount:** Multiply the entire request cost (input + cache + output) by `0.50` when executed via the Message Batches API.
+
+#### 3-Step Cost Spike Diagnostic Workflow
+When a tenant or feature bill spikes unexpectedly, inspect `response.usage` counters in this exact order to isolate the root cause:
+1. **Check for uncached input (`input_tokens` vs. `cache_read_input_tokens`):** If `input_tokens` dominates and `cache_read_input_tokens` is `0` (or tiny), your cache is not activating—verify `Tools -> System -> Messages` ordering, check that the prefix meets the model's minimum token floor, and check whether `claude-haiku-5-5` crossed the `100K` `5x` price cliff.
+2. **Check for cache-write churn (`cache_creation_input_tokens`):** If `cache_creation_input_tokens` stays high relative to `cache_read_input_tokens`, something is invalidating or expiring the prefix—look for dynamic text before breakpoints, mid-session changes to `output_config.effort`, `citations`, or `tool_choice`, or a `5m` TTL expiring on sparse traffic (switch to `1h` TTL).
+3. **Check for output and thinking bloat (`output_tokens`):** Because output tokens (including adaptive thinking tokens) cost ~3x–5x input tokens, high `output_tokens` often dominates total spend even when input caching works—lower `output_config.effort`, tighten `max_tokens`, or enforce concise `output_config.format` schemas.
+
+#### Latency Measurement: TTFT vs. Total Latency Benchmarking
+Averages over a single non-streaming call conflate network overhead, prompt prefill time, and output generation length. Always benchmark two distinct metrics using streaming (`client.messages.stream`):
+1. **Time To First Token (`TTFT`):** Elapsed time from request dispatch (`t0 = time.perf_counter()`) to the first `content_block_delta` event. `TTFT` reflects prompt size, cache hit vs. miss (cache hits skip KV prefill), and `output_config.effort` thinking overhead.
+2. **Total End-to-End Latency:** Elapsed time from `t0` to `message_stop`. Total latency is dominated by `output_tokens` generated (including thinking tokens) and `max_tokens` bounds.
+
+Run at least 20–30 warm requests per configuration (reporting `p50` and `p95` separately for cache-miss cold calls vs. cache-hit warm calls) so you can verify whether switching from `"high"` to `"low"` effort or enabling layered caching actually meets your interactive SLA.
+
 ---
 
 ## 5. Progressive Worked Examples (Python 3.12+)
+
+Having covered the core mechanics of thinking budgets, tier cliffs, and cache prefixes, let us put them into practice—starting with a minimal `claude-sonnet-5-5` classification call and scaling up to layered caching and `0.5x` batching.
 
 ### 5.1 Hello World: Adaptive Thinking and Effort Configuration
 
@@ -269,6 +338,64 @@ def query_with_layered_cache(policy_text: str, user_question: str) -> dict[str, 
 - If `system` alone is under `512` tokens on `sonnet-5-5`, the first breakpoint will not activate unless `tools + system >= 512`. Combine `tools` and `system` or ensure the cumulative prefix before the first breakpoint meets the model's floor.
 - For multi-turn chat, move the second `cache_control` marker onto the latest stable message block on each turn (maximum 4 `cache_control` breakpoints per request).
 
+### 5.3 Batch Processing (`0.5x`) Stacked with Prompt Caching & TypeScript Parity
+
+When a workload can tolerate a 24-hour asynchronous turnaround (for example, nightly document classification or bulk evaluation), submit requests via `client.messages.batches.create(...)` to get a **`50%` (`0.5x`) discount** on all input, cache, and output tokens. Including `cache_control={"type": "ephemeral"}` on the shared `system` prefix stacks prompt caching (`0.05x`–`0.1x` reads) with the `0.5x` batch discount, while `custom_id` supports per-tenant or per-feature cost attribution:
+
+```python
+import anthropic
+
+
+def submit_cached_batch(policy_text: str, tickets: list[dict[str, str]]) -> str:
+    """Submit a Message Batch that stacks 0.5x batch pricing with prompt caching."""
+    client = anthropic.Anthropic()
+    requests = [
+        {
+            "custom_id": f"{item['tenant_id']}::{item['ticket_id']}",
+            "params": {
+                "model": "claude-sonnet-5-5",
+                "max_tokens": 256,
+                "thinking": {"type": "adaptive"},
+                "output_config": {"effort": "low"},
+                "system": [
+                    {
+                        "type": "text",
+                        "text": f"Classify the ticket against this policy:\n{policy_text}",
+                        "cache_control": {"type": "ephemeral"},
+                    }
+                ],
+                "messages": [{"role": "user", "content": item["text"]}],
+            },
+        }
+        for item in tickets
+    ]
+    batch = client.messages.batches.create(requests=requests)
+    return batch.id
+```
+
+For polyglot TypeScript services using `@anthropic-ai/sdk`, the exact same batch and adaptive-thinking structure applies:
+
+```typescript
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic();
+const batch = await client.messages.batches.create({
+  requests: [
+    {
+      custom_id: "tenant_a::ticket_101",
+      params: {
+        model: "claude-sonnet-5-5",
+        max_tokens: 256,
+        thinking: { type: "adaptive" },
+        output_config: { effort: "low" },
+        system: [{ type: "text", text: policyText, cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content: ticketText }],
+      },
+    },
+  ],
+});
+```
+
 ---
 
 ## 6. Decision Frameworks & Constraint-Flip Scenarios
@@ -297,23 +424,30 @@ When an exam question asks you to pick a model tier or cut API spend, identify t
 
 ## 7. Failure Modes & Troubleshooting
 
-Most Domain 5 debugging questions involve either a `400` error after a model upgrade or a prompt cache that silently reports zero hits. Use this table to trace each symptom to its exact cause.
+Once your implementation moves into testing and production, most Domain 5 debugging questions involve either a `400` error after a model upgrade or a prompt cache that silently reports zero hits. Use this table to trace each symptom to its exact cause.
 
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
 | **HTTP `400` on `messages.create()` after upgrading to `5.5`** | Request still passes `thinking={"type": "enabled", "budget_tokens": ...}` | Request payload & `400` error message | `4.7+` and `5.x` reject manual `budget_tokens` | Switch to `thinking={"type": "adaptive"}` + `output_config={"effort": ...}` | Assuming `budget_tokens` is still valid on `5.x` |
+| **HTTP `400 invalid_request_error` with `temperature`, `top_p`, or `top_k`** | Passing sampling parameters to a thinking request or a `4.7+`/`5.x` model | Request payload & `400 invalid_request_error` message | `temperature`, `top_p`, and `top_k` are incompatible with thinking modes and `4.7+`/`5.x` models | Remove `temperature`/`top_p`/`top_k`; steer reasoning with `output_config.effort` and structure with `output_config.format` / prompt constraints | Trying to set `temperature=0` on `claude-sonnet-5-5` or alongside `thinking` |
 | **`cache_read_input_tokens` stays `0` despite `cache_control`** | Prefix under model's minimum floor (`512`/`1,024`/`2,048`/`4,096`), or breakpoint placed after per-request user text | `usage.cache_creation_input_tokens`, `usage.cache_read_input_tokens`, token count before breakpoint | Prefix either fails minimum floor or changes bytes every call | Reorder `Tools -> System -> Messages`, move breakpoint before user text, meet floor | Putting `cache_control` at the end of `messages` |
 | **Sudden `5x` bill jump on `claude-haiku-5-5`** | Prompt length crossed `100K` input tokens | `usage.input_tokens` per request | Haiku `5.5` hits a `5x` pricing cliff above `100K` tokens | Prune/retrieve context under `100K` or switch to `claude-sonnet-5-5` | Thinking Haiku is always cheaper than Sonnet at any length |
 | **Cache invalidates mid-conversation** | Toggling `output_config.effort`, `citations`, or `tool_choice` between turns | Request diffs across turns + `cache_creation_input_tokens` spikes | Parameter change altered prefix framing | Keep `effort`, `citations`, and `tool_choice` constant across cached turns | Blaming the 5-minute TTL when parameters changed |
-| **Output varies slightly at `temperature=0`** | GPU floating-point non-associativity or MoE/batching tie-breakers | Repeated runs with identical payloads | `temperature=0` is not bitwise-deterministic | Add `output_config={"format": ...}` and code-level validation | Assuming `temperature=0` guarantees identical strings |
+| **Output varies slightly at `temperature=0` (non-thinking `4.5`/`4.6`)** | GPU floating-point non-associativity or MoE/batching tie-breakers | Repeated runs with identical payloads | `temperature=0` is not bitwise-deterministic | Add `output_config={"format": ...}` and code-level validation | Assuming `temperature=0` guarantees identical strings |
+| **HTTP `400` or unexpected output truncation despite `200K`/`1M` window** | Setting `max_tokens` above the model's `128K` max output limit | `max_tokens` request value vs. model output cap | Confusing context window capacity (`200K`/`1M` input+output) with max output capacity (`128K`) | Keep `max_tokens <= 128_000` (and sized to actual expected output) | Assuming a `1M` context window allows `500K`-token single responses |
+| **High spend & missed latency SLA on simple tasks** | Defaulting to `claude-opus-5-5` based on general benchmark reputation | Golden eval scores vs. TTFT and cost per 1K calls by tier | Selecting models solely by benchmark reputation rather than workload fit | Benchmark `claude-haiku-5-5` (`<=100K`) or `claude-sonnet-5-5` on your golden dataset first | Picking the flagship model when a faster tier passes the same eval |
+| **Token bill spikes after fixing `stop_reason="max_tokens"`** | Raising `max_tokens` blindly without inspecting token usage | `usage.output_tokens`, `effort` setting, and prompt verbosity | Increasing `max_tokens` without investigating why the model rambled or over-thought | Inspect `usage` logs, lower `output_config.effort`, or enforce concise `output_config.format` schemas | Treating `max_tokens` as a free fix instead of diagnosing output/thinking bloat |
 
 ---
 
 ## 8. What Candidates Commonly Confuse
 
+Even after mastering individual API flags, exam scenarios often pair two similar-sounding controls or caching mechanisms as distractors. Use the comparisons below to separate look-alike concepts quickly under exam time pressure.
+
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **`thinking.budget_tokens`** | **`output_config.effort`** | `budget_tokens` is a hard token cap (`4.5`/`4.6` only; `400` on `4.7+`/`5.x`); `effort` steers adaptive thinking (`low`..`max`) | Scenario mentions `claude-sonnet-5-5` or `4.7+` returning `400` on thinking config | Modern `5.x` models require adaptive thinking with `effort`, whereas `budget_tokens` triggers HTTP `400`. |
+| **`thinking.budget_tokens`** | **`output_config.effort`** | `budget_tokens` is a hard token cap (`4.5`/`4.6` only; returns HTTP `400` on `4.7+`/`5.x`); `effort` steers adaptive thinking (`low` through `max`) | Scenario mentions `claude-sonnet-5-5` or `4.7+` returning `400` on thinking config | Modern `5.x` models require adaptive thinking with `effort`, whereas `budget_tokens` triggers HTTP `400`. |
+| **`temperature` / `top_p` / `top_k`** | **`output_config.effort` & `output_config.format`** | Sampling knobs only work on non-thinking `4.5`/`4.6` requests and return `400 invalid_request_error` on thinking modes and `4.7+`/`5.x`; `effort` + `format`/prompt constraints steer modern models | Scenario migrates a `temperature=0` extraction call to `claude-sonnet-5-5` or enables thinking and hits `400` | Drop `temperature`/`top_p`/`top_k` on `4.7+`/`5.x` and thinking requests; use `effort` and `format` instead. |
 | **Static Breakpoint** | **Rolling Breakpoint** | Static caches `Tools + System` once; rolling advances onto the latest stable turn in multi-turn chat | Scenario describes a 20-turn session whose input cost grows quadratically | Use static breakpoints for single-turn prompts, and add a rolling breakpoint for multi-turn conversations. |
 | **`512` Cache Floor** | **`4,096` Cache Floor** | `512` applies to `5.2`/`5.5` models; `4,096` applies to `opus-4-5`, `opus-4-6`, and `haiku-4-5` (`1,024` for `sonnet-4-6`/`4-8`/`5`; `2,048` for `opus-4-7`) | Scenario gives an exact model ID and a `1,500`-token static prompt with `0` cache hits | Remember the four cache floors: `512` for `5.5`, `1,024` for Sonnet `4.6`/`5`, `2,048` for Opus `4.7`, and `4,096` for `4.5`. |
 | **Batch API (`0.5x`)** | **Prompt Caching (`0.05x`–`0.1x`)** | Batch is async (up to 24h) for `50%` off; caching is sync/async prefix reuse for `90%–95%` off—and they stack | Scenario asks whether to use Batch or Caching for a 2-second SLA endpoint | The Batch API requires 24-hour latency tolerance, while prompt caching works in real time and stacks with Batch. |
@@ -322,28 +456,46 @@ Most Domain 5 debugging questions involve either a `400` error after a model upg
 
 ## 9. Active Recall, Flashcards & Teach-Back Prompts
 
+To lock in these distinctions before moving to hands-on labs, test yourself on the core numbers, failure modes, and model constraints below.
+
 🧠 **Active Recall Check:** Try answering all prompts *before* checking the Answer Key below.
 
 1. **Active Recall:** What are the exact four minimum cacheable token floors across Claude model families, and which models get a `0.05x` cache read multiplier instead of `0.1x`?
 2. **Scenario Drill:** A team sends `135,000` input tokens per call to `claude-haiku-5-5` for document triage and wonders why their bill jumped dramatically compared to `80,000`-token calls. What happened, and what are the two fixes?
 3. **Diagnostic Drill:** Your `claude-opus-4-7` service has a `1,600`-token static system prompt with `cache_control={"type": "ephemeral"}`, yet `cache_creation_input_tokens` and `cache_read_input_tokens` are both `0`. Why?
-4. **Teach-Back Prompt:** Explain in 3–4 plain sentences why `temperature=0` does not guarantee bitwise-identical outputs and how an engineer should make downstream parsing reliable anyway.
+4. **Teach-Back Prompt:** Explain in 3–4 plain sentences why `temperature=0` (on non-thinking `4.5`/`4.6` models) does not guarantee bitwise-identical outputs, why `temperature`/`top_p`/`top_k` fail on `4.7+`/`5.x` models, and how an engineer should make downstream parsing reliable.
 
 ### Active Recall Answer Key
 
 1. **Minimum floors:** `512` (`claude-fable-5-2`, `opus-5-5`, `sonnet-5-5`, `haiku-5-5`), `1,024` (`sonnet-4-6`, `sonnet-4-8`, `sonnet-5`), `2,048` (`opus-4-7`), `4,096` (`opus-4-5`, `opus-4-6`, `haiku-4-5`). **Read multiplier:** `0.05x` on `sonnet-5-5` and `opus-5-5`; `0.1x` on `haiku-5-5` and `4.x` models.
 2. **Haiku 5.5 `>100K` cliff:** Crossing `100K` input tokens triggers a `5x` pricing cliff on `claude-haiku-5-5`. Fix by either trimming/retrieving context below `100K` tokens or evaluating `claude-sonnet-5-5`.
 3. **Below floor:** `claude-opus-4-7` requires a **`2,048`-token** minimum prefix floor. A `1,600`-token prefix silently skips caching.
-4. **Non-determinism at `temperature=0`:** Parallel GPU floating-point reductions are non-associative, and dynamic batching or MoE routing can flip near-tie token probabilities. You should still set `temperature=0` for low variance, but enforce structural reliability with `output_config={"format": ...}` and code-level schema validation.
+4. **Non-determinism & `4.7+`/`5.x` sampling rule:** On non-thinking `4.5`/`4.6` models, parallel GPU floating-point reductions are non-associative, and dynamic batching or MoE routing can flip near-tie token probabilities even at `temperature=0`. On `4.7+`/`5.x` models and any thinking-enabled request, `temperature`, `top_p`, and `top_k` are rejected with `400 invalid_request_error`. In all cases, enforce structural reliability with `output_config={"format": ...}`, `output_config.effort`, and code-level schema validation.
 
 ---
 
 ## 10. Mastery Checklist & Remediation
 
+Once you can answer those prompts without peeking, cement each calculation in code using the Domain 5 notebook and verify every skill on the checklist below.
+
+### 10.1 Hands-On Labs
+
+Practice every Domain 5 calculation and guard offline (zero API spend) or with an optional live check in the Domain 5 notebook:
+
+| Lab Exercise | Notebook Link | Prerequisites | Expected Outcomes |
+|---|---|---|---|
+| **Adaptive Thinking & Prefill Guard** | [D5-Model-Selection-and-Optimization-Practice.ipynb](../Notebooks/D5-Model-Selection-and-Optimization-Practice.ipynb) (Section 1) | Python 3.12+, `cert_diagnostics.py` | Validate `thinking={"type": "adaptive"}` + `output_config.effort` and catch `budget_tokens` / prefill `400` traps |
+| **Tier Router & `Haiku 5.5` `>100K` Cliff** | [D5-Model-Selection-and-Optimization-Practice.ipynb](../Notebooks/D5-Model-Selection-and-Optimization-Practice.ipynb) (Section 2) | Section 4.2 tier rules | Route workloads across `claude-haiku-5-5`, `claude-sonnet-5-5`, and `claude-opus-5-5` while enforcing the `>100K` cliff |
+| **Layered & Rolling Cache Breakpoints** | [D5-Model-Selection-and-Optimization-Practice.ipynb](../Notebooks/D5-Model-Selection-and-Optimization-Practice.ipynb) (Section 3) | Section 4.3 floors (`512`/`1,024`/`2,048`/`4,096`) | Verify `Tools -> System -> Messages` ordering, model floors, and optional live `usage` cache counters |
+| **Batch `0.5x` + Cache Cost Attribution & TTFT Lab** | [D5-Model-Selection-and-Optimization-Practice.ipynb](../Notebooks/D5-Model-Selection-and-Optimization-Practice.ipynb) (Sections 4–5) | Python `unittest` stdlib | Pass all `unittest` checks for per-tenant `usage` cost attribution (`0.5x` + `0.05x`/`0.1x`) and TTFT/total latency simulation |
+
+### 10.2 Mastery Checklist
+
 - [ ] I configure `thinking={"type": "adaptive"}` and `output_config={"effort": ...}` on `4.7+`/`5.x` models and know manual `budget_tokens` returns HTTP `400` *(if missed, review [Section 4.1](#41-generation-mechanics-and-model-options))*.
-- [ ] I know why `temperature=0` is not bitwise-deterministic and pair it with `output_config.format` *(if missed, review [Section 4.1](#41-generation-mechanics-and-model-options))*.
-- [ ] I select model tiers using workload, latency SLA, and the `Haiku 5.5` `>100K` `5x` price cliff, and plan cutovers with dated IDs + golden evals *(if missed, review [Section 4.2](#42-model-tier-selection-and-release-planning))*.
+- [ ] I know why `temperature=0` (on non-thinking `4.5`/`4.6` models) is not bitwise-deterministic, why `temperature`/`top_p`/`top_k` return `400 invalid_request_error` on thinking modes and `4.7+`/`5.x` models, and how to use `output_config.effort`, `output_config.format`, `max_tokens` (`128K` cap), and `client.messages.count_tokens()` *(if missed, review [Section 4.1](#41-generation-mechanics-and-model-options))*.
+- [ ] I select model tiers using workload, latency SLA, and the `Haiku 5.5` `>100K` `5x` price cliff, and manage the 4 lifecycle stages (`Active -> Legacy -> Deprecated -> Retired`) with dated IDs + golden evals *(if missed, review [Section 4.2](#42-model-tier-selection-and-release-planning))*.
 - [ ] I place cache breakpoints in `Tools -> System -> Messages` order, use rolling breakpoints for multi-turn chat, know all four floors (`512`, `1,024`, `2,048`, `4,096`), and stack caching with the Batch API *(if missed, review [Section 4.3](#43-cost-diagnosis-and-layered-prompt-caching))*.
+- [ ] I attribute token spend by `tenant_id`/`feature`/workspace key and benchmark `TTFT` separately from total latency *(if missed, review [Section 4.4](#44-cost-attribution-and-latency-measurement))*.
 
 ---
 
@@ -351,7 +503,7 @@ Most Domain 5 debugging questions involve either a `400` error after a model upg
 
 *Verified `2026-12-01` against `CCDV-F` `v1.1` and `RESEARCH/SOURCE-LEDGER.md`.*
 
-- **Official requirement (`CCDV-F` `v1.1`):** Exam Blueprint (`Exam-Blueprint.md`) — 12% weight, 3 named skills (`Generation Mechanics and Model Options`, `Model Tier Selection and Release Planning`, `Cost Diagnosis and Optimization`).
+- **Official requirement (`CCDV-F` `v1.1`):** Exam Blueprint (`Exam-Blueprint.md`) — 12% weight, 3 named skills (`Generation Mechanics and Model Options`, `Model Tier Selection and Release Planning`, `Cost Diagnosis and Optimization`). Official Anthropic Academy certification portal: [https://academy.claude.com](https://academy.claude.com).
 - **Officially documented behavior:**
   - Models overview & 1M context: [https://platform.claude.com/docs/en/models/overview](https://platform.claude.com/docs/en/models/overview)
   - Model deprecations (`claude-sonnet-4-5` retired `2026-11-30`; `claude-opus-4-5` retires `2027-01-22`): [https://platform.claude.com/docs/en/about-claude/models/model-deprecations](https://platform.claude.com/docs/en/about-claude/models/model-deprecations)

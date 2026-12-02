@@ -21,7 +21,7 @@
 **M01 (D1).** A team originally built a 4-step deterministic workflow on the first-party Anthropic API. A new requirement says the system must now dynamically inspect arbitrary customer GitHub repositories, run untrusted build scripts inside an isolated Anthropic-hosted container with zero infrastructure ops, and self-correct on test failures. Which architecture shift fits?
 - A. Migrate to **Claude Managed Agents** (`managed-agents-2026-04-01`) on the first-party API.
 - B. Keep the deterministic workflow and add a `PreToolUse` hook that runs build scripts in local `subprocess`.
-- C. Deploy **Claude Managed Agents** on Amazon Bedrock using `AnthropicBedrock()` for isolated VPC execution.
+- C. Deploy **Claude Managed Agents** on Google Cloud Vertex AI using `AnthropicVertex()` for isolated VPC execution.
 - D. Wrap a single `messages.create()` call with `tool_choice={"type": "any"}` and `thinking={"type": "adaptive"}`.
 
 **M02 (D1).** An agent loop runs on `claude-opus-5-5` with `thinking={"type": "adaptive"}`. On turn 3, the developer filters `response.content` to keep only `ToolUseBlock` items when appending the assistant turn to `messages`, dropping `ThinkingBlock` items. What happens?
@@ -243,9 +243,9 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
   - ✅ **Why Correct:** Running an autonomous inspection loop with untrusted build scripts inside an Anthropic-hosted isolated container and zero infrastructure ops on the first-party Anthropic API is the exact use case for **Claude Managed Agents** (`managed-agents-2026-04-01`).
   - ❌ **Why Other Options Are Incorrect:**
     - **B:** Keeping a deterministic workflow with local `subprocess` execution fails to provide zero-ops Anthropic-hosted sandboxing or dynamic multi-turn inspection.
-    - **C:** Claude Managed Agents is exclusive to the first-party Anthropic API and unavailable on Amazon Bedrock (`AnthropicBedrock()`).
+    - **C:** Claude Managed Agents is available on the **1P Anthropic API** and in **Public Preview on Amazon Bedrock (AgentCore)**, but unavailable on **Google Cloud Vertex AI (`AnthropicVertex()`)** and **Microsoft Foundry**.
     - **D:** Wrapping a single `messages.create()` call with `tool_choice={"type": "any"}` and `thinking={"type": "adaptive"}` returns HTTP `400` and provides no sandboxed container runtime.
-  - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents on the first-party Anthropic API when dynamic multi-turn execution and zero-ops sandboxing are required; pick a self-hosted harness if running on Bedrock, Vertex, or Foundry.
+  - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents on the **1P API** (or **Bedrock AgentCore Public Preview**) when dynamic multi-turn execution and zero-ops sandboxing are required; pick a self-hosted harness if running on **Vertex AI**, **Foundry**, or air-gapped VPCs.
 
 - **M02: C** — **Domain 1 · Agents and Workflows (`ThinkingBlock` Signature Preservation)**
   - ✅ **Why Correct:** Across multi-turn tool-use loops with thinking enabled, `ThinkingBlock` entries and their cryptographic `signature` must be preserved verbatim in the assistant turn, or the API rejects the request or degrades tool-use reasoning.

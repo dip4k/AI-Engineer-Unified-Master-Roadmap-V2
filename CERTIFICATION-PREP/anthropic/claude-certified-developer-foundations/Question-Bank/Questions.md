@@ -22,9 +22,9 @@ All 32 items below are original scenario-based questions aligned with **`CCDV-F`
 - C. A multi-agent supervisor hierarchy where an extractor and verifier agent iterate until consensus.
 - D. A `ClaudeSDKClient` session with `max_turns=25` that dynamically chooses between SQL and CSV.
 
-**Q02.** Your enterprise deploys Claude exclusively through Amazon Bedrock inside a private VPC and needs to run a tool-using research agent. Which runtime choice fits the requirement?
+**Q02.** Your enterprise deploys Claude exclusively through Google Cloud Vertex AI (`AnthropicVertex`) inside a private VPC and needs to run a tool-using research agent. Which runtime choice fits the requirement?
 - A. A self-hosted Python agent harness (`claude-agent-sdk` or `langgraph`) in your VPC container.
-- B. Claude Managed Agents (`managed-agents-2026-04-01`) configured with a Bedrock VPC endpoint URL.
+- B. Claude Managed Agents (`managed-agents-2026-04-01`) configured with a Vertex AI VPC endpoint URL.
 - C. Claude Code headless mode (`claude -p`) hosted on Anthropic's managed cloud runner.
 - D. A single Messages API call using `thinking={"type": "adaptive"}` to execute local VPC tools automatically.
 
@@ -249,12 +249,12 @@ All 32 items below are original scenario-based questions aligned with **`CCDV-F`
   - 💡 **When to Pick Which (Exam Hint):** Choose a deterministic workflow when steps and schemas are fixed; switch to a bounded agent (`max_turns`) only when unstructured inputs require dynamic clarification or branching.
 
 - **Q02: A** — **Domain 1 · Agents and Workflows (Self-Hosted Harness vs. Managed Runtime)**
-  - ✅ **Why Correct:** Running exclusively on Amazon Bedrock inside a private VPC requires a self-hosted Python agent harness (`claude-agent-sdk` or `langgraph`) deployed in your own VPC container.
+  - ✅ **Why Correct:** Running exclusively on Google Cloud Vertex AI (`AnthropicVertex`) inside a private VPC requires a self-hosted Python agent harness (`claude-agent-sdk` or `langgraph`) deployed in your own VPC container.
   - ❌ **Why Other Options Are Incorrect:**
-    - **B:** Claude Managed Agents (`managed-agents-2026-04-01`) is only available on the first-party Anthropic API and cannot run inside a customer Bedrock VPC.
-    - **C:** Claude Code headless mode (`claude -p`) hosted on Anthropic's cloud runner is outside your private Bedrock VPC boundary.
+    - **B:** Claude Managed Agents (`managed-agents-2026-04-01`) is supported on the first-party (`1P`) Anthropic API and in Public Preview on Amazon Bedrock (via AgentCore Runtime/Gateway), but is unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs.
+    - **C:** Claude Code headless mode (`claude -p`) hosted on Anthropic's cloud runner is outside your private Vertex AI VPC boundary.
     - **D:** A single Messages API call with `thinking={"type": "adaptive"}` performs reasoning, not local VPC tool execution loops.
-  - 💡 **When to Pick Which (Exam Hint):** Pick a self-hosted harness when VPC isolation or Bedrock/Vertex/Foundry hosting is required; pick Claude Managed Agents on the first-party Anthropic API when zero-ops sandboxed execution is preferred.
+  - 💡 **When to Pick Which (Exam Hint):** Pick a self-hosted harness when Vertex AI, Microsoft Foundry, or air-gapped custom VPC isolation is required; pick Claude Managed Agents when zero-ops sandboxed execution on the `1P` Anthropic API (or Amazon Bedrock AgentCore Public Preview) is approved.
 
 - **Q03: C** — **Domain 1 · Agents and Workflows (Agent SDK Construction & Deterministic Hooks)**
   - ✅ **Why Correct:** A `PreToolUse` hook (`on_failure="block"`) inspects shell commands in Python and deterministically blocks `--force` / `-f` pushes before execution regardless of model reasoning.

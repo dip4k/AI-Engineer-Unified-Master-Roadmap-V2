@@ -26,19 +26,19 @@ Use each case study below to practice spotting the **binding constraint**, recal
 ---
 
 ### `S02` — Multi-Cloud Sandboxed Research Agent (`D1.1`: Runtime & Cloud Parity)
-- 📖 **Realistic Situation:** An enterprise healthcare security team wants to deploy a multi-turn repository research agent inside their AWS account. Compliance mandates that all inference traffic remain inside their **Amazon Bedrock** private Virtual Private Cloud (`VPC`), with zero data leaving their AWS boundary. The platform lead wants to use **Claude Managed Agents (`managed-agents-2026-04-01`)** because they want zero-ops container sandboxing and managed session state.
+- 📖 **Realistic Situation:** An enterprise healthcare security team wants to deploy a multi-turn repository research agent inside their Google Cloud account. Compliance mandates that all inference traffic remain inside their **Google Cloud Vertex AI (`AnthropicVertex`)** private Virtual Private Cloud (`VPC`), with zero data leaving their GCP boundary (or air-gapped custom VPC). The platform lead wants to use **Claude Managed Agents (`managed-agents-2026-04-01`)** because they want zero-ops container sandboxing and managed session state.
 - 🔑 **Key Facts & Invariants Tested:**
-  - **Claude Managed Agents (`managed-agents-2026-04-01`)** is a first-party Anthropic API capability and is **unavailable** on Amazon Bedrock, Google Vertex AI, and Microsoft Foundry.
-  - Zero Data Retention (`ZDR`) controls *how long* Anthropic retains data; it does **not** satisfy cloud-boundary **data residency** inside AWS/GCP/Azure.
-- ✅ **Recommended Decision & Why:** Build a **self-hosted agent harness** (such as `claude-agent-sdk` or `LangGraph`) running inside your own AWS VPC container (ECS/EKS) targeting Amazon Bedrock. You own the container sandbox and session store, which satisfies the binding AWS VPC residency rule.
+  - **Claude Managed Agents (`managed-agents-2026-04-01`)** is supported on the **first-party (`1P`) Anthropic API** and in **Public Preview on Amazon Bedrock (via AgentCore Runtime/Gateway)**, while remaining **unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs**.
+  - Zero Data Retention (`ZDR`) controls *how long* Anthropic retains data; it does **not** satisfy cloud-boundary **data residency** inside GCP/AWS/Azure.
+- ✅ **Recommended Decision & Why:** Build a **self-hosted agent harness** (such as `claude-agent-sdk` or `LangGraph`) running inside your own GCP VPC container (Cloud Run / GKE) targeting **Google Cloud Vertex AI (`AnthropicVertex`)**. You own the container sandbox and session store, which satisfies the binding GCP VPC residency rule.
 - 🎯 **Exam Options & Distractor Breakdown:**
-  - ❌ *Option A (Tempting Distractor):* Enable Claude Managed Agents and configure AWS PrivateLink to Bedrock. -> **Why it fails:** Managed Agents does not run on Bedrock at all; PrivateLink cannot bridge a first-party-only hosted runtime onto Bedrock.
-  - ❌ *Option B (Tempting Distractor):* Switch to the first-party Anthropic API with `ZDR` enabled and tell security it satisfies AWS VPC residency. -> **Why it fails:** `ZDR` is a retention policy, not a VPC residency boundary.
+  - ❌ *Option A (Tempting Distractor):* Enable Claude Managed Agents and configure Private Service Connect to Vertex AI. -> **Why it fails:** Managed Agents is unavailable on Google Vertex AI and air-gapped custom VPCs; Private Service Connect cannot bridge a `1P`/Bedrock AgentCore runtime onto Vertex AI.
+  - ❌ *Option B (Tempting Distractor):* Switch to the first-party Anthropic API with `ZDR` enabled and tell security it satisfies GCP VPC residency. -> **Why it fails:** `ZDR` is a retention policy, not a VPC residency boundary.
   - ❌ *Option C (Tempting Distractor):* Deploy on Microsoft Foundry instead because Foundry supports Managed Agents. -> **Why it fails:** Managed Agents is unavailable on Foundry too (and Foundry also rejects Files API, Agent Skills, dynamic filtering, and programmatic tool calling with `400`).
-  - ✅ *Option D (Winning Answer):* Self-hosted Python agent harness inside the AWS VPC calling Amazon Bedrock.
+  - ✅ *Option D (Winning Answer):* Self-hosted Python agent harness inside the GCP VPC calling Google Cloud Vertex AI (`AnthropicVertex`).
 - 🔄 **Follow-Up Twisters:**
-  1. *What if legal confirms that first-party Anthropic API with `ZDR` is acceptable and zero-ops hosting is the top priority?* Flip to **Claude Managed Agents** (`managed-agents-2026-04-01`) to eliminate container orchestration overhead.
-  2. *What if the Bedrock agent also needs to execute untrusted code?* Run tool execution inside an isolated ephemeral sandbox/container within the VPC with egress allowlists and no access to IAM metadata endpoints (`169.254.169.254`).
+  1. *What if legal confirms that first-party Anthropic API with `ZDR` (or Amazon Bedrock AgentCore Public Preview) is acceptable and zero-ops hosting is the top priority?* Flip to **Claude Managed Agents** (`managed-agents-2026-04-01`) on the `1P` Anthropic API (or Amazon Bedrock AgentCore Runtime/Gateway) to eliminate container orchestration overhead.
+  2. *What if the Vertex AI agent also needs to execute untrusted code?* Run tool execution inside an isolated ephemeral sandbox/container within the VPC with egress allowlists and no access to instance metadata endpoints (`169.254.169.254`).
 
 ---
 
@@ -248,18 +248,18 @@ Use each case study below to practice spotting the **binding constraint**, recal
 
 ## Domain 5: Model Selection and Optimization (`S14`–`S16`)
 
-### `S14` — `budget_tokens` & Prefill `400` After Upgrade (`D5.1`: Generation Mechanics)
+### `S14` — `budget_tokens`, `temperature`, & Prefill `400` After Upgrade (`D5.1`: Generation Mechanics)
 - 📖 **Realistic Situation:** A team upgrades an extraction service from `claude-sonnet-4-5-20250929` to `claude-sonnet-5-5`. Staging immediately fails with `400 BadRequestError`. The request payload passes `thinking={"type": "enabled", "budget_tokens": 4096}`, ends `messages` with `{"role": "assistant", "content": "{"}`, and sets `temperature=0.0` expecting bitwise-identical outputs across every run.
 - 🔑 **Key Facts & Invariants Tested:**
   - Claude `4.7+` and `5.x` reject manual **`budget_tokens`** (`400`); use `thinking={"type": "adaptive"}` + `output_config={"effort": "low"|"medium"|"high"|"max"}`.
+  - On `claude-sonnet-5-5` (`4.7+`/`5.x`), **`temperature=0.0` (along with `top_p` and `top_k`) also returns `400 invalid_request_error`**; omit sampling parameters on `4.7+`/`5.x`. Even on non-thinking `4.5`/`4.6` models where `temperature=0` is accepted, it is **NOT bitwise deterministic** (parallel GPU floating-point reductions and batching cause small tie-breaker variance).
   - Claude `4.6+` and `5.x` reject **assistant prefill** (`400`); use `output_config={"format": ...}` on `.create()` or `output_format=PydanticModel` on `.parse()`/`.stream()`.
-  - **`temperature=0` is NOT bitwise deterministic** (parallel GPU floating-point reductions and batching cause small tie-breaker variance).
-- ✅ **Recommended Decision & Why:** Remove `budget_tokens` and assistant prefill; configure `thinking={"type": "adaptive"}`, `output_config={"effort": "medium", "format": ...}`, and validate outputs deterministically in Python rather than assuming `temperature=0` guarantees identical strings.
+- ✅ **Recommended Decision & Why:** Remove `budget_tokens`, `temperature=0.0`, and assistant prefill; configure `thinking={"type": "adaptive"}`, `output_config={"effort": "medium", "format": ...}`, and validate outputs deterministically in Python rather than assuming `temperature=0` (even on non-thinking `4.5`/`4.6`) guarantees identical strings.
 - 🎯 **Exam Options & Distractor Breakdown:**
   - ❌ *Option A (Tempting Distractor):* Lower `budget_tokens` from `4096` to `1024` and keep assistant prefill `"{"`. -> **Why it fails:** Both `budget_tokens` (`4.7+`/`5.x`) and assistant prefill (`4.6+`) trigger `400` regardless of value.
   - ❌ *Option B (Tempting Distractor):* Pass both `thinking={"type": "adaptive"}` and `budget_tokens=2048` together. -> **Why it fails:** Any presence of `budget_tokens` fails on `4.7+`/`5.x`.
-  - ❌ *Option C (Tempting Distractor):* Retry the `400` errors and rely on `temperature=0` alone for strict JSON. -> **Why it fails:** `400` never succeeds on retry, and `temperature=0` does not enforce JSON schema.
-  - ✅ *Option D (Winning Answer):* `thinking={"type": "adaptive"}` + `output_config={"effort": ..., "format": ...}` + remove assistant prefill.
+  - ❌ *Option C (Tempting Distractor):* Retry the `400` errors and rely on `temperature=0` alone for strict JSON. -> **Why it fails:** `400` never succeeds on retry (`temperature=0.0` itself returns `400 invalid_request_error` on `4.7+`/`5.x`), and `temperature=0` on non-thinking `4.5`/`4.6` neither enforces JSON schema nor guarantees bitwise determinism.
+  - ✅ *Option D (Winning Answer):* `thinking={"type": "adaptive"}` + `output_config={"effort": ..., "format": ...}` + remove `temperature=0.0` and assistant prefill.
 - 🔄 **Follow-Up Twisters:**
   1. *What if the service also needs `Citations` enabled on the same call?* `output_config.format` is **incompatible with Citations** in one request—run a two-step pipeline (cite first, extract structured JSON second).
 

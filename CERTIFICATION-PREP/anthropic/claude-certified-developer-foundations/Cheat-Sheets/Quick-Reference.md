@@ -20,7 +20,7 @@
 | **Deterministic Hooks** | **`PreToolUse`** (`permissionDecision`: `"deny"`/`"defer"`/`"ask"`/`"allow"`, priority **`deny > defer > ask > allow`**) with **`on_failure="block"`**. **`Stop`** uses `{"decision": "block"}`. | Relying on `"CRITICAL: NEVER..."` in the system prompt, or returning `decision: "block"` from `PreToolUse`. |
 | **Subagent Isolation** | Subagents start with **empty memory (`[]`)**; keep topology flat (hub-and-spoke) and spawn independent `Agent` calls in **one turn**. | Letting 30k-token log searches pollute the orchestrator's context window. |
 | **History Invariants** | Preserve **`ThinkingBlock` (`signature`) verbatim**; replay `pause_turn` assistant turn unchanged. | Stripping `thinking` blocks to "save tokens" (triggers **HTTP `400`**). |
-| **Runtime Parity** | **Self-hosted `claude-agent-sdk`** for Bedrock, Vertex AI, Microsoft Foundry, or custom VPC. | Picking **Claude Managed Agents** (`managed-agents-2026-04-01`) on Bedrock/Vertex/Foundry (1P API only!). |
+| **Runtime Parity** | **Self-hosted `claude-agent-sdk`** for Bedrock, Vertex AI, Microsoft Foundry, or custom VPC (**Claude Managed Agents** is 1P API GA, **Bedrock Public Preview via AgentCore**). | Picking **Claude Managed Agents** (`managed-agents-2026-04-01`) on **Vertex AI** or **Microsoft Foundry** (unsupported!). |
 
 ---
 
@@ -29,9 +29,9 @@
 |---|---|---|
 | **Adaptive Thinking (`4.7+` / `5.x`)** | **`thinking={"type": "adaptive"}`** + **`output_config={"effort": "low"\|"medium"\|"high"\|"max"}`**. | Passing `budget_tokens` (`400` on `4.7+`/`5.x`). |
 | **Structured Output** | **`output_config={"format": ...}`** on `.create()`, or **`output_format=PydanticModel`** on `.parse()`/`.stream()`. | Combining `output_config.format` with **Citations** (`400`), or using **assistant prefill** on `4.6+` (`400`). |
-| **Streaming SSE** | Terminal event = **`message_stop`**; read **`stop_reason`** from **`message_delta`** (`end_turn`, `tool_use`, `max_tokens`, `refusal`). | Breaking out of the stream loop on **`content_block_stop`**. |
+| **Streaming SSE** | Use **`AsyncAnthropic`** (`async with client.messages.stream(...)`) for concurrent I/O; terminal event = **`message_stop`**; read **`stop_reason`** from **`message_delta`** (`end_turn`, `tool_use`, `max_tokens`, `refusal`). | Breaking out of the stream loop on **`content_block_stop`**. |
 | **Retries & Errors** | Retry transient **`429`**, **`5xx`**, **`529`**, and timeouts with **exponential backoff + jitter**. | Retrying **`400`**, **`401`/`403`**, or **`429 enforced_spend_limit_reached`**. |
-| **Vision & Files API** | Pre-resize images to **`<= 1568px`** long edge (`28x28` patches; **`8000px`** = `400`). Use **Files API (`500 MB`)** on 1P API. | Sending `4000px+` screenshots or calling **Files API** on **Microsoft Foundry** (`400`). |
+| **Vision & Files API** | Pre-resize images to **`<= 1568px`** long edge (**`2576px`** for `4.7+`/`5.x` high-res; **`>2000px`** multi-image or **`8000px`** = `400`). Use **Files API (`500 MB`)** on 1P API; **`32 MB`** payload cap on Bedrock/Vertex. | Sending `4000px+` screenshots or calling **Files API** on **Microsoft Foundry** (`400`). |
 | **Batch API** | **`50%` discount**, **`24h` SLA**, **`100k` req / `256 MB`**, **`29d` retention** (**no `ZDR`**). Re-submit **only failed `custom_id`s**. | Using Batch API for strict **`ZDR` / HIPAA**, or re-running all 50k items on partial failure. |
 
 ---
@@ -41,30 +41,33 @@
 - 📏 **Minimum Token Floors:** **`512`** (`5.2` / `5.5`) · **`1,024`** (`sonnet-4-6` / `4-8` / `sonnet-5`) · **`2,048`** (`opus-4-7`) · **`4,096`** (`opus-4-5` / `opus-4-6` / `haiku-4-5`).
 - 💵 **Pricing & Cliffs:** `5m` cache write = **`1.25x`** (`1h` = `2.0x`), read = **`0.05x`** (`sonnet-5-5`/`opus-5-5`) or **`0.1x`** (`haiku-5-5`/`4.x`). **`claude-haiku-5-5`** hits a **`5x` input price cliff above `100K` tokens**!
 - 📌 **Model Lifecycle:** Pin dated snapshots in production (**`claude-sonnet-4-5-20250929`** retired `2026-11-30`; **`claude-opus-4-5-20251101`** retires `2027-01-22`). Always gate upgrades on golden evals.
+- 🎛️ **Sampling Parameters:** Passing **`temperature`**, **`top_p`**, or **`top_k`** returns **HTTP `400`** on **`4.7+`/`5.x`** or when **extended thinking** is active.
 
 ---
 
 ## ✍️ 5. Context Engineering, Grounding & Evals (`D6` `15%` & `D4` `10%`)
 - 🧹 **Pruning vs. Compaction:** **`clear_tool_uses_20250919`** prunes stale tool outputs; **`compact-2026-01-12`** (threshold) is **incompatible** with `context-management-2025-06-27`, so use **`compact-2026-09-04`** (on-demand) when pairing with pruning.
 - 📚 **Full-Context vs. RAG:** Static corpus **`<= 80K–100K` tokens** → **Full-Context + Prompt Caching**. Large or live-updating corpus → **Hybrid RAG (`BM25` + Vector + Rerank)**.
-- 🏷️ **Grounding & Conflicts:** Wrap sources in **`<document id="...">`** (escape user input), require **`"not found"`** abstention, and present conflicting figures **side-by-side** (never average!).
+- 🏷️ **Grounding, Citations & Conflicts:** Wrap sources in **`<document id="...">`** (escape user input), require **`"not found"`** abstention, and present conflicting figures **side-by-side** (never average!). Citations: PDF pages are **1-indexed** (`start_page_number`), while plain-text char offsets are **0-indexed** (`start_char_index`).
 - 📊 **`pass@k` vs. `pass^k`:** **`pass@k`** ($1 - (1-p)^k$) = at least 1 of `k` succeeds (human picks winner). **`pass^k`** ($p^k$) = all `k` succeed (automated customer workflow).
+- 🎯 **Metrics & Grading:** Optimize **Precision** when false positives are costly (e.g., auto-refunds), **Recall** when false negatives are dangerous (e.g., safety/fraud), and **F1** for balanced tradeoffs. Grade **Outcome** (final DB/file state) over **Transcript** (exact tool-call path) when multiple valid paths exist.
 - ⚖️ **LLM-as-Judge Calibration:** Run **Tier 1 deterministic `unittest`** checks first, then calibrate judges against human labels using **Cohen's $\kappa \ge 0.7$** (swap A/B order for position bias; pin judge model).
 
 ---
 
 ## 🔒 6. Security & Guardrails (`D7` — `8%`)
-- 🛡️ **Indirect Prompt Injection:** Treat emails, PDFs, web pages, and MCP outputs as **untrusted data** (`<untrusted_document>`), parse in a **tool-less quarantine subagent** (`allowed_tools=[]`), and enforce **`PreToolUse` hooks** + **backend `RBAC`**.
+- 🛡️ **Indirect Prompt Injection & HITL:** Treat emails, PDFs, web pages, and MCP outputs as **untrusted data** (`<untrusted_document>`), parse in a **tool-less quarantine subagent** (`allowed_tools=[]`), and enforce **`PreToolUse` hooks** (**`on_failure="block"`** fail-closed) + **backend `RBAC`**. Gate high-risk writes with **`HITL` (`"ask"`/`"defer"` + out-of-band approval token)**.
+- 🧱 **Network, Path & Sandbox Defense:** Validate URLs/paths against **`SSRF`** (block private IPs/metadata endpoints) and **`../` path traversal**; isolate untrusted bash/code execution with **`srt` sandboxing**, and apply **PII redaction** before logs or prompts.
 - 🔑 **API Key Hygiene:** Never embed `ANTHROPIC_API_KEY` in SPAs or mobile apps (**use a server-side proxy**). Use **workspace-scoped keys** separated by `dev`/`staging`/`prod`—reserve **Admin keys** strictly for org management.
 
 ---
 
 ## 🛠️ 7. Tools, MCP (`mcp>=2.3.0`) & Claude Code (`D8` `10%` & `D3` `8%`)
-- 🔌 **MCP Python SDK v2:** **`from mcp.server import MCPServer`** (renamed from `FastMCP`) and **`streamable_http_client`** (renamed from `streamablehttp_client`). Test locally with **MCP Inspector** (`npx @modelcontextprotocol/inspector`).
+- 🔌 **MCP Python SDK v2:** **`from mcp.server import MCPServer`** (renamed from `FastMCP`), high-level **`Client(transport)`** (`list_tools()`, `call_tool()`), and **`streamable_http_client`** (renamed from `streamablehttp_client`). Test locally with **MCP Inspector** (`npx @modelcontextprotocol/inspector`).
 - 🎛️ **3 MCP Primitives:** **Tools** (model-controlled actions) · **Resources** (app-controlled read-only data) · **Prompts** (user-controlled templates).
-- 🧭 **Mechanism Selection:** **Skill** (`SKILL.md`) = portable playbook (no external I/O) · **Built-in Tool** = vendor standard · **Custom Tool** = single-app logic · **MCP Server** = shared external I/O (`stdio` local, **Streamable HTTP + OAuth 2.1 + `Origin` check** remote).
-- 💻 **Claude Code Precedence:** Enterprise Managed Policy > CLI Flags > `.claude/settings.local.json` > `.claude/settings.json` & `./CLAUDE.md` > `~/.claude/settings.json` & `~/.claude/CLAUDE.md` (**deny always wins**).
-- ⚙️ **Modes & Extensions:** **`dontAsk`** (CI allowlist) vs. **`bypassPermissions`** (sandbox only); **`/clear`** (new task) vs. **`/compact`** (same task); **`.claude/rules/*.md`** (`paths:` globs); **`SKILL.md` (`context: fork`)**; **`.mcp.json`** (`${ENV_VAR}`) vs. **`~/.claude.json`** (personal).
+- 🧭 **Mechanism Selection:** **Skill** (`SKILL.md`) = portable playbook (no external I/O) · **Built-in Tool** = vendor standard · **Custom Tool** = single-app logic · **MCP Server** = shared external I/O (`stdio` local, **Streamable HTTP + OAuth 2.1 (`RFC 9728` / `8707` / `9207`) + `Origin` check** remote).
+- 💻 **Claude Code Surfaces & Precedence:** **5 surfaces** (`CLI`, `desktop`, `IDE`, `web`, `mobile`). Precedence: Enterprise Managed Policy > CLI Flags > `.claude/settings.local.json` > `.claude/settings.json` & `./CLAUDE.md` > `~/.claude/settings.json` & `~/.claude/CLAUDE.md` (**`settings.json` strict override, deny always wins; `CLAUDE.md` concatenates all levels**).
+- ⚙️ **Modes & Extensions:** **`dontAsk`** (CI allowlist) vs. **`bypassPermissions`** (sandbox only); **`--allowedTools`** (auto-approve) vs. **`--tools`** (restrict built-ins); **`/clear`** (new task) vs. **`/compact`** (same task); **`.claude/rules/*.md`** (`paths:` globs); **`SKILL.md` (`context: fork`)**; **`.mcp.json`** (`${ENV_VAR}`) vs. **`~/.claude.json`** (personal).
 
 ---
 

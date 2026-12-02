@@ -6,12 +6,12 @@
 
 ## 1. Exam Scope & Objective Coverage Map
 
-Domain 3 accounts for **8% of scored items** (~5 of 60 scored questions on `CCDV-F v1.1`). Although it is one of the smaller domains by weight, its questions are highly concrete: you must know the exact four-tier precedence hierarchy for `settings.json` and `CLAUDE.md`, all six permission modes, headless Continuous Integration (`CI`) flags, and how to choose among a Hook, Skill, Rules file, Subagent, Slash Command, and Plugin.
+Domain 3 accounts for **8% of scored items** (~5 of 60 scored questions on Claude Certified Developer — Foundations (`CCDV-F v1.1`)). Although it is one of the smaller domains by weight, its questions are highly concrete: you must know the 4 persistent configuration scopes plus CLI session flags (5 runtime layers with `deny` always winning) for `settings.json` versus directory-walk concatenation for `CLAUDE.md`, all six permission modes, headless Continuous Integration (`CI`) flags, and how to choose among a Hook, Skill, Rules file, Subagent, Slash Command, and Plugin.
 
 | `v1.1` Named Skill | Study Guide Section | Scenario Bank (`Scenarios.md`) | Artifact Diagnostics (`Diagnostics.md`) | Question Bank (`Questions.md`) |
 |---|---|---|---|---|
-| **1. Claude Code Operation** | [Section 3](#3-core-mental-model), [Section 4.1](#41-claude-code-operation), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [`S10`](../Scenario-Bank/Scenarios.md#s10--enterprise-policy-vs-developer-override-d31-precedence--permission-modes) | [`AD06`](../Artifact-Diagnostics/Diagnostics.md#ad06--claude-code-ci-job-hangs-waiting-for-approval-d31-d32-d83) | `Q12`, `Q13` |
-| **2. Claude Code Customization and Extension** | [Section 4.2](#42-claude-code-customization-and-extension), [Section 5](#5-progressive-worked-examples-cli-json--python-312), [Section 7](#7-failure-modes--troubleshooting) | [`S11`](../Scenario-Bank/Scenarios.md#s11--packaging-team-migration-workflow-d32-extension-mechanism-selection) | [`AD06`](../Artifact-Diagnostics/Diagnostics.md#ad06--claude-code-ci-job-hangs-waiting-for-approval-d31-d32-d83) | `Q14` |
+| **1. Claude Code Operation** | [Section 3](#3-core-mental-model), [Section 4.1](#41-claude-code-operation), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [`S10`](../Scenario-Bank/Scenarios.md#s10--enterprise-policy-vs-developer-override-d31-precedence--permission-modes) | [`AD06`](../Artifact-Diagnostics/Diagnostics.md#ad06--claude-code-ci-job-hangs-waiting-for-approval-d31-d32-d83) | [`Q12`](../Question-Bank/Questions.md#q12--d31), [`Q13`](../Question-Bank/Questions.md#q13--d31) |
+| **2. Claude Code Customization and Extension** | [Section 4.2](#42-claude-code-customization-and-extension), [Section 5](#5-progressive-worked-examples-cli-json--python-312), [Section 7](#7-failure-modes--troubleshooting) | [`S11`](../Scenario-Bank/Scenarios.md#s11--packaging-team-migration-workflow-d32-extension-mechanism-selection) | [`AD06`](../Artifact-Diagnostics/Diagnostics.md#ad06--claude-code-ci-job-hangs-waiting-for-approval-d31-d32-d83) | [`Q14`](../Question-Bank/Questions.md#q14--d32) |
 
 ---
 
@@ -24,6 +24,23 @@ Before studying Domain 3, make sure you are comfortable with:
 - **JavaScript Object Notation (`JSON`) and YAML Ain't Markup Language (`YAML`) frontmatter:** Reading `settings.json`, `.mcp.json`, and Markdown files with `---` YAML headers (`SKILL.md`, `.claude/rules/*.md`).
 - **Basic shell exit codes:** Knowing that exit code `0` signals success while non-zero exit codes (specifically exit code `2` in Claude Code hooks) signal a deterministic block.
 
+### Architect Foundations Knowledge That Transfers
+
+If you already hold or studied **Claude Certified Architect Foundations (`CCAO-F`)**, Domain 3 has **high transfer**. You already understand why teams separate shared repository standards from personal preferences, why agentic coding workflows benefit from read-only planning before editing, and why isolated subagents prevent noisy tool output from polluting the main context window.
+
+### Developer-Specific Knowledge Gaps
+
+Where `CCDV-F` goes deeper than architectural concepts is **exact operational precedence, CLI flags, and deterministic enforcement**:
+
+1. **Exact 5-Layer Precedence & Deny-Wins:** Knowing the strict order—**Enterprise Managed Policy** > **CLI Session Flags** > **Local Project Overrides** (`.claude/settings.local.json`) > **Shared Project Config** (`.claude/settings.json`) > **User Global Config** (`~/.claude/settings.json`)—and that an explicit `deny` in a higher tier can never be overridden by a lower-tier `allow`.
+2. **All 6 Permission Modes (`dontAsk` vs. `bypassPermissions`):** Knowing when to use `default`, `acceptEdits`, `plan`, `auto`, `dontAsk` (auto-denies anything not in `allow`, safe for unattended `CI` on shared runners), and `bypassPermissions` (skips all prompts, safe only inside ephemeral isolated containers).
+3. **Exit-Code-2 Hook Blocking:** Knowing that a `PreToolUse` shell hook must exit with **code `2`** and write its reason to `stderr` to deterministically block a tool call (exit code `1` does not block).
+4. **Headless `CI` (`-p`) & Streaming Flags:** Knowing that `-p` (`--print`) runs non-interactively, `--allowedTools` auto-approves tools while `--tools` restricts which tools exist, and `--output-format stream-json` requires `--verbose` when paired with `-p`.
+5. **Path-Scoped Rules & Forked Skills:** Using `.claude/rules/*.md` with `paths:` YAML globs for conditional rule loading, and `SKILL.md` with `context: fork` to isolate verbose multi-step workflows.
+6. **`.mcp.json` vs. `~/.claude.json`:** Using `${ENV_VAR}` placeholders in team-committed `.mcp.json`, while keeping personal auth state and user/local Model Context Protocol (`MCP`) servers in `~/.claude.json` (distinct from `~/.claude/settings.json`).
+
+With these foundational prerequisites and exam gaps in mind, let's build the mental model for how Claude Code separates advisory memory from deterministic settings across its configuration layers.
+
 ---
 
 ## 3. Core Mental Model
@@ -32,7 +49,7 @@ Claude Code is Anthropic's agentic coding harness operating across **five surfac
 
 Because multiple developers, local preferences, and corporate security teams share the same repository, configuration conflicts are inevitable. Claude Code separates **advisory memory** (`CLAUDE.md` and `.claude/rules/*.md`, which are loaded into the model's context window) from **machine-enforced configuration** (`settings.json`, which the harness enforces deterministically in code).
 
-For **enforced settings**, Claude Code resolves conflicts through a **strict precedence hierarchy** (Enterprise Managed Policy at the top, User Global Config at the bottom, with single-session `CLI` flags sitting between Managed Policy and Local Project Overrides) combined with a **deny-wins** rule: an explicit `deny` in a higher tier can never be weakened by an `allow` in a lower tier. For **advisory memory**, `CLAUDE.md` files from broader scopes to narrower scopes are concatenated together into context, with more specific instructions taking practical priority when guidance conflicts.
+For **enforced settings** (`settings.json`), Claude Code resolves conflicts across **4 persistent configuration scopes plus CLI session flags (5 runtime layers)** using strict programmatic precedence—Enterprise Managed Policy at the top, User Global Config at the bottom, and single-session `CLI` flags sitting between Managed Policy and Local Project Overrides—combined with a **deny-wins** rule where an explicit `deny` in a higher tier can never be weakened by an `allow` in a lower tier. By contrast, **advisory memory** (`CLAUDE.md`) uses **directory-walk concatenation** (from broadest scope to narrowest scope, with subdirectory `CLAUDE.md` files loaded on demand and soft recency weighting) rather than a hard programmatic override.
 
 ```mermaid
 ---
@@ -43,22 +60,22 @@ config:
     padding: 16
 ---
 flowchart TD
-    ENT["1. Enterprise Policy\n(managed-settings.json &\nManaged CLAUDE.md - Highest)"] --> CLI["2. CLI Session Flags\n(--settings, --permission-mode\nSingle-Session Override)"]
-    CLI --> LOCAL["3. Local Project Overrides\n(.claude/settings.local.json\n& CLAUDE.local.md - Gitignored)"]
-    LOCAL --> PROJ["4. Shared Project Config\n(.claude/settings.json,\n./CLAUDE.md, .claude/CLAUDE.md)"]
-    PROJ --> USER["5. User Global Config\n(~/.claude/settings.json &\n~/.claude/CLAUDE.md - Lowest)"]
+    ENT["1. Enterprise Policy\n(managed-settings.json)\nHighest Precedence"] --> CLI["2. CLI Session Flags\n(--settings,\n--permission-mode)\nRuntime Override"]
+    CLI --> LOCAL["3. Local Overrides\n(.claude/\nsettings.local.json)"]
+    LOCAL --> PROJ["4. Shared Project\n(.claude/settings.json)"]
+    PROJ --> USER["5. User Global\n(~/.claude/\nsettings.json)\nLowest (deny wins)"]
 ```
 
 ### Configuration Files & Paths Inventory
 
-In total, Claude Code uses **four configuration scopes** across **five file families**: (1) `CLAUDE.md` memory files, (2) `.claude/rules/*.md` modular rules, (3) `settings.json` / `managed-settings.json` enforced settings, (4) `MCP` configuration (`.mcp.json` / `~/.claude.json`), and (5) extension directories (`skills/`, `agents/`, `commands/`, and `.claude-plugin/plugin.json`).
+In total, Claude Code uses **four persistent configuration scopes** (plus single-session `CLI` flags for **five runtime layers** on `settings.json`) across **five file families**: (1) `CLAUDE.md` memory files, (2) `.claude/rules/*.md` modular rules, (3) `settings.json` / `managed-settings.json` enforced settings, (4) `MCP` configuration (`.mcp.json` / `~/.claude.json`), and (5) extension directories (`skills/`, `agents/`, `commands/`, and `.claude-plugin/plugin.json`).
 
 | File / Directory | Scope | Exact Path(s) | Git Status | Purpose |
 |---|---|---|---|---|
-| **Managed `CLAUDE.md`** | Organization | **macOS:** `/Library/Application Support/ClaudeCode/CLAUDE.md`<br/>**Linux / WSL:** `/etc/claude-code/CLAUDE.md`<br/>**Windows:** `C:\Program Files\ClaudeCode\CLAUDE.md` | System-managed | Org-wide engineering standards and compliance instructions. |
-| **Managed Settings** | Organization | **macOS:** `/Library/Application Support/ClaudeCode/managed-settings.json`<br/>**Linux / WSL:** `/etc/claude-code/managed-settings.json`<br/>**Windows:** `C:\Program Files\ClaudeCode\managed-settings.json`<br/>*(Also supports `managed-settings.d/*.json` drop-ins and OS MDM/Registry)* | System-managed | Non-overridable security `deny` rules, allowed `MCP` servers, and org policies. |
+| **Managed `CLAUDE.md`** | Organization | **macOS:** `/Library/Application Support/ClaudeCode/CLAUDE.md`<br/>**Linux / Windows Subsystem for Linux (`WSL`):** `/etc/claude-code/CLAUDE.md`<br/>**Windows:** `C:\Program Files\ClaudeCode\CLAUDE.md` | System-managed | Org-wide engineering standards and compliance instructions. |
+| **Managed Settings** | Organization | **macOS:** `/Library/Application Support/ClaudeCode/managed-settings.json`<br/>**Linux / `WSL`:** `/etc/claude-code/managed-settings.json`<br/>**Windows:** `C:\Program Files\ClaudeCode\managed-settings.json`<br/>*(Also supports `managed-settings.d/*.json` drop-ins and OS Mobile Device Management (`MDM`)/Registry)* | System-managed | Non-overridable security `deny` rules, allowed `MCP` servers, and org policies. |
 | **Local Project Settings** | Repo (Personal) | `./.claude/settings.local.json` | Gitignored | Your private per-repo permissions, local paths, and experimental hooks. |
-| **Local Project Memory** | Repo (Personal) | `./CLAUDE.local.md` | Gitignored | Your personal per-repo notes (local DB URLs, personal sandbox workflows). |
+| **Local Project Memory** | Repo (Personal) | `./CLAUDE.local.md` | Gitignored | Your personal per-repo notes (local database (`DB`) URLs, personal sandbox workflows). |
 | **Shared Project Settings** | Repo (Team) | `./.claude/settings.json` | Committed | Team-shared `allow`/`deny` permissions, hooks, and project environment variables. |
 | **Shared Project Memory** | Repo (Team) | `./CLAUDE.md` **or** `./.claude/CLAUDE.md`<br/>*(plus subdirectory `CLAUDE.md` files loaded on demand)* | Committed | Repo-wide build/test commands, architecture invariants, and conventions. |
 | **Project `MCP` Config** | Repo (Team) | `./.mcp.json` | Committed | Project-shared `MCP` server definitions for all developers and `CI` runners. |
@@ -95,6 +112,8 @@ Knowing all the paths is only half the battle; on the exam and in production, yo
 
 ## 4. Concepts & Technical Deep Dives
 
+Now that you know where configuration files live and how precedence resolves conflicts, let's examine how Claude Code operates at runtime—from session commands and permission modes to its six customization and extension mechanisms.
+
 ### 4.1 Claude Code Operation
 
 #### Memory Hygiene & Session Commands
@@ -105,16 +124,21 @@ Because `./CLAUDE.md` is loaded into **every** session's context window, keep it
 | `/init` | Bootstraps a starter `./CLAUDE.md` by inspecting the repository's build, test, and lint setup. |
 | `/clear` | Wipes conversation history when switching to an **unrelated** task so stale debugging context does not bias the next task. |
 | `/compact` | Summarizes older turns in place to free context window space while continuing the **same** long task. |
-| `/permissions` & `/mcp` | Inspects or updates active tool permissions and connected Model Context Protocol (`MCP`) servers mid-session. |
+| `/permissions`, `/mcp`, `/context`, `/cost`, & `/model` | Inspects or updates active tool permissions, connected `MCP` servers, context-window usage, session cost, or the active Claude model mid-session. |
 | `--continue` (`-c`) / `--resume` (`-r`) | Resumes the most recent session in the current directory (`--continue`) or lets you pick/specify a prior session ID (`--resume`). |
 | `--worktree` (`-w`) | Spins up an isolated Git worktree so parallel Claude Code sessions can edit and test branches without file collisions. |
-| `-p` (`--print`) | Runs **headless / non-interactive mode** for `CI` scripts (for example, `claude -p "Review diff" --output-format json`). |
+| `-p` (`--print`) | Runs **headless / non-interactive mode** for Continuous Integration (`CI`) scripts (for example, `claude -p "Review diff" --output-format json`). |
+| `--bare`, `--max-turns`, & `--max-budget-usd` | Hardens unattended `CI` runs: `--bare` skips local hooks, skills, plugins, and `CLAUDE.md` for reproducible execution; `--max-turns` and `--max-budget-usd` cap agent loops and spend. |
+| `--allowedTools` | Auto-approves matching tool patterns for the session without prompting (e.g., `--allowedTools "Read,Bash(python -m unittest *)"`). |
+| `--tools` | Restricts which built-in tools exist in the session at all (e.g., `--tools "Read,Grep,Glob"` disables `Edit` and `Bash`). |
 | `--output-format stream-json --verbose` | Emits Newline-Delimited JSON (`NDJSON`) streaming events for automated dashboards and log parsers (`--verbose` is required whenever `stream-json` is paired with `-p`). |
 
 #### Plan Mode and Just-In-Time Navigation (Safe Refactoring Workflow)
 When you ask Claude Code to refactor an unfamiliar codebase, jumping straight into file edits risks breaking callers you have not seen yet. Instead, start in **`plan` mode** (read-only exploration), where Claude Code uses fast search tools such as `grep` and `glob` to retrieve relevant files just in time—without needing a heavy pre-indexed code tree—and presents a step-by-step change plan for your approval before switching to `acceptEdits`.
 
 #### All Six Permission Modes
+
+You can set the active permission mode at startup with `--permission-mode <mode>`, persist a team or personal default via `permissions.defaultMode` in `settings.json`, or cycle modes interactively with `Shift+Tab`. Note an important security boundary: **`permissions.defaultMode: "auto"` and `"bypassPermissions"` are ignored in project or local `.claude/settings.json` / `.claude/settings.local.json`** and must be configured at the user or managed-policy level so a cloned repository cannot silently escalate its own permissions. Notice also the distinction between `auto` and `dontAsk`: `auto` delegates approval to a background classifier that evaluates action risk, whereas `dontAsk` uses zero classifier judgment and strictly denies every tool call not already on your explicit `allow` list.
 
 | Mode | Behavior | Safe Production / `CI` Use Case |
 |---|---|---|
@@ -125,6 +149,20 @@ When you ask Claude Code to refactor an unfamiliar codebase, jumping straight in
 | `dontAsk` | Auto-denies any tool call not already pre-approved in `allow` rules (never prompts). | Unattended `CI` automation where only explicitly allowlisted tools may run. |
 | `bypassPermissions` | Skips all permission prompts (`--dangerously-skip-permissions`). | **Only** inside ephemeral, isolated containers or sandboxed `CI` runners. |
 
+#### Surface-Specific Behavior (CLI, Desktop, IDE, Web, Mobile)
+
+While all five Claude Code surfaces share your repository's `CLAUDE.md`, `.claude/rules/*.md`, `.claude/settings.json`, and `.mcp.json` files, they differ in how sessions are hosted, how approvals are presented, and how background worktrees behave:
+
+| Surface | Where Configs Live | Approval User Experience (`UX`) | Background & Worktree Behavior |
+|---|---|---|---|
+| **CLI (`claude`)** | Local repo (`.claude/`) + user (`~/.claude/`, `~/.claude.json`) + OS managed paths. | Terminal inline prompts, `--permission-mode` flags, or `dontAsk` in `-p` headless mode. | Supports `--worktree` (`-w`) for isolated local Git worktrees and `--continue`/`--resume`. |
+| **Desktop App** | Reads the same local repo and user `~/.claude/` configs for local workspaces. | Native desktop diff-review cards and permission dialogs. | Supports running parallel local sessions in isolated Git worktrees and managing background tasks from a unified sidebar. |
+| **IDE (VS Code / JetBrains)** | Reads workspace `.claude/` and user `~/.claude/` configs inside the opened project. | Inline editor diff hunks, accept/reject gutter controls, and IDE permission prompts. | Shares workspace state with open editor tabs and diagnostics; can hand off or resume terminal sessions. |
+| **Web (`claude.ai/code`)** | Reads committed repo files (`CLAUDE.md`, `.claude/`, `.mcp.json`) from the connected remote repository; local gitignored files (`CLAUDE.local.md`, `settings.local.json`) are not present. | Web UI permission prompts and pull-request diff previews. | Executes in Anthropic-hosted cloud sandboxes/containers on remote branches, making background tasks independent of your laptop remaining online. |
+| **Mobile (iOS / Android)** | Connects to cloud-hosted sessions backed by the remote repository's committed `.claude/` config. | Mobile push/in-app approval cards for reviewing diffs and resuming cloud tasks. | Primarily used to kick off, monitor, and approve remote background sessions on the go rather than managing local worktrees. |
+
+*Reference: [Claude Code Official Documentation](https://code.claude.com/docs/en/).*
+
 ---
 
 ### 4.2 Claude Code Customization and Extension
@@ -133,12 +171,21 @@ Choosing the wrong extension mechanism wastes context tokens or fails to enforce
 
 | Mechanism | File / Manifest Location | Trigger & Context Behavior | Best Fit |
 |---|---|---|---|
-| **Skill** | `SKILL.md` (`YAML` frontmatter + instructions + optional `scripts/`/`references/`) | **Lazy-loaded:** only metadata loads at startup; full instructions load when relevant or invoked. | Portable, multi-step domain workflows or team runbooks shared across repos. |
+| **Skill** | `SKILL.md` (`YAML` frontmatter + instructions + optional `scripts/`/`references/`) | **Lazy-loaded:** only metadata loads at startup; full instructions load when relevant or invoked. Add `context: fork` to run in an isolated subagent context. | Portable, multi-step domain workflows or team runbooks shared across repos. |
 | **Plugin** | `.claude-plugin/plugin.json` bundling skills, hooks, commands, agents, and `.mcp.json` | Versioned package installed across teams or marketplaces. | One-command distribution of a complete team toolkit across many repos. |
 | **Rules File** | `.claude/rules/*.md` (supports `YAML` `paths:` globs) | Automatically loaded **only** when matching file paths are touched (or always if no `paths:` filter). | Path-scoped coding conventions (e.g., `paths: ["src/api/**/*.py"]`). |
-| **Hook** | `.claude/settings.json` (`PreToolUse`, `PostToolUse`, `Stop`, `StopFailure`, `UserPromptSubmit`, `SessionStart`, `SessionEnd`, `PermissionRequest`, `PermissionDenied`, `Setup`, `PreSkillShellCommand`) | Deterministic execution via shell command, HTTP endpoint, `MCP` tool, or prompt/subagent evaluator; **exit code `2`** + `stderr` blocks the tool call. | Mandatory guardrails (block `git push --force`, auto-run formatter after edits). |
+| **Hook** | `.claude/settings.json` (`PreToolUse`, `PostToolUse`, `Stop`, `StopFailure`, `UserPromptSubmit`, `SessionStart`, `SessionEnd`, `PermissionRequest`, `PermissionDenied`, `Setup`, `PreSkillShellCommand`) | Deterministic execution via shell command, Hypertext Transfer Protocol (`HTTP`) endpoint, `MCP` tool, or prompt/subagent evaluator; **exit code `2`** + `stderr` blocks the tool call. | Mandatory guardrails (block `git push --force`, auto-run formatter after edits). |
 | **Subagent** | `.claude/agents/*.md` (`YAML` frontmatter: `tools`, `model`, `permissionMode`) | Runs in an isolated context window with restricted tools; returns a concise summary to parent. | Noisy codebase search, security audit, or parallel review without context bloat. |
 | **Slash Command** | `.claude/commands/*.md` | Explicit `/command` invocation by the developer (supports `$ARGUMENTS`). | Repeatable user-triggered prompt shortcuts (e.g., `/release-notes`). |
+
+Three extension nuances appear frequently on the exam:
+- **Forked Skills (`context: fork`):** By default, a `SKILL.md` runs in your active conversation context. Adding `context: fork` to its YAML frontmatter executes the skill inside an isolated subagent context so noisy intermediate steps never bloat your main thread.
+- **Subagent Context Isolation (`.claude/agents/*.md`):** Subagents start with a fresh context window, obey their own `tools`, `model`, and `permissionMode` frontmatter, and return only a concise final summary to the parent agent—ideal for read-only security audits or broad repository searches.
+- **Slash Commands with `$ARGUMENTS` (`.claude/commands/*.md`):** Unlike Skills (which Claude can auto-trigger when relevant), Slash Commands are explicitly invoked by the developer (such as `/release-notes v2.4.0`), substituting everything typed after the command name into `$ARGUMENTS`.
+
+*Reference: [Claude Code Official Documentation](https://code.claude.com/docs/en/).*
+
+With the six extension mechanisms clear, let's put them into practice with minimal and production-ready configuration examples you can test immediately.
 
 ---
 
@@ -180,6 +227,15 @@ For real-time `NDJSON` streaming in a `CI` dashboard, remember `--verbose`:
 claude -p "Run unit tests and summarize failures." \
   --permission-mode dontAsk \
   --output-format stream-json --verbose
+```
+
+To lock down both **which tools exist** (`--tools`) and **which commands auto-approve without prompting** (`--allowedTools`) in a `CI` run:
+
+```bash
+claude -p "Inspect failing tests and summarize root causes." \
+  --tools "Read,Grep,Glob,Bash" \
+  --allowedTools "Read,Grep,Glob,Bash(python -m unittest *)" \
+  --permission-mode dontAsk
 ```
 
 ### Example 2: Production `.claude/settings.json` (Permissions + Exit-Code-2 Hook), `.mcp.json`, `SKILL.md`, and Plugin Manifest
@@ -257,13 +313,14 @@ Commit `.mcp.json` at the repository root so every developer and `CI` runner con
 }
 ```
 
-#### 3. `SKILL.md` (Lazy-Loaded Team Workflow)
-Place reusable runbooks in `.claude/skills/db-migration/SKILL.md`:
+#### 3. `SKILL.md` (Lazy-Loaded, Forked Team Workflow)
+Place reusable runbooks in `.claude/skills/db-migration/SKILL.md` (using `context: fork` so dry-run test output stays isolated in a subagent context):
 
 ```markdown
 ---
 name: db-migration
 description: Safe schema migration workflow with dry-run validation and rollback script generation.
+context: fork
 ---
 # Database Migration Runbook
 1. Generate a reversible migration script in `migrations/`.
@@ -271,7 +328,26 @@ description: Safe schema migration workflow with dry-run validation and rollback
 3. Never run destructive `DROP TABLE` statements without an explicit human approval ticket.
 ```
 
-#### 4. `.claude-plugin/plugin.json` (Versioned Team Distribution)
+#### 4. Subagent & Slash Command (`.claude/agents/*.md` and `.claude/commands/*.md`)
+Use a Subagent for read-only, context-isolated audits, and a Slash Command for explicit developer-triggered shortcuts with `$ARGUMENTS`:
+
+```markdown
+<!-- .claude/agents/security-auditor.md -->
+---
+name: security-auditor
+description: Read-only security reviewer for diffs and dependency manifests.
+tools: Read, Grep, Glob
+permissionMode: plan
+---
+Inspect the requested files for hardcoded secrets, unsafe shell calls, and Structured Query Language (`SQL`) injection. Return a concise bulleted report with file paths and line numbers.
+```
+
+```markdown
+<!-- .claude/commands/release-notes.md -->
+Summarize all commits and pull requests since tag `$ARGUMENTS` into Added, Fixed, and Breaking Changes sections.
+```
+
+#### 5. `.claude-plugin/plugin.json` (Versioned Team Distribution)
 Bundle skills, hooks, commands, subagents, and `.mcp.json` into a single installable Plugin:
 
 ```json
@@ -286,6 +362,18 @@ Bundle skills, hooks, commands, subagents, and `.mcp.json` into a single install
 ```
 
 ✅ **Why this works:** Splitting root invariants (`CLAUDE.md`), path-scoped rules (`.claude/rules/`), lazy-loaded runbooks (`SKILL.md`), deterministic enforcement (`.claude/settings.json` hooks), and shared distribution (`.claude-plugin/plugin.json`) keeps context lean while enforcing security deterministically.
+
+> **TypeScript / Node.js Parity (`@anthropic-ai/sdk` & CI Tooling):** In polyglot or TypeScript repositories, the exact same `.claude/` configuration files, exit-code-2 hook contract (e.g., `node .claude/hooks/block_force_push.mjs` calling `process.exit(2)` after `console.error(...)`), and `claude -p ... --output-format json` flags apply unchanged; TypeScript services that also invoke the Messages API directly via `@anthropic-ai/sdk` can parse the headless JSON output alongside standard CI steps.
+
+### Hands-On Labs
+
+Complete the offline-first exercises and `unittest` checks in [`D3-Claude-Code-Practice.ipynb`](../Notebooks/D3-Claude-Code-Practice.ipynb) (runs with zero API spend):
+
+| Lab | Prerequisites | What You Will Build & Verify | Expected Outcome |
+|---|---|---|---|
+| **Lab 1: Precedence & Headless `CI` Validator** | Python 3.12+, basic CLI flags (`-p`, `--allowedTools`, `--tools`, `dontAsk`) | Merge 4-tier `settings.json` layers and validate `claude -p` command flags (`--output-format json` vs. `stream-json --verbose`). | `unittest` suite confirms Enterprise precedence wins and flags invalid headless commands. |
+| **Lab 2: Path-Scoped Rules, `SKILL.md` Fork & `.mcp.json` Audit** | YAML frontmatter (`paths:`, `context: fork`) and `${ENV_VAR}` syntax | Match `.claude/rules/sql.md` globs, validate `SKILL.md` `context: fork`, and audit `.mcp.json` for literal secrets. | `unittest` passes after replacing literal tokens with `${GITHUB_TOKEN}` and adding `context: fork`. |
+| **Lab 3: Exit-Code-2 `PreToolUse` Hook Execution** | Shell exit codes (`0` vs. `2`) and `stderr` | Execute a Python 3.12+ `PreToolUse` hook script against `git push --force` vs. `python -m unittest`. | Force-push returns exit code `2` with `stderr` block reason; safe test command returns exit code `0`. |
 
 ---
 
@@ -322,9 +410,11 @@ If a Claude Code session hangs in Continuous Integration or silently ignores a c
 |---|---|---|---|---|---|
 | `CI` job hangs indefinitely waiting for user input | Headless `-p` run defaulted to `default` or `acceptEdits` permission mode | `CI` runner logs showing a permission prompt | Unattended `CI` cannot answer interactive prompts | Pass `--permission-mode dontAsk` with an explicit `allow` list (or `bypassPermissions` only in an isolated container) | Running `claude -p "..."` without setting a non-interactive permission mode |
 | `claude -p "..." --output-format stream-json` exits with CLI error | Missing `--verbose` flag required by `stream-json` in `-p` mode | `stderr` CLI usage error | `stream-json` in headless `-p` mode requires `--verbose` | Add `--verbose` (`claude -p "..." --output-format stream-json --verbose`) or use `--output-format json` | Assuming `stream-json` works standalone with `-p` |
-| Developer's `.claude/settings.local.json` `allow` rule fails to permit `curl \| bash` | Enterprise Managed Policy contains an explicit `deny` rule | `/permissions` output and Enterprise Managed Policy config | Precedence is Enterprise > Local > Project > User, and **deny always wins** | Respect the organization-wide `deny` rule or request an Enterprise policy exception | Thinking local `.claude/settings.local.json` overrides Enterprise `deny` |
+| Developer's `.claude/settings.local.json` `allow` rule fails to permit `curl \| bash` | Enterprise Managed Policy contains an explicit `deny` rule | `/permissions` output and Enterprise Managed Policy config | Precedence is Enterprise > CLI Flags > Local > Project > User, and **deny always wins** | Respect the organization-wide `deny` rule or request an Enterprise policy exception | Thinking local `.claude/settings.local.json` overrides Enterprise `deny` |
 | Claude ignores Python style rules or wastes 5,000 tokens on React tasks | 400-line Python guide was placed in root `./CLAUDE.md` | `./CLAUDE.md` size and token usage | Root `CLAUDE.md` loads unconditionally on every session | Move Python rules to `.claude/rules/python.md` with `paths: ["**/*.py"]` | Putting language-specific guides in root `CLAUDE.md` |
 | Hook script runs, prints error, yet Claude still executes the blocked command | Hook exited with code `1` (or `0`) instead of exit code `2` | Hook script return code and `stderr` | In Claude Code, **exit code `2`** is required to block a `PreToolUse` call | Return exit code `2` and write the block reason to `stderr` | Returning exit code `1` and expecting a deterministic block |
+
+Even when you know the failure modes, exam questions often test closely paired mechanisms side by side—let's contrast the most commonly confused pairs next.
 
 ---
 
@@ -335,10 +425,11 @@ If a Claude Code session hangs in Continuous Integration or silently ignores a c
 | **`/clear`** | **`/compact`** | `/clear` wipes history for an unrelated new task; `/compact` summarizes older turns to continue the *same* task. | Look for *"switching to an unrelated task"* (`/clear`) vs. *"continuing a long debugging session"* (`/compact`). | Use `/clear` when starting a new task, and `/compact` when continuing the same long task. |
 | **`dontAsk`** | **`bypassPermissions`** | `dontAsk` auto-denies anything not in `allow` (safe allowlist); `bypassPermissions` approves everything with zero prompts. | Look for *"only pre-approved tools in CI"* (`dontAsk`) vs. *"ephemeral sandboxed container"* (`bypassPermissions`). | `dontAsk` enforces an explicit allowlist, whereas `bypassPermissions` is safe only inside an isolated sandbox. |
 | **Skill (`SKILL.md`)** | **Rules (`.claude/rules/*.md`)** | Skills are lazy-loaded domain workflows; Rules auto-load based on `paths:` file globs. | Look for *"multi-step runbook/scripts"* (Skill) vs. *"conventions when editing `src/api/**`"* (Rules). | Skills are on-demand workflows, while Rules are path-scoped conventions that load automatically. |
+| **Subagent (`.claude/agents/*.md`)** | **Skill (`SKILL.md`)** | Subagents define a dedicated isolated agent (`tools`, `model`, `permissionMode`) that returns a summary; Skills are lazy-loaded workflow instructions (which only isolate context if `context: fork` is set). | Look for *"read-only auditor with restricted `tools` and `model`"* (Subagent) vs. *"portable multi-step runbook with `scripts/`"* (Skill). | A Subagent defines an isolated persona with its own tool cap, whereas a Skill provides a portable workflow (add `context: fork` to isolate it). |
 | **`CLAUDE.md`** | **Hook (`.claude/settings.json`)** | `CLAUDE.md` is advisory prompt context; Hooks are deterministic code/commands (exit code `2` blocks). | Look for *"must never execute"* or *"mandatory enforcement"* (Hook). | `CLAUDE.md` advises the model, whereas Hooks enforce rules deterministically in code. |
-| **`~/.claude/settings.json`** | **`~/.claude.json`** | `~/.claude/settings.json` holds user global preferences, permissions, and hooks; `~/.claude.json` holds internal CLI state, auth, and user/local `MCP` servers. | Look for *"global permissions/hooks"* (`settings.json`) vs. *"user-scoped `MCP` server or auth state"* (`~/.claude.json`). | **`settings.json` = preferences; `.claude.json` = state & user `MCP`.** |
-| **`./CLAUDE.md`** | **`./CLAUDE.local.md`** | `./CLAUDE.md` is committed and shared with the team; `./CLAUDE.local.md` is gitignored for personal repo-specific notes. | Look for *"team build/test conventions"* (`CLAUDE.md`) vs. *"personal local ports or private notes"* (`CLAUDE.local.md`). | **`CLAUDE.md` = team; `CLAUDE.local.md` = personal.** |
-| **Slash Command** | **Plugin** | Slash Command (`.claude/commands/*.md`) is a single repo-local `/shortcut`; Plugin (`.claude-plugin/plugin.json`) packages skills, hooks, commands, and `.mcp.json` across repos. | Look for *"distribute across 12 team repos"* (Plugin). | **Command = one shortcut; Plugin = versioned bundle.** |
+| **`~/.claude/settings.json`** | **`~/.claude.json`** | `~/.claude/settings.json` holds user global preferences, permissions, and hooks; `~/.claude.json` holds internal CLI state, auth, and user/local `MCP` servers. | Look for *"global permissions/hooks"* (`settings.json`) vs. *"user-scoped `MCP` server or auth state"* (`~/.claude.json`). | Store user preferences and hooks in `settings.json`, and keep internal state and user-scoped `MCP` servers in `.claude.json`. |
+| **`./CLAUDE.md`** | **`./CLAUDE.local.md`** | `./CLAUDE.md` is committed and shared with the team; `./CLAUDE.local.md` is gitignored for personal repo-specific notes. | Look for *"team build/test conventions"* (`CLAUDE.md`) vs. *"personal local ports or private notes"* (`CLAUDE.local.md`). | Commit `CLAUDE.md` for the whole team, and keep personal machine-specific notes in `CLAUDE.local.md`. |
+| **Slash Command** | **Plugin** | Slash Command (`.claude/commands/*.md`) is a single repo-local `/shortcut`; Plugin (`.claude-plugin/plugin.json`) packages skills, hooks, commands, and `.mcp.json` across repos. | Look for *"distribute across 12 team repos"* (Plugin). | Use a Slash Command for a single repo-local shortcut, and use a Plugin to distribute a versioned bundle across repositories. |
 
 ---
 
@@ -346,7 +437,7 @@ If a Claude Code session hangs in Continuous Integration or silently ignores a c
 
 🧠 **Active Recall Check:** Answer these **before** checking the answer key below.
 
-1. **Flashcard 1:** List the four-tier `settings.json` / `CLAUDE.md` precedence hierarchy from highest to lowest authority.
+1. **Flashcard 1:** List the 5 runtime layers of `settings.json` precedence (4 persistent scopes + CLI flags) from highest to lowest authority, and explain how `CLAUDE.md` resolution differs.
 2. **Flashcard 2:** What exact exit code must a shell `PreToolUse` hook return in Claude Code to deterministically block a tool call, and where should it write the explanation?
 3. **Scenario Prompt:** Your `CI` pipeline runs `claude -p "Review PR" --output-format stream-json` inside a shared corporate runner that has access to internal artifact registries. Two things are wrong with this setup—what are they, and how do you fix them?
 4. **Teach-Back Prompt:** Explain in 2–3 plain sentences when to choose a `SKILL.md` Skill instead of putting instructions in root `./CLAUDE.md` or `.claude/rules/*.md`.
@@ -354,20 +445,20 @@ If a Claude Code session hangs in Continuous Integration or silently ignores a c
 
 ### Active Recall Answer Key
 
-1. **Answer 1:** **1. Enterprise Managed Policy** (highest) > **2. Local Project Overrides** (`.claude/settings.local.json`, `CLAUDE.local.md`) > **3. Shared Project Config** (`.claude/settings.json`, `./CLAUDE.md`) > **4. User Global Config** (`~/.claude/settings.json`, `~/.claude/CLAUDE.md`, lowest).
+1. **Answer 1:** For `settings.json`, the 5 runtime layers are **1. Enterprise Managed Policy** (`managed-settings.json`, highest) > **2. CLI Session Flags** (`--settings`, `--permission-mode`) > **3. Local Project Overrides** (`.claude/settings.local.json`) > **4. Shared Project Config** (`.claude/settings.json`) > **5. User Global Config** (`~/.claude/settings.json`, lowest), with **`deny` always winning**. By contrast, `CLAUDE.md` uses **directory-walk concatenation** (broadest to narrowest, with subdirectory `CLAUDE.md` files loaded on demand and soft recency weighting) rather than hard programmatic override.
 2. **Answer 2:** Return **exit code `2`** and write the rejection reason to **`stderr`**.
 3. **Answer 3:** (1) `stream-json` in `-p` mode requires **`--verbose`**; (2) an unattended `CI` job on a shared runner needs an explicit non-interactive permission mode such as **`--permission-mode dontAsk`** paired with an `allow` list in `.claude/settings.json` (so it neither hangs prompting nor runs unrestricted).
-4. **Answer 4:** `./CLAUDE.md` loads into every session unconditionally, and `.claude/rules/*.md` auto-loads whenever matching `paths:` files are touched. Use `SKILL.md` for multi-step, portable domain workflows (optionally with `scripts/` and `references/`) so only lightweight metadata loads at startup and full instructions load on demand.
+4. **Answer 4:** `./CLAUDE.md` loads into every session unconditionally, and `.claude/rules/*.md` auto-loads whenever matching `paths:` files are touched. Use `SKILL.md` for multi-step, portable domain workflows (optionally with `scripts/` and `references/`, and `context: fork` when isolation is needed) so only lightweight metadata loads at startup and full instructions load on demand.
 5. **Answer 5:** **`--worktree` (`-w`)**, which creates an isolated Git worktree for each parallel session.
 
 ---
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] ✅ **Surfaces & Precedence:** I can name all 5 surfaces (`CLI`, desktop, `IDE`, web, mobile) and the 4-tier precedence hierarchy (`Enterprise > Local > Project > User`, deny-wins). *(If missed, review [Section 3](#3-core-mental-model).)*
+- [ ] ✅ **Surfaces & Precedence:** I can name all 5 surfaces (`CLI`, desktop, `IDE`, web, mobile), the 5 runtime layers for `settings.json` (4 persistent scopes + CLI session flags: `Enterprise > CLI Flags > Local > Project > User`, `deny` always wins), and how `CLAUDE.md` directory-walk concatenation differs. *(If missed, review [Section 3](#3-core-mental-model).)*
 - [ ] ✅ **Permission Modes:** I know all 6 permission modes (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) and when `dontAsk` vs. `bypassPermissions` is safe. *(If missed, review [Section 4.1](#41-claude-code-operation).)*
-- [ ] ✅ **Headless `CI` & Sessions:** I use `-p` with `--output-format json` or `stream-json --verbose`, `/clear` vs. `/compact`, and `--worktree` for parallel branches. *(If missed, review [Section 4.1](#41-claude-code-operation) and [Section 5](#5-progressive-worked-examples-cli-json--python-312).)*
-- [ ] ✅ **Extension Selection & Authoring:** I can choose and author **Hook** (exit code `2`), **Skill** (`SKILL.md`), **Rules** (`.claude/rules/*.md` + `paths:`), **Subagent** (`.claude/agents/*.md`), **Slash Command** (`.claude/commands/*.md`), `.mcp.json`, and **Plugin** (`.claude-plugin/plugin.json`). *(If missed, review [Section 4.2](#42-claude-code-customization-and-extension) and [Section 5](#5-progressive-worked-examples-cli-json--python-312).)*
+- [ ] ✅ **Headless `CI` & Sessions:** I use `-p` with `--output-format json` or `stream-json --verbose`, `--allowedTools` vs. `--tools`, `/clear` vs. `/compact`, and `--worktree` for parallel branches. *(If missed, review [Section 4.1](#41-claude-code-operation) and [Section 5](#5-progressive-worked-examples-cli-json--python-312).)*
+- [ ] ✅ **Extension Selection & Authoring:** I can choose and author **Hook** (exit code `2`), **Skill** (`SKILL.md`, including `context: fork`), **Rules** (`.claude/rules/*.md` + `paths:`), **Subagent** (`.claude/agents/*.md`), **Slash Command** (`.claude/commands/*.md` + `$ARGUMENTS`), `.mcp.json`, and **Plugin** (`.claude-plugin/plugin.json`). *(If missed, review [Section 4.2](#42-claude-code-customization-and-extension) and [Section 5](#5-progressive-worked-examples-cli-json--python-312).)*
 
 ---
 
@@ -376,5 +467,6 @@ If a Claude Code session hangs in Continuous Integration or silently ignores a c
 *Verified against `RESEARCH/SOURCE-LEDGER.md` and `Exam-Blueprint.md` (`CCDV-F v1.1`) on `2026-12-01`.*
 
 - **Official requirement (`CCDV-F v1.1`):** Domain 3 (`8%`, ~5 scored items) covers `Claude Code Operation` and `Claude Code Customization and Extension` — [CCDV-F Exam Blueprint](../Exam-Blueprint.md).
-- **Officially documented behavior:** Settings precedence, 6 permission modes, Hooks (exit code `2`), Skills (`SKILL.md`), Rules (`.claude/rules/`), Subagents, `--worktree`, `-p` headless mode, and Plugins — [Claude Code Official Documentation](https://code.claude.com/docs/en/).
+- **Officially documented behavior:** `settings.json` precedence (4 persistent scopes + CLI session flags, `deny` wins), `CLAUDE.md` directory-walk concatenation, 6 permission modes, Hooks (exit code `2`), Skills (`SKILL.md` and `context: fork`), Rules (`.claude/rules/`), Subagents (`.claude/agents/*.md`), Slash Commands (`$ARGUMENTS`), `--worktree`, `-p` headless mode (`--allowedTools`, `--tools`), and Plugins — [Claude Code Official Documentation](https://code.claude.com/docs/en/).
+- **Official training & applied workflows:** Official Anthropic courses on Claude Code and `MCP` — [Claude Academy](https://academy.claude.com).
 - **Engineering best practice:** Keeping `./CLAUDE.md` lean, scoping language conventions with `paths:` globs, and packaging multi-repo workflows as versioned Plugins.

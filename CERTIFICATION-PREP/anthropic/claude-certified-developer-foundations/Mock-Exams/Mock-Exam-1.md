@@ -241,12 +241,12 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
   - 💡 **When to Pick Which (Exam Hint):** Choose a deterministic workflow when steps and formulas are fixed; switch to a bounded agent (`max_turns`) only when unstructured inputs require dynamic branching or clarification.
 
 - **M02: A** — **Domain 1 · Agents and Workflows (Managed vs. Self-Hosted Runtime)**
-  - ✅ **Why Correct:** Running entirely on the first-party Anthropic API with a requirement for zero-ops, Anthropic-hosted sandboxed container execution is the exact use case for Claude Managed Agents (`managed-agents-2026-04-01`).
+  - ✅ **Why Correct:** Running entirely on the first-party Anthropic API with a requirement for zero-ops, Anthropic-hosted sandboxed container execution is the exact use case for Claude Managed Agents (`managed-agents-2026-04-01`), which is available on the 1P Anthropic API (and in Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway).
   - ❌ **Why Other Options Are Incorrect:**
-    - **B:** `FastMCP` is a legacy `mcp 1.x` server class and Amazon Bedrock does not support Claude Managed Agents.
+    - **B:** `FastMCP` is a legacy `mcp 1.x` server class, and running a self-managed VPC container is not zero-ops Anthropic-hosted sandboxed execution (while Managed Agents is in Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway, a self-managed `FastMCP` container does not provide it).
     - **C:** A self-hosted `ClaudeSDKClient` loop inside AWS Lambda with no sandbox requires self-managed infrastructure and lacks Anthropic-hosted container isolation.
     - **D:** The Messages API with `thinking={"type": "adaptive"}` performs single-turn reasoning without an Anthropic-hosted sandboxed execution runtime.
-  - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents on the first-party Anthropic API for zero-ops sandboxed execution; pick a self-hosted harness (`claude-agent-sdk` or `langgraph`) when running on Bedrock, Vertex, Foundry, or inside a private VPC.
+  - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents for zero-ops sandboxed execution on the 1P Anthropic API (or in Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway); pick a self-hosted harness (`claude-agent-sdk` or `langgraph`) when running on Google Vertex AI, Microsoft Foundry, or inside an air-gapped custom VPC.
 
 - **M03: C** — **Domain 1 · Agents and Workflows (Deterministic Hooks & Safety)**
   - ✅ **Why Correct:** A `PreToolUse` hook (`on_failure="block"`) inspects tool arguments in Python code and deterministically rejects production S3 delete operations regardless of prompt injection or user persuasion.
@@ -317,7 +317,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **A:** Standard `messages.create()` with `system` and `tools` is fully supported on Microsoft Foundry.
     - **C:** `thinking={"type": "adaptive"}` is supported on compatible Claude models hosted on Foundry.
     - **D:** `tool_search` with deferred tool definitions is supported rather than returning a Foundry-specific `400` exclusion.
-  - 💡 **When to Pick Which (Exam Hint):** Check cloud parity exclusions before migrating: Foundry rejects Files API and Agent Skills (`400`), and all cloud endpoints (`Bedrock`/`Vertex`/`Foundry`) lack Managed Agents and cap inline PDFs at `32 MB` vs. `128 MB` first-party.
+  - 💡 **When to Pick Which (Exam Hint):** Check cloud parity exclusions before migrating: Foundry rejects Files API and Agent Skills (`400`); Managed Agents is available on the 1P Anthropic API and in Public Preview on Amazon Bedrock (via AgentCore Runtime/Gateway), but unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs; and all cloud endpoints (`Bedrock`/`Vertex`/`Foundry`) cap inline PDFs at `32 MB` vs. `128 MB` first-party.
 
 - **M12: B, D** — **Domain 2 · Applications and Integration (Non-Retryable `429` Spend Caps)**
   - ✅ **Why Correct:** `429 enforced_spend_limit_reached` is a hard billing cap that will not clear on backoff, so you must treat it as non-retryable and fail fast (B) while triggering an immediate ops/billing alert to investigate the spend cap (D).

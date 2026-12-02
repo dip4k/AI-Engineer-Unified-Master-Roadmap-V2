@@ -76,7 +76,7 @@
 - A. `messages.create()` with `tools` and `tool_choice={"type": "auto"}` parameters.
 - B. `thinking={"type": "adaptive"}` with `output_config={"effort": "medium"}`.
 - C. Streaming SSE responses reading `content_block_delta` and `message_stop`.
-- D. Claude Managed Agents (`managed-agents-2026-04-01`) and the Anthropic Files API.
+- D. The Anthropic Files API (`file_id` uploads) and air-gapped custom VPC Managed Agents execution.
 
 **M11 (D2).** An integration script uploads a 25-MB CSV via the first-party Anthropic Files API, then passes `file_id` across 10 analysis turns. After 30 days, a scheduled job reuses the old `file_id` and fails. What is the best practice?
 - A. Manage `file_id` lifecycle explicitly and keep source artifacts in durable storage.
@@ -306,12 +306,12 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
   - 💡 **When to Pick Which (Exam Hint):** Only treat a stream as complete when `message_stop` is received with no `error` event; retry `overloaded_error` streams with exponential backoff and jitter.
 
 - **M10: D** — **Domain 2 · Applications and Integration (Bedrock vs. First-Party Parity)**
-  - ✅ **Why Correct:** Claude Managed Agents (`managed-agents-2026-04-01`) and the Anthropic Files API work on the first-party Anthropic API (`api.anthropic.com`) but are not available on Amazon Bedrock, requiring a self-hosted harness and inline/S3 document handling.
+  - ✅ **Why Correct:** The Anthropic Files API (`file_id` uploads) and air-gapped custom VPC Managed Agents execution are not supported on Amazon Bedrock, requiring inline/S3 document handling and a self-hosted harness inside an air-gapped VPC (whereas Managed Agents is available on the 1P Anthropic API and in Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway).
   - ❌ **Why Other Options Are Incorrect:**
     - **A:** `messages.create()` with `tools` and `tool_choice="auto"` works identically on Bedrock.
     - **B:** `thinking={"type": "adaptive"}` with `output_config={"effort": "medium"}` is supported on `claude-opus-5-5` on Bedrock.
     - **C:** Streaming SSE `content_block_delta` events are supported on Bedrock.
-  - 💡 **When to Pick Which (Exam Hint):** Expect Bedrock/Vertex/Foundry to support core Messages API (`tools`, `adaptive` thinking, streaming), while Managed Agents and the Files API remain first-party exclusives.
+  - 💡 **When to Pick Which (Exam Hint):** Expect Bedrock/Vertex/Foundry to support core Messages API (`tools`, `adaptive` thinking, streaming); Managed Agents is available on the 1P Anthropic API and in Bedrock AgentCore Public Preview, but unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs, while the Files API remains a 1P-only feature.
 
 - **M11: A** — **Domain 2 · Applications and Integration (Files API Lifecycle Management)**
   - ✅ **Why Correct:** `file_id` handles in the Anthropic Files API are not permanent database storage; you must manage file lifecycle explicitly by storing source artifacts in durable object storage and re-uploading or tracking `file_id` expiration/cleanup.

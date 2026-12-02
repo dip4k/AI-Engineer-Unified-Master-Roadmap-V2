@@ -24,11 +24,11 @@
 - C. The API rejects or degrades reasoning; preserve `ThinkingBlock` signatures.
 - D. `tool_choice` switches silently from `"auto"` to `"none"` on the remaining turns.
 
-**M02 (D1).** A fintech platform runs on **Amazon Bedrock** and wants to adopt Claude Managed Agents (`managed-agents-2026-04-01`) so Anthropic hosts the execution container. What should the architect advise?
-- A. Managed Agents is first-party API only; self-host on AWS or route to `api.anthropic.com`.
-- B. Enable the `managed-agents-2026-04-01` beta header on `AnthropicBedrock()` requests.
-- C. Deploy `FastMCP` inside Bedrock Lambda to unlock Anthropic-managed container sandboxes.
-- D. Switch to `claude-haiku-4-5`, which includes native Managed Agents support on Bedrock.
+**M02 (D1).** A fintech platform runs on **Google Cloud Vertex AI** and wants to adopt Claude Managed Agents (`managed-agents-2026-04-01`) so Anthropic hosts the execution container. What should the architect advise?
+- A. Managed Agents is unavailable on Vertex AI; self-host on GCP or route to the 1P Anthropic API (or Amazon Bedrock AgentCore Public Preview).
+- B. Enable the `managed-agents-2026-04-01` beta header on `AnthropicVertex()` requests.
+- C. Deploy `FastMCP` inside Cloud Run to unlock Anthropic-managed container sandboxes.
+- D. Switch to `claude-haiku-4-5`, which includes native Managed Agents support on Vertex AI.
 
 **M03 (D1).** Your orchestrator agent delegates SQL query generation to a worker subagent and expects a strict JSON payload back. During execution, you force `tool_choice={"type": "any"}` while `thinking={"type": "adaptive"}` is enabled on `claude-opus-5-5`. What is the result?
 - A. Claude runs adaptive thinking first and then invokes the highest-scoring tool.
@@ -243,12 +243,12 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
   - 💡 **When to Pick Which (Exam Hint):** Preserve `ThinkingBlock` objects and their `signature` verbatim across every tool-use turn; only drop or compact older turns cleanly via official compaction betas.
 
 - **M02: A** — **Domain 1 · Agents and Workflows (Managed Agents Cloud Availability)**
-  - ✅ **Why Correct:** Claude Managed Agents (`managed-agents-2026-04-01`) is exclusive to the first-party Anthropic API (`api.anthropic.com`) and is unavailable on Amazon Bedrock, Vertex AI, or Microsoft Foundry, so a Bedrock-exclusive team must self-host their harness or route to the first-party API.
+  - ✅ **Why Correct:** Claude Managed Agents (`managed-agents-2026-04-01`) is available on the **1P Anthropic API** (`api.anthropic.com`) and **Amazon Bedrock (Public Preview via AgentCore)**, but unavailable on **Google Cloud Vertex AI** and **Microsoft Foundry**, so a Vertex AI-exclusive team must self-host their harness or route to a supported surface.
   - ❌ **Why Other Options Are Incorrect:**
-    - **B:** Passing the `managed-agents-2026-04-01` header on `AnthropicBedrock()` does not enable Managed Agents on Bedrock.
-    - **C:** `FastMCP` is a legacy `mcp 1.x` server library and does not unlock Managed Agents inside AWS Lambda.
-    - **D:** `claude-haiku-4-5` is a model tier, not a Bedrock Managed Agents runtime.
-  - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents only when running on the first-party Anthropic API; pick a self-hosted harness (`claude-agent-sdk` or `langgraph`) whenever Bedrock, Vertex AI, or Foundry is required.
+    - **B:** Passing the `managed-agents-2026-04-01` header on `AnthropicVertex()` does not enable Managed Agents on Vertex AI.
+    - **C:** `FastMCP` is a legacy `mcp 1.x` server library and does not unlock Managed Agents inside Cloud Run.
+    - **D:** `claude-haiku-4-5` is a model tier, not a Vertex AI Managed Agents runtime.
+  - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents only on the **1P Anthropic API** or **Amazon Bedrock (Public Preview via AgentCore)**; pick a self-hosted harness (`claude-agent-sdk` or `langgraph`) whenever **Vertex AI** or **Microsoft Foundry** is required.
 
 - **M03: D** — **Domain 1 · Agents and Workflows (`tool_choice` with Thinking)**
   - ✅ **Why Correct:** The Messages API returns HTTP `400` when `tool_choice` `"any"` or `"tool"` is combined with extended or adaptive thinking, because only `"auto"` and `"none"` are supported with thinking enabled.
@@ -311,7 +311,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **B:** Standard multi-turn `messages.create()` with `system` prompts is supported on Microsoft Foundry.
     - **C:** `thinking={"type": "adaptive"}` is supported on `claude-sonnet-5-5` on Foundry.
     - **D:** Streaming SSE (`stream=True`) is fully supported on Microsoft Foundry.
-  - 💡 **When to Pick Which (Exam Hint):** Before migrating to Foundry, audit for Files API and Agent Skills (`400` exclusions) as well as Managed Agents unavailability and the `32 MB` inline PDF cap.
+  - 💡 **When to Pick Which (Exam Hint):** Before migrating to Foundry, audit for Files API and Agent Skills (`400` exclusions) as well as Managed Agents unavailability (available on the 1P Anthropic API and Amazon Bedrock AgentCore Public Preview, but unavailable on Vertex AI and Microsoft Foundry) and the `32 MB` inline PDF cap.
 
 - **M11: A, C** — **Domain 2 · Applications and Integration (Surface Boundaries & `strict: true` Schema)**
   - ✅ **Why Correct:** `claude.ai` injects its own surface-level system instructions and formatting whereas bare API calls only see what your app sends (A), and `strict: true` enforces a constrained JSON Schema subset that rejects unsupported validation keywords such as `minimum`/`maximum` (C).

@@ -72,5 +72,6 @@ flowchart TD
 
 ### Runnable Python 3.12+ Diagnostics & Practice Notebooks
 - 📓 [Notebooks/README.md](./Notebooks/README.md) — 8 domain-aligned Jupyter practice notebooks (`D1`–`D8`) with GitHub rendering, exam-term highlights, Offline Simulation Mode, and reloadable `.env` Live API Mode.
+- 🏗️ [Capstone/README.md](./Capstone/README.md) — Integrated 8-domain **Enterprise AI Document and Workflow Assistant** (`assistant.py`, `mcp_docs_server.py`, and 7 `unittest` verification cases in `test_capstone.py`).
 - 🧩 [cert_diagnostics.py](./cert_diagnostics.py) — Stdlib diagnostic tools for SSE stream parsing, layered cache-breakpoint validation, capability mechanism selection, adaptive thinking/prefill guards, and mock exam scoring.
 - 🧪 [tests/test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) — 13 `unittest` verification cases (`python -m unittest discover -s tests -t . -v`).

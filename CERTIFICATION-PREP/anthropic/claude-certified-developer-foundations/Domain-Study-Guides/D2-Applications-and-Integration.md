@@ -1,12 +1,12 @@
 # 🌐 Domain 2: Applications and Integration (`20%`)
 
-🎯 **Blueprint Target:** ~12 of 60 scored items (highest-weighted domain) · 🔑 **Named Skills (`v1.1`):** `Messages API Mechanics`, `Application Boundary and Surface Behavior`, `Configuration and SDLC Integration`, `Integration Resilience` · 📚 **Core Modules:** [M01](../../../../01-LLM-FOUNDATIONS/README.md), [M05](../../../../05-TOOLS-API-AND-MCP/README.md), [M09](../../../../09-OBSERVABILITY-AND-SRE/README.md), [M12](../../../../12-CODING-AGENTS-AND-AI-SDLC/README.md), [M13](../../../../13-MULTIMODAL-AI/README.md)
+🎯 **Blueprint Target:** ~12 of 60 scored items (highest-weighted domain) · 🔑 **Named Skills (`v1.1`):** `Messages API Mechanics`, `Application Boundary and Surface Behavior`, `Configuration and SDLC Integration` (Software Development Life Cycle, `SDLC`), `Integration Resilience` · 📚 **Core Modules:** [M01](../../../../01-LLM-FOUNDATIONS/README.md), [M05](../../../../05-TOOLS-API-AND-MCP/README.md), [M09](../../../../09-OBSERVABILITY-AND-SRE/README.md), [M12](../../../../12-CODING-AGENTS-AND-AI-SDLC/README.md), [M13](../../../../13-MULTIMODAL-AI/README.md)
 
 ---
 
 ## 1. Exam Scope & Objective Coverage Map
 
-Domain 2 carries the **highest weight (`20%`)** on `CCDV-F v1.1` (~12 of 60 scored items) because production failures most often happen at the integration boundary: stopping a stream on the wrong Server-Sent Events (`SSE`) event, retrying non-retryable Hypertext Transfer Protocol (`HTTP`) `400` or spend-cap errors, overlooking cloud-provider payload caps, or assuming `claude.ai` surface behavior applies to raw Application Programming Interface (`API`) calls.
+Domain 2 carries the **highest weight (`20%`)** on Claude Certified Developer — Foundations (`CCDV-F v1.1`, ~12 of 60 scored items) because production failures most often happen at the integration boundary: stopping a stream on the wrong Server-Sent Events (`SSE`) event, retrying non-retryable Hypertext Transfer Protocol (`HTTP`) `400` or spend-cap errors, overlooking cloud-provider payload caps, or assuming `claude.ai` surface behavior applies to raw Application Programming Interface (`API`) calls.
 
 | `v1.1` Named Skill | Study Guide Section | Scenario Bank (`Scenarios.md`) | Artifact Diagnostics (`Diagnostics.md`) | Question Bank (`Questions.md`) |
 |---|---|---|---|---|
@@ -15,15 +15,37 @@ Domain 2 carries the **highest weight (`20%`)** on `CCDV-F v1.1` (~12 of 60 scor
 | **3. Configuration and SDLC Integration** | [Section 4.3](#43-configuration-and-sdlc-integration) | [`S08`](../Scenario-Bank/Scenarios.md#s08--regulated-pipeline-model-pinning--retirement-d23-sdlc--deprecations) | [`AD04`](../Artifact-Diagnostics/Diagnostics.md#ad04--mcp-client-fails-to-import--connect-d22-d23-d82) | `Q09` |
 | **4. Integration Resilience** | [Section 4.4](#44-integration-resilience-files-api--cloud-parity), [Section 7](#7-failure-modes--troubleshooting) | [`S07`](../Scenario-Bank/Scenarios.md#s07--surface-instruction-differences--cloud-parity-d22-d24), [`S09`](../Scenario-Bank/Scenarios.md#s09--retry-storm-on-400-and-429-spend-cap-d24-integration-resilience) | [`AD03`](../Artifact-Diagnostics/Diagnostics.md#ad03--streaming-ui-truncates-multi-block-responses-d21-d24), [`AD05`](../Artifact-Diagnostics/Diagnostics.md#ad05--zero-prompt-cache-reads-despite-cache_control-d24-d53) | `Q10`, `Q11` |
 
+Before diving into code-level mechanics, verify which foundational concepts transfer from architecture work and which SDK-specific details you need to practice hands-on.
+
 ---
 
-## 2. Prerequisites
+## 2. Prerequisites & Architect-to-Developer Transfer
 
 Before studying Domain 2, make sure you are comfortable with:
 
 - **HTTP status codes and exponential backoff:** Knowing why `4xx` client errors generally mean "fix your request" while `5xx` and transient `429` capacity errors benefit from jittered retries.
 - **Python `anthropic>=2.14.0` Software Development Kit (`SDK`) basics:** Installing `anthropic`, creating `Anthropic()`, and using Pydantic models for structured schema validation.
 - **JavaScript Object Notation (`JSON`) Schema fundamentals:** Understanding `type`, `properties`, `required`, and `additionalProperties: false`.
+
+### Architect Foundations Knowledge That Transfers
+
+If you have completed the Claude Certified Architect (`CCAR-P`) track or designed distributed Large Language Model (`LLM`) systems, the following architectural instincts transfer directly to `CCDV-F` Domain 2:
+
+- **Application boundaries:** Separating what belongs in your application's backend harness (`system` prompts, workspace rules, tool execution) from what the model generates.
+- **Synchronous vs. batch trade-offs:** Choosing real-time interactive APIs when sub-5-second latency or Zero Data Retention (`ZDR`) is required, versus offloading large non-urgent workloads to the Message Batches API (`50%` cost discount, `24h` window, no `ZDR`).
+- **Cloud-provider deployment topology:** Recognizing that first-party Anthropic API, Amazon Bedrock, Google Vertex AI, and Microsoft Foundry differ in payload caps and feature support.
+
+### Developer-Specific Knowledge Gaps
+
+Unlike architecture-level exams, `CCDV-F` Domain 2 tests exact **code-level API and SDK mechanics** that require hands-on developer preparation:
+
+- **Messages API lifecycle & headers:** Constructing valid `POST /v1/messages` payloads with `x-api-key`, `anthropic-version: 2023-06-01`, and `anthropic-beta` headers, and knowing there is no automatic `Idempotency-Key` on `/v1/messages`.
+- **`AsyncAnthropic` async streaming:** Implementing `async with client.messages.stream(...)` without blocking an async event loop, and distinguishing `content_block_stop` from `message_stop` while reading `message_delta.delta.stop_reason`.
+- **`response.usage` token accounting:** Tracking `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, and `cache_read_input_tokens` accurately across non-cached and cached turns.
+- **Error-body classification:** Differentiating transient `429 rate_limit_error` (retry with jittered backoff) from hard `429 enforced_spend_limit_reached` (halt and alert immediately), as well as `400` incompatibilities (`budget_tokens` on `4.7+`/`5.x`, assistant prefill on `4.6+`).
+- **Files API & cloud parity:** Using `files-api-2025-04-14` on the first-party API while avoiding `400` failures on Microsoft Foundry or `32 MB` payload rejections on Bedrock and Vertex AI.
+
+With those prerequisites in place, let us anchor your intuition around the single mental model that governs every Messages API call.
 
 ---
 
@@ -53,33 +75,66 @@ sequenceDiagram
     API-->>App: "message_stop (Terminal Event)"
 ```
 
+Now that the core streaming and turn-taking mental model is clear, let us examine the exact headers, payload rules, schemas, and cloud boundaries you must implement in production.
+
 ---
 
 ## 4. Concepts & Technical Deep Dives
 
 ### 4.1 Messages API Mechanics
 
+#### Client-Server Architecture & API Authentication Headers
+Every Messages API call follows a standard client-server HTTPS boundary (`POST /v1/messages`) where your **server-side backend** holds credentials and constructs requests:
+
+- **`x-api-key`:** Authenticates your organization/workspace. Always store it in a server-side secrets manager or environment variable—never embed it in browser JavaScript, mobile apps, or Git repositories.
+- **`anthropic-version: 2023-06-01`:** Required protocol version header sent automatically by the official Python and TypeScript SDKs (and required explicitly when using raw `curl` or `httpx`).
+- **`anthropic-beta`:** Comma-separated opt-in header for beta capabilities (for example, `files-api-2025-04-14` for the Files API or `context-management-2025-06-27` for context editing).
+- **No `Idempotency-Key` on `/v1/messages`:** The official Python SDK (`anthropic>=2.14.0`) does **not** attach an `Idempotency-Key` header on `/v1/messages`. Applications must handle deduplication at the business-logic layer if a timeout leaves request state ambiguous. ([Streaming Messages](https://platform.claude.com/docs/en/build-with-claude/streaming))
+
 #### Message Structure & Tool-Use Turn Rules
+Because `POST /v1/messages` is completely stateless, Anthropic's servers do not remember what you or Claude said two seconds ago. Your application must store the conversation locally and resend the entire `messages` history on every turn, keeping `user` and `assistant` roles strictly alternating.
+
 - **Stateless `messages` array:** Every request carries a top-level `system` prompt (optional), `messages` (strictly alternating `user` -> `assistant` -> `user`), and execution parameters (`max_tokens`, `thinking`, `output_config`, `cache_control`).
 - **Assistant prefill removal (`4.6+`):** Sending a trailing `assistant` message to "prefill" the start of Claude's reply returns **HTTP `400`** on Claude `4.6+` and `5.x`. Use `output_config={"format": ...}` or explicit `system` instructions instead.
-- **Adaptive thinking (`4.7+` / `5.x`):** Claude `4.7+` and `5.x` reject legacy `thinking={"type": "enabled", "budget_tokens": ...}` with **HTTP `400`**. Use `thinking={"type": "adaptive"}` paired with `output_config={"effort": "low" | "medium" | "high" | "max"}`.
+- **Adaptive thinking (`4.7+` / `5.x`):** Claude `4.7+` and `5.x` reject legacy `thinking={"type": "enabled", "budget_tokens": ...}` with **HTTP `400`**. Use `thinking={"type": "adaptive"}` paired with `output_config={"effort": "low" | "medium" | "high" | "xhigh" | "max"}`.
 - **Tool-use handshake:** When Claude returns `stop_reason == "tool_use"`, its `assistant` message contains one or more `tool_use` blocks, each with a unique `id`. Your code must execute those tools and send a **new `user` turn** whose `tool_result` blocks reference **every single `tool_use_id`** before any new `text` block. Dropping an ID or breaking `user`/`assistant` alternation triggers an immediate HTTP `400`.
 
 #### Always Inspect `stop_reason`
-Never assume a completed HTTP `200` response finished cleanly—branch on `stop_reason`:
+An HTTP `200 OK` only means the API server processed your request without a transport or validation error; it does **not** guarantee that Claude finished answering your question. The model can still stop early because it hit your token ceiling (`max_tokens`), paused to call a tool (`tool_use`), or triggered a safety refusal (`refusal`), so your code must always branch on `stop_reason`:
+
 - `end_turn`: The model completed its response naturally.
 - `max_tokens`: Output hit your `max_tokens` ceiling and was truncated mid-thought—raise `max_tokens` or paginate.
 - `tool_use`: The model paused to request one or more tool calls; execute them and append `tool_result` blocks in the next `user` turn.
+- `pause_turn`: A server-side tool loop (such as web search or code execution) paused after reaching an internal turn limit; resend the response `content` in a new `user` or `assistant` continuation turn as documented to let Claude finish.
 - `stop_sequence`: The model emitted one of your configured `stop_sequences`.
 - `refusal`: A safety classifier or policy boundary refused the request.
 
 #### Structured Outputs (`anthropic>=2.14.0`)
-- On `client.messages.create()`, pass `output_config={"format": {"type": "json_schema", "schema": ...}}` (with `strict: true`).
+Prompting alone cannot guarantee valid JSON under complex nesting, so Structured Outputs use **constrained decoding**—the sampler masks out any token that would violate your compiled JSON Schema grammar. Setting `additionalProperties: false` on every object schema prevents the model from inventing unrequested keys, ensuring deterministic downstream parsing:
+
+- On `client.messages.create()`, pass `output_config={"format": {"type": "json_schema", "schema": ...}}` (with `strict: true` / `additionalProperties: false`).
 - On `client.messages.parse()` or `client.messages.stream()`, pass `output_format=YourPydanticModel` and read `response.parsed_output`.
-- 🚨 **Verified Anthropic constraint:** `output_config={"format": ...}` is **incompatible with Citations**—combining both in the same request returns HTTP `400`.
+- 🚨 **Verified Anthropic constraint:** `output_config={"format": ...}` is **incompatible with Citations**—combining both in the same request returns HTTP `400`. ([Structured Outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs))
 
 #### Vision Sizing & Token Mechanics
-Claude processes images in **`28 x 28` pixel patches** (~1 token per patch). Images larger than **`1568px`** on the long edge (or `2576px` on `4.7+`/`5.x` high-res modes) are automatically downscaled before inference, wasting upload bandwidth without improving Optical Character Recognition (`OCR`) accuracy. Images exceeding **`8000px`** on either dimension (or `> 2000px` when sending many images in one request) are rejected with **HTTP `400`**. Pre-resize images client-side so the long edge is **`<= 1568px`** while preserving aspect ratio.
+Claude processes images in **`28 x 28` pixel patches** (~1 token per patch), governed by the token formula **`ceil(w / 28) * ceil(h / 28)`**. Images larger than **`1568px`** on the long edge (or `2576px` on `4.7+`/`5.x` high-res modes) are automatically downscaled server-side before inference, wasting upload bandwidth without improving Optical Character Recognition (`OCR`) accuracy. Images exceeding **`8000px`** on either dimension (or `> 2000px` when sending many images in one request) are rejected with **HTTP `400`**. Pre-resize images client-side so the long edge is **`<= 1568px`** while preserving aspect ratio.
+
+| Input Image | Patch Calculation (`ceil(w/28) * ceil(h/28)`) | Billed Image Tokens & Bandwidth Impact |
+|---|---|---|
+| **`4000 x 3000` raw upload** | Server auto-downscales to `1568 x 1176` (`56 * 42` patches) | **`2,352` tokens** (`~3–5 MB` wasted upload; zero `OCR` gain over pre-resized) |
+| **`1568 x 1176` pre-resized** | `ceil(1568/28) * ceil(1176/28) = 56 * 42` *(max `1568 x 1568` square = `3,136` tokens)* | **`2,352` tokens** (`~350 KB` upload; identical model detail) |
+
+```python
+image_block = {
+    "type": "image",
+    "source": {"type": "base64", "media_type": "image/jpeg", "data": b64_resized_bytes},
+}
+```
+
+#### Prompt Caching in the Messages API
+When your application repeatedly sends identical long system instructions, tool schemas, or shared policy documents, **prompt caching** lets Anthropic's servers reuse the Key-Value (`KV`) cache from prior requests instead of recomputing it, cutting input token cost by up to `90%`–`95%` and reducing Time to First Token (`TTFT`). You can enable caching in two ways:
+- **Automatic Caching:** Pass top-level `cache_control={"type": "ephemeral"}` on `client.messages.create(...)` so the API automatically places and advances a cache breakpoint on the latest cacheable block.
+- **Explicit Breakpoints:** Attach `"cache_control": {"type": "ephemeral"}` (or `{"type": "ephemeral", "ttl": "1h"}`) to specific blocks in the fixed prefix order **`Tools -> System -> Messages`** (up to `4` breakpoints). Static prefixes must meet the model's minimum token floor (for example, `512` tokens on Claude `5.5` models) or caching will not activate. *(See [D5: Cost Diagnosis and Layered Prompt Caching](./D5-Model-Selection-and-Optimization.md#43-cost-diagnosis-and-layered-prompt-caching) for full multiplier tables and break-even math.)*
 
 #### Realtime Messages API vs. Message Batches API
 
@@ -90,14 +145,30 @@ Claude processes images in **`28 x 28` pixel patches** (~1 token per patch). Ima
 | **Pricing** | Standard per-token rate. | **50% cost discount** on input and output tokens (stacks with prompt caching). |
 | **Data Retention & Zero Data Retention (`ZDR`)** | Eligible for `ZDR` agreements. | **29-day result retention**; **excluded from `ZDR`**. |
 
+```python
+batch = client.messages.batches.create(
+    requests=[{
+        "custom_id": "doc-001",
+        "params": {"model": "claude-sonnet-5-5", "max_tokens": 512, "messages": [{"role": "user", "content": "..."}]},
+    }]
+)
+```
+
+([Batch Processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing))
+
+With single-request API mechanics in place, the next question is where your application's code ends and Claude's product scaffolding begins.
+
 ---
 
 ### 4.2 Application Boundary and Surface Behavior
 
-A frequent source of production surprises is that **different Claude surfaces wrap the model in different harnesses**:
+A frequent source of production surprises is that **different Claude surfaces wrap the model in different harnesses**, and your backend owns the **application boundary** completely:
 
 - **End-User Surfaces (`claude.ai`, Claude Desktop, Claude Code):** These products automatically inject their own hidden system prompts, built-in tools, memory, citation rendering, and safety wrappers. For example, Claude Code automatically reads `CLAUDE.md` and `.claude/rules/` from your repository.
-- **Raw Messages API:** When your Python microservice calls `client.messages.create()`, **none** of that surface scaffolding exists. Your application owns the **application boundary** completely—you decide what crosses into `system`, which conversation turns stay in `messages`, how schemas are enforced, and whether workspace rules are loaded. If a prompt worked in Claude Code only because `.claude/rules/style.md` was present, it will lose that behavior in a raw API call unless your code explicitly loads and passes it.
+- **Raw Messages API & Backend Ownership:** When your Python microservice calls `client.messages.create()`, **none** of that surface scaffolding exists. Your **server-side backend** owns the application boundary: it stores `x-api-key` in a secrets manager, constructs `system` prompts, persists and trims `messages`, executes tools, and explicitly loads any workspace rules (such as `.claude/rules/style.md`) from disk or config. A browser Single-Page Application (`SPA`) or mobile client must **never** hold `x-api-key` or call `POST /v1/messages` directly—it should call your backend proxy instead.
+- **`Anthropic()` vs. `AsyncAnthropic()`:** Use synchronous `Anthropic()` in Command-Line Interface (`CLI`) scripts, batch workers, or standard threaded web handlers. In asynchronous services (`FastAPI`, `aiohttp`, or `asyncio` worker pools), always use `AsyncAnthropic()` with `await` / `async with client.messages.stream(...)` so network Input/Output (`I/O`) never blocks the event loop.
+
+Once your backend boundary is cleanly separated from client surfaces, you need to govern prompts, schemas, and model versions across environments.
 
 ---
 
@@ -105,9 +176,11 @@ A frequent source of production surprises is that **different Claude surfaces wr
 
 Treat prompts, tool schemas, and agent configs with the same rigor as application code across your Software Development Life Cycle (`SDLC`):
 
-1. **Pin exact model snapshots:** Use pinned snapshot IDs (or explicitly governed releases) in regulated or schema-sensitive pipelines rather than floating aliases, and track deprecations proactively (for example, **`claude-sonnet-4-5-20250929` retired on `2026-11-30`** and must be migrated before retirement).
-2. **Version prompts and configs in Git:** Store `CLAUDE.md`, `.claude/settings.json`, prompt templates, and tool JSON schemas alongside the Python code that calls them, and package shared team workflows as versioned Plugins with explicit dependency pins.
-3. **Gate merges in Continuous Integration (`CI`):** Run deterministic `unittest` schema/tool checks and golden regression evaluations on every Pull Request (`PR`) before promoting changes from `dev` to `staging` and `prod`.
+1. **Isolate `dev` / `staging` / `prod` Environments:** Maintain separate workspaces, API keys, and spend caps per environment so runaway `dev` tests cannot exhaust `prod` rate limits or budgets. Pin exact model snapshot IDs in `staging` and `prod` (for example, tracking retirements such as **`claude-sonnet-4-5-20250929` retired on `2026-11-30`**) rather than relying on unpinned floating aliases in schema-sensitive pipelines.
+2. **Version Prompts and Schemas in Git:** Store `CLAUDE.md`, `.claude/settings.json`, prompt templates, and tool JSON schemas alongside the Python code that calls them, decoupling prompt/schema definitions from business logic so you can refactor or A/B test without rewriting orchestration code.
+3. **Gate Merges in Continuous Integration / Continuous Deployment (`CI/CD`):** Run deterministic `unittest` schema/tool checks, deprecated-parameter linters (catching legacy `budget_tokens` or assistant prefill before `5.x` upgrades), and golden regression evaluations on every Pull Request (`PR`), then promote changes through `dev` -> `staging` -> canary `prod` rollouts.
+
+Even with clean `CI/CD` gates, live network calls and multi-cloud deployments will encounter transient failures, large files, and provider-specific caps.
 
 ---
 
@@ -123,8 +196,21 @@ The official Python SDK (`anthropic>=2.14.0`) defaults to **`max_retries=2`** an
 | `529 overloaded_error` / mid-stream `error` | Upstream capacity saturation | Retry with exponential backoff + jitter, or fail over to a secondary model/region. |
 | `APITimeoutError` | Request exceeded client timeout | Retry idempotent calls with bounded backoff; enable `stream=True` for long outputs. |
 
-#### Files API & Cloud-Provider Parity
-When an application asks multiple follow-up questions about the same large PDF, image, or text file, re-sending base64 bytes on every turn wastes upload bandwidth and slows down requests. On the **first-party Anthropic API**, you can upload the file once via the **Files API (`files-api-2025-04-14`, up to `500 MB`)** and reference its `file_id` across subsequent turns. However, if you deploy on **Amazon Bedrock**, **Google Vertex AI**, or **Microsoft Foundry**, check feature parity carefully before writing code:
+([Rate Limits](https://platform.claude.com/docs/en/api/rate-limits))
+
+#### Files API (`file_id` Semantics) & Cloud-Provider Parity
+When an application asks multiple follow-up questions about the same large PDF, image, or text file, re-sending base64 bytes on every turn wastes upload bandwidth and slows down requests. On the **first-party Anthropic API**, you can upload the file once via the **Files API (`files-api-2025-04-14`, up to `500 MB`)** and reference its `file_id` across subsequent turns.
+
+Crucially, `file_id` is an **opaque, workspace-scoped server reference**—it is **not** a local filesystem path or Uniform Resource Locator (`URL`), so you cannot pass `file_id` to Python's `open()` or local shell tools; it is valid only inside Anthropic Messages API `document` or `image` content blocks within the same workspace:
+
+```python
+uploaded = client.beta.files.upload(file=("contract.pdf", pdf_bytes, "application/pdf"))
+doc_block = {"type": "document", "source": {"type": "file", "file_id": uploaded.id}}
+```
+
+([Vision & PDF Support](https://platform.claude.com/docs/en/build-with-claude/pdf-support))
+
+If you deploy on **Amazon Bedrock**, **Google Vertex AI**, or **Microsoft Foundry**, check feature parity carefully before writing code:
 
 | Capability | First-Party Anthropic API | Amazon Bedrock / Google Vertex AI | Microsoft Foundry |
 |---|---|---|---|
@@ -132,11 +218,19 @@ When an application asks multiple follow-up questions about the same large PDF, 
 | **Inline PDF / Document Cap** | `128 MB` inline PDFs; up to `600` pages on 1M-context models (`100` on 200K). | **`~32 MB`** payload cap; Vertex caps at **`100` visual pages**. | Standard inline limits; verify model-specific cap. |
 | **Agent Skills / Dynamic Filtering / Programmatic Tool Calling** | Supported. | Verify per-feature General Availability (`GA`) status. | **Returns `400`** on Files API, Agent Skills, dynamic filtering, and programmatic tool calling. |
 
+With the full API contract, surface boundaries, `SDLC` controls, and cloud parity limits established, let us translate these rules into runnable Python `3.12+` code.
+
 ---
 
 ## 5. Progressive Worked Examples (Python 3.12+)
 
-With those API mechanics, surface boundaries, and cloud parity limits in mind, let us put them into practice with two Python examples: first a minimal structured-output call, and then a resilient streaming handler.
+With those API mechanics, surface boundaries, and cloud parity limits in mind, let us put them into practice with three Python examples—first a minimal structured-output call, then a resilient synchronous streaming handler, and finally an `AsyncAnthropic` async stream with `response.usage` token accounting—followed by a secondary TypeScript parity reference.
+
+### Hands-On Labs
+
+| Lab Notebook | Prerequisites | Expected Outcomes |
+|---|---|---|
+| [`D2-Applications-and-Integration-Practice.ipynb`](../Notebooks/D2-Applications-and-Integration-Practice.ipynb) | Python `3.12+`, `anthropic>=2.14.0`, `python-dotenv`; works **100% offline** (optional `ANTHROPIC_API_KEY` for live cells) | Parse multi-block `SSE` streams without `content_block_stop` truncation; run `AsyncAnthropic` streaming & `response.usage` token accounting; validate `client.messages.parse()` / `output_config.format` schemas; classify retryable `429`/`529` vs. `400`/`enforced_spend_limit_reached`; pass all `unittest` checks. |
 
 ### Example 1: Minimal Hello World (`messages.parse()` With Adaptive Thinking & Structured Output)
 
@@ -178,7 +272,7 @@ if __name__ == "__main__":
     print(extract_invoice(sample))
 ```
 
-✅ **Why this works:** `.parse(output_format=InvoiceSummary)` enforces the JSON schema via constrained decoding and populates `.parsed_output` directly.
+✅ **Why this works:** `.parse(output_format=InvoiceSummary)` merges `output_format` into `output_config["format"]` alongside `effort` under the hood, enforces the JSON schema via constrained decoding, and populates `.parsed_output` directly.
 ⚠️ **Edge case:** Do not enable Citations alongside structured outputs (`output_config={"format": ...}` or `output_format=`), or the API will return HTTP `400`.
 
 ### Example 2: Production `SSE` Stream Handler + Error-Classifying Retry Wrapper
@@ -214,8 +308,15 @@ def call_with_resilience(
                 messages=messages,
             ) as stream:
                 for event in stream:
-                    if event.type == "content_block_delta" and event.delta.type == "text_delta":
-                        text_chunks.append(event.delta.text)
+                    if event.type == "content_block_delta":
+                        if event.delta.type == "text_delta":
+                            text_chunks.append(event.delta.text)
+                        elif event.delta.type == "input_json_delta":
+                            # Accumulate partial_json fragments for streaming tool_use inputs; parse only on content_block_stop.
+                            pass
+                        elif event.delta.type == "thinking_delta":
+                            # Streamed adaptive-thinking reasoning tokens (inspectable, separate from final text).
+                            pass
                     elif event.type == "message_delta":
                         stop_reason = getattr(event.delta, "stop_reason", None)
                     elif event.type == "message_stop":
@@ -255,6 +356,72 @@ def call_with_resilience(
 
 *(For a pure-stdlib unit-testable `SSE` parser used by the repo's verification suite, see [`cert_diagnostics.py`](../cert_diagnostics.py) `parse_sse_stream`.)*
 
+### Example 3: `AsyncAnthropic` Async Streaming & `response.usage` Token Accounting
+
+In asynchronous services (such as `FastAPI` or `asyncio` workers), use `AsyncAnthropic` and `async with client.messages.stream(...)` so network I/O never blocks the event loop. After `message_stop`, inspect `final_msg.usage` to account for **both** uncached and cached input tokens (`input_tokens`, `cache_creation_input_tokens`, and `cache_read_input_tokens`) alongside `output_tokens`.
+
+```python
+import asyncio
+from anthropic import AsyncAnthropic
+
+
+async def stream_and_account_usage(prompt: str) -> dict[str, int | str | None]:
+    client = AsyncAnthropic()
+    chunks: list[str] = []
+
+    async with client.messages.stream(
+        model="claude-sonnet-5-5",
+        max_tokens=512,
+        messages=[{"role": "user", "content": prompt}],
+    ) as stream:
+        async for text in stream.text_stream:
+            chunks.append(text)
+        final_msg = await stream.get_final_message()
+
+    usage = final_msg.usage
+    cache_write = getattr(usage, "cache_creation_input_tokens", 0) or 0
+    cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
+    total_input = usage.input_tokens + cache_write + cache_read
+
+    return {
+        "text": "".join(chunks),
+        "stop_reason": final_msg.stop_reason,
+        "total_input_tokens": total_input,
+        "output_tokens": usage.output_tokens,
+        "cache_creation_input_tokens": cache_write,
+        "cache_read_input_tokens": cache_read,
+    }
+
+
+if __name__ == "__main__":
+    print(asyncio.run(stream_and_account_usage("Summarize HTTP 429 retry rules in one sentence.")))
+```
+
+✅ **Why this works:** `stream.text_stream` yields text deltas asynchronously while `await stream.get_final_message()` guarantees the terminal `message_stop` event has arrived and returns the complete `usage` object.
+🔗 **Cross-reference:** See [Domain 5 (`D5-Model-Selection-and-Optimization.md`)](./D5-Model-Selection-and-Optimization.md) for layered prompt caching economics (`Tools -> System -> Messages` order, `1.25x`/`2x` write vs. `0.1x`/`0.05x` read multipliers, and model-specific minimum token floors).
+
+### TypeScript (`@anthropic-ai/sdk`) Parity Snippet *(Secondary Reference)*
+
+While Python `3.12+` is the primary language for this curriculum, polyglot teams using TypeScript (`@anthropic-ai/sdk`) follow the exact same `SSE` lifecycle:
+
+```typescript
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic(); // reads ANTHROPIC_API_KEY from environment
+
+const stream = client.messages.stream({
+  model: "claude-sonnet-5-5",
+  max_tokens: 512,
+  messages: [{ role: "user", content: "Summarize HTTP 429 retry rules." }],
+});
+
+stream.on("text", (textDelta) => process.stdout.write(textDelta));
+const finalMessage = await stream.finalMessage();
+console.log("\nstop_reason:", finalMessage.stop_reason, "usage:", finalMessage.usage);
+```
+
+Having seen how these patterns look in working code, let us distill them into fast decision rules for selecting the right API mode under changing production constraints.
+
 ---
 
 ## 6. Decision Frameworks & Constraint-Flip Scenarios
@@ -277,6 +444,8 @@ When evaluating an integration question on the exam, look first for the **bindin
 4. **Flip 4 — First-Party API to Vertex AI (`50 MB` PDF):**
    *If* a workflow sending `50 MB` inline PDFs moves from the first-party Anthropic API to Google Vertex AI, **split or pre-extract the PDF** because Vertex enforces a **`32 MB` / `100` visual page** ceiling and does not support the `500 MB` Files API.
 
+When those architectural boundaries are misconfigured or violated at runtime, they surface as predictable HTTP and streaming failure modes.
+
 ---
 
 ## 7. Failure Modes & Troubleshooting
@@ -286,11 +455,17 @@ Most Domain 2 exam debugging questions show a realistic error log or truncated U
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
 | UI shows only thinking or first sentence and stops early | `SSE` handler breaks on `content_block_stop` instead of `message_stop` | `SSE` event log showing `index=0` `content_block_stop` before `index=1` | Client exited on block boundary, not message boundary | Accumulate all blocks until `message_stop`; read `stop_reason` from `message_delta` | Treating `content_block_stop` as end of stream |
+| Model stops mid-workflow or returns raw tool-call JSON to user | Code treats `tool_use` blocks as ordinary text instead of executing tools and returning `tool_result` | `stop_reason == "tool_use"` with `content` blocks of `type: "tool_use"` | Application never ran the requested tool loop | Branch on `stop_reason == "tool_use"`, execute every tool, and send a `user` turn with `tool_result` blocks | Returning partial `text` block or ignoring `tool_use` blocks |
+| `400 BadRequestError` on multi-turn tool-use follow-up | Breaking `user`/`assistant` alternation or dropping a matching `tool_use_id` in `tool_result` | `messages` array showing consecutive same-role turns or missing `tool_use_id` | Invalid turn alternation or orphaned `tool_use` ID | Preserve strict `user` -> `assistant` -> `user` order and include a `tool_result` for **every** `tool_use_id` before any `text` block | Sending a new `user` text prompt while a `tool_use_id` is still unanswered |
 | Retry storm on `429` that never recovers | Code retries all `RateLimitError` exceptions including `enforced_spend_limit_reached` | `429` JSON error body / `request-id` | Hard workspace spend cap hit, not transient `RPM`/`ITPM`/`OTPM` burst | Inspect error body; halt and page billing/ops on `enforced_spend_limit_reached` | Retrying every `429` blindly with exponential backoff |
 | `400 BadRequestError` after upgrading to `claude-sonnet-5-5` | Payload still sends `thinking={"type": "enabled", "budget_tokens": ...}` or assistant prefill | Request JSON payload (`thinking` and trailing `assistant` message) | `4.7+`/`5.x` reject `budget_tokens` (`400`), and `4.6+` reject assistant prefill (`400`) | Switch to `thinking={"type": "adaptive"}` + `output_config={"effort": ...}`; remove prefill | Assuming `budget_tokens` and prefill remain valid on `5.x` |
 | `400 BadRequestError` on Microsoft Foundry only | Request uses Files API, Agent Skills, Dynamic Filtering, or Programmatic Tool Calling | Target cloud endpoint vs. beta headers/features in request | Microsoft Foundry returns `400` on those 4 features | Use inline/chunked payloads and standard tool calling for Foundry parity | Assuming 100% feature parity across all cloud providers |
 | `400 BadRequestError` on Vision request | Image exceeds `8000px` on one side (or `> 2000px` in multi-image batch) | Image pixel dimensions (`width x height`) | Exceeded Vision API dimension limit | Pre-resize images client-side to `<= 1568px` long edge | Sending raw `4000px+` screenshots assuming better `OCR` |
 | Prompt works in Claude Code but fails via raw Messages API | Prompt relied on `.claude/rules/` or `CLAUDE.md` auto-loaded by Claude Code | Compare Claude Code session context vs. raw API `system` / `messages` | Raw Messages API has no surface scaffolding | Explicitly load and pass required rules into `system` at the application boundary | Assuming `claude.ai` / Claude Code rules apply automatically to API calls |
+| Exposing API credentials | `x-api-key` embedded in browser JS, mobile app bundle, or committed `.env` | Client-side network bundle or Git commit history | Secret leaked outside trusted server-side boundary | Move all `/v1/messages` calls behind a server-side proxy; inject key via secrets manager and rotate exposed key immediately | Calling `POST /v1/messages` directly from a browser `SPA` |
+| Incorrect token accounting | Billing/quota tracker sums only `usage.input_tokens` | `response.usage` showing `cache_creation_input_tokens` and `cache_read_input_tokens` | Uncached `input_tokens` excludes cached prefix tokens | Sum `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` and apply write/read multipliers per `D5` | Treating `usage.input_tokens` as total prompt size when prompt caching is active |
+
+To make sure you do not fall for look-alike exam distractors on those failure modes, review the side-by-side comparisons below.
 
 ---
 
@@ -300,9 +475,11 @@ Most Domain 2 exam debugging questions show a realistic error log or truncated U
 |---|---|---|---|---|
 | **`content_block_stop`** | **`message_stop`** | `content_block_stop` ends one block (`thinking`, `text`, or `tool_use`); `message_stop` is the terminal event for the entire response. | Stream truncates after thinking or first block. | `content_block_stop` finishes one piece, whereas `message_stop` means the entire response is done. |
 | **Transient `429` (`RPM`/`ITPM`/`OTPM`)** | **`429` `enforced_spend_limit_reached`** | Transient `429` clears after backoff; `enforced_spend_limit_reached` is a hard billing stop that never clears on retry. | Check whether the `429` error body cites spend limit vs. rate limit. | Retry rate-limit errors with jittered backoff, but halt and alert immediately on a spend limit. |
-| **Message Batches API** | **Realtime Messages API (`ZDR`)** | Batches give `50%` off and `24h` turnaround with `29d` retention (no `ZDR`); Realtime supports `ZDR` and streaming. | Look for **`ZDR` / HIPAA / zero retention** vs. **overnight bulk cost savings**. | Batches save `50%` with 29-day retention, which means they are never eligible for `ZDR`. |
+| **Message Batches API** | **Realtime Messages API (`ZDR`)** | Batches give `50%` off and `24h` turnaround with `29d` retention (no `ZDR`); Realtime supports `ZDR` and streaming. | Look for **`ZDR` / Health Insurance Portability and Accountability Act (`HIPAA`) / zero retention** vs. **overnight bulk cost savings**. | Batches save `50%` with 29-day retention, which means they are never eligible for `ZDR`. |
 | **First-Party Files API (`500 MB`)** | **Bedrock / Vertex / Foundry** | Files API (`files-api-2025-04-14`) works on first-party API; Bedrock/Vertex use `~32 MB` inline caps and Foundry returns `400`. | Any multi-cloud or Bedrock/Vertex/Foundry constraint. | The Files API is available on the first-party Anthropic API only. |
 | **`output_config={"format": ...}`** | **`output_format=` (`.parse()`)** | Both enforce structured JSON schemas; `output_config.format` is the raw `.create()` dict, while `output_format=` is the Python SDK kwarg on `.parse()`/`.stream()`. | Check whether the code calls `.create()` or `.parse()`/`.stream()`. | Pass `output_config` when calling `.create()`, and pass `output_format` when calling `.parse()`. |
+
+Now test your recall on these mechanics and edge cases before checking the answer key.
 
 ---
 
@@ -324,6 +501,8 @@ Most Domain 2 exam debugging questions show a realistic error log or truncated U
 4. **Answer 4:** Claude Code automatically loads `CLAUDE.md` and `.claude/rules/` into its harness context. The raw Messages API has no surface scaffolding—your Python application must explicitly load and pass those rules in `system` or `messages` at the application boundary.
 5. **Answer 5:** (1) `thinking={"type": "enabled", "budget_tokens": ...}` (rejected on `4.7+`/`5.x`; use `thinking={"type": "adaptive"}` + `output_config={"effort": ...}`), and (2) trailing `assistant` prefill messages (rejected on `4.6+`).
 
+Use the mastery checklist below to verify your readiness across every Domain 2 skill and jump directly to any section that needs reinforcement.
+
 ---
 
 ## 10. Mastery Checklist & Remediation
@@ -334,16 +513,19 @@ Most Domain 2 exam debugging questions show a realistic error log or truncated U
 - [ ] ✅ **Resilience & Cloud Parity:** I never retry `400`, `401`/`403`, or `enforced_spend_limit_reached` `429` errors, and I account for Bedrock/Vertex `32 MB` caps and Foundry `400` exclusions. *(If missed, review [Section 4.4](#44-integration-resilience-files-api--cloud-parity) and [Section 7](#7-failure-modes--troubleshooting).)*
 - [ ] ✅ **SDLC & Surfaces:** I pin model snapshots, track retirements (`claude-sonnet-4-5-20250929` retired `2026-11-30`), and manage surface vs. raw API boundaries explicitly. *(If missed, review [Section 4.2](#42-application-boundary-and-surface-behavior) and [Section 4.3](#43-configuration-and-sdlc-integration).)*
 
+All technical claims, SDK defaults, and retirement dates in this guide trace back to the verified Tier-1 sources listed below.
+
 ---
 
 ## 11. Sources & Version Notes
 
 *Verified against `RESEARCH/SOURCE-LEDGER.md` and `Exam-Blueprint.md` (`CCDV-F v1.1`) on `2026-12-01`.*
 
-- **Official requirement (`CCDV-F v1.1`):** Domain 2 (`20%`, ~12 scored items) covers `Messages API Mechanics`, `Application Boundary and Surface Behavior`, `Configuration and SDLC Integration`, and `Integration Resilience` — [CCDV-F Exam Blueprint](../Exam-Blueprint.md).
+- **Official requirement (`CCDV-F v1.1`):** Domain 2 (`20%`, ~12 scored items) covers `Messages API Mechanics`, `Application Boundary and Surface Behavior`, `Configuration and SDLC Integration`, and `Integration Resilience` — [CCDV-F Exam Blueprint](../Exam-Blueprint.md) and [Anthropic Academy](https://academy.claude.com).
 - **Officially documented behavior:** `anthropic>=2.14.0` (`max_retries=2`, `timeout=600.0`, `.parse(output_format=...)`, `.stream()`) — [PyPI `anthropic` 2.14.0](https://pypi.org/project/anthropic/2.14.0/).
 - **Officially documented behavior:** Streaming `SSE` lifecycle (`message_start` to `message_stop`, `message_delta`, mid-stream `error`) — [Streaming Messages](https://platform.claude.com/docs/en/build-with-claude/streaming).
+- **Officially documented behavior:** Vision `28 x 28` patches (`ceil(w/28) * ceil(h/28)`), `1568px`/`8000px` limits, and Files API (`files-api-2025-04-14`, `file_id` semantics) — [Vision & PDF Support](https://platform.claude.com/docs/en/build-with-claude/pdf-support).
 - **Officially documented behavior:** Rate limits (`RPM`/`ITPM`/`OTPM`, `enforced_spend_limit_reached`) and retry semantics — [Rate Limits](https://platform.claude.com/docs/en/api/rate-limits).
 - **Officially documented behavior:** Message Batches API (`100K` / `256 MB`, `24h`, `50%` off, `29d` retention, no `ZDR`) — [Batch Processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing).
 - **Officially documented behavior:** Cloud parity (Files API `500 MB`, Bedrock/Vertex `32 MB` cap, Foundry `400` exclusions) and model deprecations (`claude-sonnet-4-5-20250929` retired `2026-11-30`) — [Claude on Amazon Bedrock](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock) and [Model Deprecations](https://platform.claude.com/docs/en/about-claude/models/model-deprecations).
-- **Engineering best practice:** Client-side image resizing to `<= 1568px` long edge and gating `SDLC` prompt/schema changes in `CI` with `unittest`.
+- **Engineering best practice:** Client-side image resizing to `<= 1568px` long edge and gating `SDLC` prompt/schema changes in `CI/CD` with `unittest`.

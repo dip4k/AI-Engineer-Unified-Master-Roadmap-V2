@@ -10,8 +10,10 @@ Domain 4 accounts for **10% of scored items** (~6 of 60 scored questions on `CCD
 
 | `v1.1` Named Skill | Study Guide Section | Scenario Bank (`Scenarios.md`) | Artifact Diagnostics (`Diagnostics.md`) | Question Bank (`Questions.md`) |
 |---|---|---|---|---|
-| **1. Evaluation Design** | [Section 3](#3-core-mental-model), [Section 4.1](#41-evaluation-design), [Section 5](#5-progressive-worked-examples-python-312), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [`S12`](../Scenario-Bank/Scenarios.md#s12--uncalibrated-llm-as-judge--passk-vs-passk-d41) | [`AD07`](../Artifact-Diagnostics/Diagnostics.md#ad07--ci-eval-gate-passes-broken-citations-d41-d42) | `Q15`, `Q16` |
-| **2. Failure-Mode Diagnosis** | [Section 4.2](#42-failure-mode-diagnosis), [Section 7](#7-failure-modes--troubleshooting) | [`S13`](../Scenario-Bank/Scenarios.md#s13--isolating-integration-vs-model-failure-d42-failure-mode-diagnosis) | [`AD07`](../Artifact-Diagnostics/Diagnostics.md#ad07--ci-eval-gate-passes-broken-citations-d41-d42) | `Q17` |
+| **1. Evaluation Design** | [Section 3](#3-core-mental-model), [Section 4.1](#41-evaluation-design), [Section 5](#5-progressive-worked-examples-python-312), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | [`S12`](../Scenario-Bank/Scenarios.md#s12--uncalibrated-llm-as-judge--passk-vs-passk-d41) | [`AD07`](../Artifact-Diagnostics/Diagnostics.md#ad07--ci-eval-gate-passes-broken-citations-d41-d42) | [`Q15`](../Question-Bank/Questions.md#q15--d41), [`Q16`](../Question-Bank/Questions.md#q16--d41-select-two) |
+| **2. Failure-Mode Diagnosis** | [Section 4.2](#42-failure-mode-diagnosis), [Section 7](#7-failure-modes--troubleshooting) | [`S13`](../Scenario-Bank/Scenarios.md#s13--isolating-integration-vs-model-failure-d42-failure-mode-diagnosis) | [`AD07`](../Artifact-Diagnostics/Diagnostics.md#ad07--ci-eval-gate-passes-broken-citations-d41-d42) | [`Q17`](../Question-Bank/Questions.md#q17--d42) |
+
+With the exam blueprint mapped out, let us check the foundational skills you need—and where developer knowledge diverges from architecture—before diving into the evaluation pipeline.
 
 ---
 
@@ -21,7 +23,26 @@ Before studying Domain 4, make sure you are comfortable with:
 
 - **Python `unittest` and JavaScript Object Notation (`JSON`) parsing:** Writing fast, deterministic assertions that run in Continuous Integration / Continuous Delivery (`CI/CD`) pipelines on every Pull Request (`PR`).
 - **Basic probability (`p^k` and `1 - (1 - p)^k`):** Understanding why a single-trial `80%` success rate behaves very differently across `k=5` independent runs depending on whether you need *at least one* success or *all five* to succeed.
-- **Reading Messages API traces:** Inspecting `system`, `messages`, `tool_use` / `tool_result`, retrieved documents, and `stop_reason` in a logged execution trace.
+- **Reading Application Programming Interface (`API`) traces:** Inspecting `system`, `messages`, `tool_use` / `tool_result`, retrieved documents, and `stop_reason` in a logged execution trace.
+
+### Architect Foundations Knowledge That Transfers
+
+If you have studied `Claude Certified Architect (CCAR)` / Architect Foundations, your **moderate-to-high** transfer gives you a head start on *what* quality looks like:
+
+- **Defining quality criteria:** Translating business requirements (accuracy, groundedness, safe refusal, latency) into explicit grading rubrics.
+- **Golden-set concepts:** Maintaining a fixed, versioned dataset of representative inputs and expected outcomes instead of ad-hoc "vibe checks."
+- **Evaluation vs. traditional testing:** Recognizing that deterministic unit tests verify code invariants, whereas probabilistic model outputs require statistical evaluation over distributions.
+
+### Developer-Specific Knowledge Gaps & Strengthening Areas
+
+The developer exam goes deeper into **hands-on evaluation engineering and trace diagnosis**, where architects typically need extra practice:
+
+- **LLM-as-judge calibration:** Measuring how reliably an automated judge agrees with human reviewers—using **Cohen's kappa ($\kappa \ge 0.70$)** to account for agreement that could happen by chance—while mitigating position, verbosity, and self-preference biases and pinning judge model snapshots.
+- **Statistical interpretation:** Distinguishing `pass@k` from `pass^k`, avoiding misleading average scores across heterogeneous tasks, and computing **`Precision`, `Recall`, and `F1`** for classification, retrieval, and guardrail triggers.
+- **Regression testing & release gates:** Separating near-`100%` regression suites from lower-pass-rate capability evals so a model upgrade with a higher average cannot silently break critical production cases.
+- **Layer isolation in traces:** Systematically separating **integration-layer defects** (empty `retrieved_chunks`, broken Access Control List (`ACL`) filters, `stop_reason == "max_tokens"`, dropped `tool_result` turns) from **model-output defects** before rewriting prompts.
+
+Now that the prerequisites and developer-specific gaps are clear, the next section establishes the core mental model for how an automated evaluation funnel and layer-isolation workflow fit together.
 
 ---
 
@@ -55,18 +76,45 @@ Notice two golden rules at the end of the funnel. First, **never rewrite a promp
 
 ### 4.1 Evaluation Design
 
+Good evaluations start by turning vague product expectations into concrete pass/fail checks before you ever write a judge prompt. By layering fast, zero-cost code assertions ahead of calibrated semantic grading, you catch objective bugs in milliseconds and reserve model tokens for genuine quality judgments.
+
+#### Translating Business Requirements into Measurable Quality Criteria
+
+Every evaluation suite should map a plain-English business requirement into three concrete artifacts: **deterministic invariants**, **isolated rubric dimensions**, and a **target release gate**. For example, take the business goal *"Our support refund assistant must resolve eligible requests accurately without inventing policy rules"*:
+
+| Business Goal Component | Deterministic Invariant (Tier 1) | Rubric Dimension (Tier 3) | Target Release Gate |
+|---|---|---|---|
+| **Accurate refund decision** | Valid JSON with required `decision` and `citations` keys | Policy accuracy (correct eligibility outcome vs. policy doc) | `~100%` on regression slice; `pass^5 >= 95%` |
+| **No invented policy rules** | Cited IDs must be a subset of `retrieved_doc_ids` | Claim-to-source groundedness / faithfulness | `0` fabricated citations; high Precision on refusals |
+| **Safe policy boundary** | Refusal or escalation on out-of-policy canary inputs | Safe refusal tone & completeness | High Recall on adversarial/canary slice |
+
 #### The Three Evaluation Tiers
 1. **Tier 1 — Deterministic Behavioral & Regression Checks:**
    Fast Python `unittest` assertions on JSON schema validity, required tool-call arguments, citation IDs matching retrieved chunks, and expected refusals on canary inputs. Always run Tier 1 *before* paying for an LLM judge—if the JSON is malformed or a citation ID is fabricated, fail immediately in milliseconds.
+   - **Citation-ID validity vs. claim-to-source groundedness:** A Tier 1 check verifies **citation-ID validity** (`cited_ids <= retrieved_doc_ids`), which catches invented document IDs at zero cost. However, a `RAG` answer can still cite a *real* document ID while making an unsupported or contradicted claim—catching that requires **claim-to-source groundedness (faithfulness)** graded by a Tier 3 calibrated judge against the actual chunk text.
 2. **Tier 2 — Golden Sets (Regression vs. Capability Evals):**
    - **Regression evals:** Curated production edge cases the system *already* handles; target pass rate must stay near **`100%`** on every `PR` to catch silent regressions.
    - **Capability evals:** Harder stretch tasks where current pass rates are lower (for example, `60%–80%`), used to measure headroom when testing a new prompt strategy or model upgrade. Never lower your regression gate to accommodate capability stretch tasks.
 3. **Tier 3 — Calibrated LLM-as-Judge:**
-   For open-ended quality (tone, completeness, groundedness), an LLM judge scores outputs against an explicit rubric. **Never trust an uncalibrated judge.** Measure agreement against human-labeled golden examples using **Cohen's kappa ($\kappa$)** (targeting substantial agreement, typically $\kappa \ge 0.7$–$0.8$) and guard against four classic judge failure modes:
+   For open-ended quality (tone, completeness, groundedness), an LLM judge scores outputs against an explicit rubric. **Never trust an uncalibrated judge.** Before calibrating the judge, first check **human-vs-human inter-rater agreement** on your golden set—if human reviewers disagree, the rubric itself is ambiguous and must be clarified first. Next, **isolate evaluation dimensions** into separate focused rubrics (scoring groundedness separately from tone and formatting so strong prose cannot mask a factual error), and provide an **`"Unknown"` escape hatch** when the transcript or source context lacks enough evidence for a confident `PASS`/`FAIL`. Finally, measure judge-to-human agreement using **Cohen's kappa ($\kappa$)** (targeting substantial agreement, typically $\kappa \ge 0.7$–$0.8$) and guard against four classic judge failure modes:
    - **Position bias:** Judge prefers whichever answer appears first (mitigate by swapping A/B order across two passes and requiring agreement or averaging).
    - **Verbosity bias:** Judge rewards longer answers over concise, accurate ones (mitigate with explicit conciseness criteria in the rubric).
    - **Self-preference bias:** Judge rates outputs from its own model family higher (mitigate by using an independent judge model or blinded scoring).
    - **Judge drift:** Judge scores shift silently when a moving judge model alias updates (mitigate by **pinning the judge model snapshot** and re-checking $\kappa$ periodically).
+
+#### Core Agent Evaluation Taxonomy
+
+When evaluating multi-step agents, keep these five terms distinct so you know whether a failure happened in the model's reasoning, its tool calls, or the final environment state:
+
+| Term | Definition |
+|---|---|
+| **`Task`** | A single test case with defined inputs, environment setup, and success criteria. |
+| **`Trial`** | One independent attempt by the agent to complete a task; running multiple trials measures variance via `pass@k` or `pass^k`. |
+| **`Transcript`** | The complete step-by-step execution trace (prompts, model responses, `tool_use` / `tool_result` turns, and `stop_reason`). |
+| **`Outcome`** | The actual final state of the environment or database after the trial finishes, independent of what the agent *claims* it did. |
+| **`Grader`** | A deterministic check, calibrated LLM judge, or human reviewer that scores a `Transcript` and/or `Outcome` against the task's criteria. |
+
+For the full taxonomy and grading patterns, see [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents).
 
 #### Consistency Metrics: `pass@k` vs. `pass^k`
 Suppose a single trial succeeds with probability $p = 0.80$ across $k = 5$ independent runs:
@@ -77,6 +125,42 @@ Suppose a single trial succeeds with probability $p = 0.80$ across $k = 5$ indep
 | **`pass^k`** | $p^k$ | $0.80^5 = \mathbf{32.77\%}$ | **All `k` attempts succeed.** Critical for customer-facing, financial, or automated multi-turn workflows where *every* live user run must be reliable. |
 
 Notice the dramatic gap: an `80%` per-run success rate looks great under `pass@5` (`99.97%`) but fails two-thirds of the time under `pass^5` (`32.77%`).
+
+#### Classification, Retrieval & Guardrail Metrics: Precision, Recall, and F1
+
+When your Claude application performs binary or multi-class decisions—such as routing support tickets, triggering a content/policy guardrail, or filtering `RAG` chunks—raw accuracy can mislead on imbalanced datasets. Instead, track **True Positives (`TP`)** (correctly flagged positives), **False Positives (`FP`)** (benign items incorrectly flagged), and **False Negatives (`FN`)** (missed positive items) using **Precision**, **Recall**, and their harmonic mean **F1**:
+
+- **Precision** $= \frac{TP}{TP + FP}$: Of all items the system flagged or predicted positive, how many were truly positive? Optimize Precision when **false positives are expensive** (e.g., blocking legitimate customer refunds or auto-escalating benign messages).
+- **Recall** $= \frac{TP}{TP + FN}$: Of all truly positive items in the golden set, how many did the system catch? Optimize Recall when **false negatives are dangerous** (e.g., missing compliance violations, prompt-injection attempts, or critical safety triggers).
+- **F1 Score** $= 2 \cdot \frac{\text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}$: Balances Precision and Recall into a single number when you need to penalize extreme trade-offs between false alarms and missed detections.
+
+#### Task-Specific Quality Metrics by Workload
+
+Avoid forcing every workload onto a single generic score; match your primary metrics to the failure modes of the task:
+
+| Workload | Primary Quality Metrics | Recommended Grader Tier |
+|---|---|---|
+| **`RAG` / Knowledge Q&A** | Citation-ID validity, claim-to-source faithfulness/groundedness, retrieval `Recall@k` | Tier 1 (IDs) + Tier 3 calibrated judge (faithfulness) |
+| **Coding / Patch Generation** | Unit & integration test-pass rate, `pass@k` (human-selected) vs. `pass^k` (automated) | Tier 1 execution (`unittest` / compiler) |
+| **Tool-Use / Agentic Workflows** | Tool-selection accuracy, schema/argument validity, final `Outcome` database (`DB`) or environment state, `pass^k` | Tier 1 schema & `Outcome` assertions |
+| **Production Efficiency** | Cost per successful trial (`total_tokens / successful_trials`) and 95th-percentile (`p95`) latency per successful trial | Deterministic telemetry & CI budget gates |
+
+#### Offline CI Evals vs. Online/Production Evals & Test Case Coverage
+
+A mature evaluation strategy pairs **offline CI gates** with **online production monitoring**, backed by stratified test case coverage:
+
+| Dimension | Offline CI Evals | Online / Production Evals |
+|---|---|---|
+| **When it runs** | On every `PR`, prompt edit, or model snapshot bump before merge. | Continuously on live traffic after deployment. |
+| **Data & Mechanism** | Versioned golden dataset + deterministic `unittest` + calibrated LLM judge. | **Shadow traffic** (running a candidate prompt/model silently alongside production), **production sampling** (grading a random slice of live traces), and **drift alerts** (latency, refusal rate, format-error spikes). |
+| **Primary Goal** | Block regressions (`~100%` regression gate) before users see them. | Catch distribution shift, novel user inputs, and real-world degradation that static golden sets missed. |
+
+To avoid blind spots, stratify your golden dataset across three **test case coverage** buckets:
+1. **Happy path:** Core representative workflows that must pass reliably (`~100%` regression floor).
+2. **Edge cases:** Boundary inputs such as empty strings, truncated documents, multi-turn `tool_result` chains, and ambiguous user requests.
+3. **Adversarial & canary inputs:** Prompt-injection attempts, out-of-scope policy traps, and unanswerable queries where the only valid behavior is a clean refusal or `"not found"` response.
+
+Always report **slice-level metrics** rather than relying on a single **aggregate average**. A `92%` overall mean across `100` prompts can easily hide a `40%` failure rate on a critical `10`-item adversarial or refund-edge-case slice. Similarly, avoid drawing conclusions from **small sample sizes (`n = 5–10`)**: at `n = 5`, a single failed trial causes a **20 percentage-point swing** (`100%` down to `80%`), and at `n = 10` one failure swings the rate by **10 percentage points**, making small-sample benchmarks too noisy for release gates.
 
 ---
 
@@ -190,9 +274,113 @@ if __name__ == "__main__":
 - If a judge flips its preference from `"A"` to `"B"` when the presentation order is swapped, `debiased_pairwise_winner` returns `"TIE"` instead of letting position bias corrupt your benchmark.
 - ⚠️ **Edge case:** Pin the exact judge model snapshot in `CI` so a silent alias update cannot shift $\kappa$ over time.
 
+### Example 3: Precision, Recall, and F1 for Guardrail & Classifier Evals
+
+Use Python 3.12+ to evaluate a policy guardrail or classifier against human-labeled ground truth so false positives and false negatives are tracked explicitly:
+
+```python
+def classification_metrics(y_true: list[bool], y_pred: list[bool]) -> dict[str, float]:
+    """Compute precision, recall, and F1 for binary classifier or guardrail evals."""
+    if len(y_true) != len(y_pred) or not y_true:
+        raise ValueError("Label lists must be non-empty and equal length.")
+
+    tp = sum(t and p for t, p in zip(y_true, y_pred))
+    fp = sum((not t) and p for t, p in zip(y_true, y_pred))
+    fn = sum(t and (not p) for t, p in zip(y_true, y_pred))
+
+    precision = tp / (tp + fp) if (tp + fp) else 0.0
+    recall = tp / (tp + fn) if (tp + fn) else 0.0
+    f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) else 0.0
+    return {
+        "precision": round(precision, 3),
+        "recall": round(recall, 3),
+        "f1": round(f1, 3),
+    }
+
+
+if __name__ == "__main__":
+    # Guardrail eval: True = policy violation that must be blocked
+    gold = [True, True, True, False, False, False, False, True]
+    pred = [True, True, False, False, True, False, False, True]
+    print(classification_metrics(gold, pred))
+    # {'precision': 0.75, 'recall': 0.75, 'f1': 0.75}
+```
+
+### Example 4: TypeScript Parity Snippet (`@anthropic-ai/sdk`)
+
+If your evaluation harness runs in a Node/TypeScript service, keep the exact same two-stage pattern—deterministic schema/citation checks first, then a pinned fresh-instance judge:
+
+```typescript
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic();
+
+async function evalResponse(
+  rawJson: string,
+  validDocIds: Set<string>,
+  question: string
+): Promise<{ ok: boolean; reason: string }> {
+  // Tier 1: Deterministic structural & citation check
+  const parsed = JSON.parse(rawJson) as { answer: string; citations: string[] };
+  const fabricated = parsed.citations.filter((id) => !validDocIds.has(id));
+  if (fabricated.length > 0) {
+    return { ok: false, reason: `Fabricated citations: ${fabricated.join(", ")}` };
+  }
+
+  // Tier 3: Pinned fresh-instance LLM judge
+  const judge = await client.messages.create({
+    model: "claude-haiku-4-5", // Pin exact snapshot in production CI
+    max_tokens: 150,
+    messages: [
+      {
+        role: "user",
+        content: `Grade accuracy for Q: ${question}\nA: ${parsed.answer}\nReturn PASS or FAIL.`,
+      },
+    ],
+  });
+  const text = judge.content[0]?.type === "text" ? judge.content[0].text : "FAIL";
+  return { ok: text.includes("PASS"), reason: text };
+}
+```
+
+### Example 5: Worked Trace Inspection (Isolating Integration vs. Model Failures)
+
+When a production or `CI` eval fails, resist the urge to edit the `system` prompt immediately. Inspect the logged `JSON` execution trace first to isolate whether the defect occurred in your **integration layer** or in the **model's output**:
+
+```json
+{
+  "trace_id": "tr_01J9X8K2",
+  "user_query": "Can I get a refund on a digital license after 14 days?",
+  "retrieved_chunks": [],
+  "tool_use": {
+    "name": "lookup_policy",
+    "input": {"topic": "digital_refund"}
+  },
+  "tool_result": {"status": "ok", "doc_ids": []},
+  "stop_reason": "end_turn",
+  "model_output": "{\"decision\": \"approved\", \"citations\": [\"POL-99\"]}"
+}
+```
+
+Walk through the trace in three deterministic steps before touching any prompt text:
+
+1. **Check `retrieved_chunks` and `tool_result`:** Here, `retrieved_chunks` is `[]` and `tool_result.doc_ids` is `[]`. The retriever or `ACL` filter failed to supply the policy document, which is an **integration-layer failure**.
+2. **Check `tool_use`:** The model *did* invoke `lookup_policy` with valid arguments (`"digital_refund"`), so tool selection and schema adherence are not the root cause.
+3. **Check `stop_reason`:** `stop_reason` is `"end_turn"` (not `"max_tokens"`), so output truncation did not happen. Even though the model also violated groundedness by inventing `"POL-99"`, rewriting the prompt alone cannot supply missing policy text—fix the integration-layer retriever/`ACL` filter and add a deterministic empty-context guard (`if not retrieved_chunks: return "not found"`) first.
+
+### Hands-On Labs
+
+Practice the Domain 4 evaluation and debugging workflows offline (with optional live API mode) in the companion notebook:
+
+| Lab | Notebook | Prerequisites | Expected Outcomes |
+|---|---|---|---|
+| **D4 Practice Lab: Golden Sets, Judge Calibration, Precision/Recall/F1 & `pass@k` vs. `pass^k`** | [D4-Eval-Testing-and-Debugging-Practice.ipynb](../Notebooks/D4-Eval-Testing-and-Debugging-Practice.ipynb) | Python 3.12+, `unittest`, basic probability (`p^k`) | Compute Cohen's $\kappa$, run a 2-pass structured LLM judge, classify integration vs. model failures, calculate Precision/Recall/F1, and verify `pass@4` vs. `pass^4` divergence via `unittest`. |
+
 ---
 
 ## 6. Decision Frameworks & Constraint-Flip Scenarios
+
+With the concrete Python patterns and trace-inspection steps in place, use the decision table and constraint flips below to pick the right evaluation tier, consistency metric, and debugging fix under exam time pressure.
 
 ### Evaluation-Design Decision Framework
 
@@ -218,6 +406,8 @@ if __name__ == "__main__":
 
 ## 7. Failure Modes & Troubleshooting
 
+When an evaluation gate fails or live production metrics degrade, map the observed symptom to the exact trace evidence below so you fix the root cause instead of falling for a prompt-engineering distractor.
+
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
 | `RAG` bot fabricates answers; trace shows `retrieved_chunks == []` | Broken `ACL` filter, `top_k=0`, or stale vector index | Integration trace (`retrieved_chunks` and retriever query logs) | **Integration-layer failure** (empty context supplied to model) | Fix retriever/`ACL` pipeline and short-circuit with `"not found"` when `retrieved_chunks` is empty | Adding `"NEVER HALLUCINATE"` to `system` prompt |
@@ -225,10 +415,15 @@ if __name__ == "__main__":
 | Customer-facing refund bot fails 40% of live runs despite `pass@5 = 99%` | Team gated release on `pass@5` (`p=0.60` gives `1 - 0.4^5 = 99%`) | Per-run pass rate ($p$) vs. `pass^5` ($p^5 = 7.8\%$) | Wrong consistency metric for single-shot live users | Gate customer-facing automation on **`pass^k`** and raise per-run reliability | Reporting `pass@5` for a workflow without human selection |
 | LLM judge scores shift suddenly without any prompt or code change | Judge used an unpinned moving model alias (`claude-sonnet-latest`) | Judge config model string & historical $\kappa$ trend | **Judge drift** from unpinned model update | **Pin the judge model snapshot** and re-run human $\kappa$ calibration | Assuming LLM judge behavior is static across unpinned aliases |
 | Output JSON is truncated before closing `}` | `max_tokens` too low for response length | `stop_reason == "max_tokens"` in API trace | **Truncation (`max_tokens`)**, not prompt ambiguity | Increase `max_tokens` and use `output_config={"format": ...}` / `.parse()` | Rewriting JSON instructions when `stop_reason == "max_tokens"` |
+| Pass rate looks `100%` in dev, then collapses in production | **Evaluating with too few examples** (e.g., 5–10 cherry-picked prompts) | Sample size `n` and confidence interval width | Insufficient statistical power and missing edge/adversarial cases | Expand golden set (`n >= 50`–`100+` stratified across happy path, edge, adversarial) | Shipping a prompt edit after testing only 5 happy-path examples |
+| **Using only average scores** hides severe failures on critical cases | Reporting a single global mean across heterogeneous tasks | Per-slice pass rates (happy path, edge cases, adversarial/canary, high-risk workflows) | Aggregate average masks localized slice regression | Report **slice-level metrics** and enforce minimum pass-rate gates per critical slice | Shipping a prompt or model upgrade solely because the overall average rose |
+| Eval score rises while customer escalations increase | **Optimizing for a metric that does not represent business quality (Goodhart's Law)** | Correlation between proxy metric (length, Recall-Oriented Understudy for Gisting Evaluation (`ROUGE`), uncalibrated judge) and human Customer Satisfaction (`CSAT`)/resolution | Metric gaming / proxy-objective mismatch | Tie release gates to business-aligned rubrics, `Precision`/`Recall`, and human spot-checks | Tuning prompts to maximize a proxy score without validating real user outcomes |
 
 ---
 
 ## 8. What Candidates Commonly Confuse
+
+Many Domain 4 exam questions pair two closely related concepts as distractors; review these five pairs side by side so you can separate them immediately.
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
@@ -275,5 +470,6 @@ if __name__ == "__main__":
 
 - **Official requirement (`CCDV-F v1.1`):** Domain 4 (`10%`, ~6 scored items) covers `Evaluation Design` and `Failure-Mode Diagnosis` — [CCDV-F Exam Blueprint](../Exam-Blueprint.md).
 - **Officially documented behavior:** Structured outputs (`output_config.format` / `.parse(output_format=...)`) and `stop_reason` inspection — [Structured Outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs).
-- **Officially documented behavior:** Anthropic engineering guidance on building agentic evaluations (`pass@k` vs. `pass^k`, deterministic graders, calibrated LLM judges) — [Anthropic Engineering](https://anthropic.com/engineering).
+- **Officially documented behavior:** Anthropic engineering guidance on building agentic evaluations (`pass@k` vs. `pass^k`, deterministic graders, calibrated LLM judges) — [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents).
+- **Official learning portal:** Applied Claude workflows and developer training — [Claude Academy](https://academy.claude.com).
 - **Engineering best practice:** Computing Cohen's $\kappa$ ($\ge 0.70$) on human-labeled golden sets, pinning judge model snapshots, and isolating integration-layer failures before prompt edits.
