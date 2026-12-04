@@ -105,11 +105,21 @@ Reference: [Building Effective Agents](https://www.anthropic.com/engineering/bui
 
 ```python
 # Fixed workflow: your Python code owns every step in a predictable sequence
-extracted = client.messages.parse(model="claude-sonnet-5-5", max_tokens=512, messages=msgs, output_format=Invoice)
-assert extracted.parsed_output.total_usd == round(sub + tax, 2)  # Deterministic validation
+extracted = client.messages.parse(
+    model="claude-sonnet-5-5",
+    max_tokens=512,
+    messages=messages,
+    output_format=Invoice,  # Constrained decoding guarantees schema-valid parsed_output
+)
+# Programmatic assertion catches arithmetic drift without trusting model self-checks
+assert extracted.parsed_output.total_usd == round(subtotal + tax, 2)
 
 # Bounded agent loop: Claude chooses tools dynamically inside a hard max_turns ceiling
-options = ClaudeAgentOptions(model="claude-sonnet-5-5", max_turns=6, allowed_tools=["Read", "Grep"])
+options = ClaudeAgentOptions(
+    model="claude-sonnet-5-5",
+    max_turns=6,                      # Prevents runaway token/tool loops
+    allowed_tools=["Read", "Grep"],   # Auto-approves read-only inspection tools
+)
 ```
 
 > **Exam Perspective:** If the steps are known upfront (for example, *extract -> validate -> insert*) and an audit trail or sub-2-second `SLA` is required, always choose a **deterministic workflow** over an autonomous loop. Only pick Managed Agents when the runtime is `1P` Anthropic API or Amazon Bedrock AgentCore.
@@ -134,17 +144,17 @@ from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, query
 # 1. Configure shared agent boundaries, allowed tools, and permission policy
 options = ClaudeAgentOptions(
     model="claude-sonnet-5-5",
-    max_turns=8,
+    max_turns=8,                             # Hard cap on model-tool round trips
     allowed_tools=["Read", "Grep", "Glob"],  # Auto-approved without prompting
     disallowed_tools=["Bash"],               # Blocked even if allowed elsewhere
     permission_mode="acceptEdits",           # Auto-approve file edits; prompt for other mutations
 )
 
-# 2. Option A: Stateless one-shot run with query()
-async for msg in query(prompt="Summarize README.md", options=options):
+# 2. Option A: Stateless one-shot run with query() (no persistent hooks or follow-ups)
+async for message in query(prompt="Summarize README.md", options=options):
     ...
 
-# 3. Option B: Stateful multi-turn session with ClaudeSDKClient
+# 3. Option B: Stateful multi-turn session with ClaudeSDKClient (supports hooks and follow-ups)
 async with ClaudeSDKClient(options=options) as client:
     await client.query("Audit auth.py for missing input validation.")
 ```
@@ -175,14 +185,19 @@ Think of a system prompt as a polite sign on a warehouse door asking workers to 
 ```python
 from claude_agent_sdk import ClaudeAgentOptions, HookMatcher
 
+
 # INVALID: returns Stop's {"decision": "block"} shape in PreToolUse and omits on_failure="block" (fails open)
 async def bad_hook(input_data, tool_use_id, context):
+    """Demonstrate an invalid PreToolUse return shape that fails to match SDK schema."""
     return {"decision": "block", "reason": "Blocked"}  # Wrong schema for PreToolUse!
+
 
 # VALID: uses PreToolUse hookSpecificOutput schema and fail-closed on_failure="block"
 async def block_destructive_sql(input_data, tool_use_id, context):
-    sql = input_data.get("tool_input", {}).get("query", "")
-    if "DROP TABLE" in sql.upper():
+    """Inspect tool_input arguments and deterministically deny DROP TABLE queries."""
+    # HookMatcher matches tool names only, so inspect query arguments inside tool_input
+    sql_query = input_data.get("tool_input", {}).get("query", "")
+    if "DROP TABLE" in sql_query.upper():
         return {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
@@ -192,8 +207,17 @@ async def block_destructive_sql(input_data, tool_use_id, context):
         }
     return {}  # Express no opinion; let other hooks or permission_mode decide
 
+
 options = ClaudeAgentOptions(
-    hooks={"PreToolUse": [HookMatcher(matcher="run_sql", hooks=[block_destructive_sql], on_failure="block")]}
+    hooks={
+        "PreToolUse": [
+            HookMatcher(
+                matcher="run_sql",
+                hooks=[block_destructive_sql],
+                on_failure="block",  # Fail closed if the hook raises or times out
+            )
+        ]
+    }
 )
 ```
 
@@ -203,7 +227,7 @@ In this example, `HookMatcher(matcher="run_sql", ...)` triggers only when Claude
 
 2. **Exact Hook Callback Signature & Return Schema:**
    Every hook callback in `claude-agent-sdk` receives `(input_data, tool_use_id, context)` and returns a `HookJSONOutput` dictionary:
-   - **`PreToolUse`:** Return `{}` to express no opinion and let execution proceed. To intervene, return a `hookSpecificOutput` dictionary with `hookEventName: "PreToolUse"`, a `permissionDecision` (`"allow"`, `"deny"`, `"ask"`, or `"defer"`), and a `permissionDecisionReason` (which Claude sees when denied so it can recover). You can also include `updatedInput` to sanitize or rewrite tool arguments before the tool runs. **Do not** return top-level `{"decision": "block"}` from `PreToolUse`—that shape belongs to `Stop`, not `PreToolUse`.
+   - **`PreToolUse`:** Return `{}` to express no opinion and let execution proceed. To intervene, return a `hookSpecificOutput` dictionary with `hookEventName: "PreToolUse"`, a `permissionDecision` (`"allow"`, `"deny"`, `"ask"`, or `"defer"`), and a `permissionDecisionReason` (which Claude sees when denied so it can recover). You can also include `updatedInput` to sanitize or rewrite tool arguments before the tool runs (for example, `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": {"limit": 50}}}`). **Do not** return top-level `{"decision": "block"}` from `PreToolUse`—that shape belongs to `Stop`, not `PreToolUse`.
    - **`PostToolUse`:** This hook runs *after* the tool executes, so it cannot undo a side effect. Return `hookSpecificOutput` with `hookEventName: "PostToolUse"` and either `additionalContext` or `updatedToolOutput` to redact secrets or trim bloated 40-field payloads before they pollute the model's context window.
    - **`Stop`:** This hook runs when the agent attempts to finish. Return `{}` to allow stopping, or `{"decision": "block", "reason": "..."}` to force the agent to continue until required verification steps (such as running tests or logging a compliance audit) are complete.
 
@@ -222,6 +246,7 @@ Before writing `claude-agent-sdk` code, know what each core option means and wha
 | `mcp_servers` | Attaches in-process or external MCP servers to the agent. | `dict[str, Any]` (for example, `{"utils": create_sdk_mcp_server(...)}`). |
 | `hooks` | Registers deterministic lifecycle interceptors. | `dict[str, list[HookMatcher]]` keyed by `"PreToolUse"`, `"PostToolUse"`, or `"Stop"`. |
 | `HookMatcher` | Binds async callbacks to matching tool names. | `HookMatcher(matcher="bash", hooks=[fn], on_failure="block")` (`on_failure`: `"block"` or `"allow"`). |
+| `agents` / `AgentDefinition` | Declares isolated worker subagents with scoped prompts and tools. | `dict[str, AgentDefinition]` (for example, `AgentDefinition(description=..., prompt=..., tools=["Read"])`). |
 
 #### Raw Messages API vs. `claude-agent-sdk`: Default Tools, `allowed_tools`, & Response Parsing
 When moving between the **Raw Messages API (`anthropic`)** and **`claude-agent-sdk`**, four code-level differences are heavily tested:
@@ -234,15 +259,15 @@ When moving between the **Raw Messages API (`anthropic`)** and **`claude-agent-s
 | **Finding the Actual Content Block** | **Never index `response.content[0].text`!** With `thinking` enabled, `content[0]` is `ThinkingBlock`. Filter by `block.type == "text"` / `"tool_use"`. | In `AssistantMessage`, iterate `for block in msg.content:` with `isinstance(block, TextBlock)` / `ToolUseBlock`; read final summary from **`ResultMessage.result`**. |
 
 ```python
-# Raw Messages API: filter by block.type (never assume content[0] is TextBlock)
+# Raw Messages API: filter by block.type (never assume content[0] is TextBlock; ThinkingBlock may be first)
 text_parts = [block.text for block in response.content if block.type == "text"]
 
 # claude-agent-sdk: custom in-process MCP tool + setting_sources + ResultMessage
 server = create_sdk_mcp_server(name="utils", tools=[calculate])
 options = ClaudeAgentOptions(
     mcp_servers={"utils": server},
-    allowed_tools=["mcp__utils__calculate"],
-    setting_sources=["project"],
+    allowed_tools=["mcp__utils__calculate"],  # Auto-approve custom MCP tool using mcp__<server>__<tool> naming
+    setting_sources=["project"],              # Opt-in to loading CLAUDE.md and .claude/settings.json
 )
 ```
 
@@ -252,12 +277,35 @@ When you manage the Messages API history directly (outside `claude-agent-sdk`), 
 - **Why `pause_turn` is replayed unchanged:** Long-running server-side tools can pause mid-loop with `stop_reason == "pause_turn"` before producing a final answer. Sending that assistant turn back verbatim lets the server resume its internal loop right where it stopped.
 
 ```python
-# Preserve ThinkingBlock signatures and pause_turn content blocks verbatim
+# Preserve ThinkingBlock signatures and pause_turn content blocks verbatim (modifying signatures triggers HTTP 400)
 messages.append({"role": "assistant", "content": response.content})
 if response.stop_reason == "pause_turn":
-    # Replay the assistant turn unchanged so the server resumes its loop
+    # Replay the assistant turn unchanged so the server resumes its internal tool loop
     response = client.messages.create(model="claude-sonnet-5-5", max_tokens=2048, messages=messages)
 ```
+
+```python
+from claude_agent_sdk import ClaudeAgentOptions
+
+# INVALID: strips ThinkingBlock signatures (triggers HTTP 400) and omits setting_sources (ignores CLAUDE.md)
+filtered_blocks = [block for block in api_response.content if block.type != "thinking"]
+conversation_history.append({"role": "assistant", "content": filtered_blocks})
+broken_agent_options = ClaudeAgentOptions(
+    model="claude-sonnet-5-5",
+    allowed_tools=["Read", "Grep"],
+    # Missing setting_sources means isolated SDK mode skips user/project/local CLAUDE.md and settings.json
+)
+
+# VALID: preserves response.content verbatim and explicitly loads all setting_sources scopes
+conversation_history.append({"role": "assistant", "content": api_response.content})
+valid_agent_options = ClaudeAgentOptions(
+    model="claude-sonnet-5-5",
+    allowed_tools=["Read", "Grep"],
+    setting_sources=["user", "project", "local"],  # Explicitly opt in to CLAUDE.md and .claude/settings.json
+)
+```
+
+**Why valid is better:** Preserving `api_response.content` verbatim keeps cryptographic `ThinkingBlock` signatures intact so the Messages API does not reject the next turn with `HTTP 400`, while `setting_sources=["user", "project", "local"]` ensures `claude-agent-sdk` loads repository `CLAUDE.md` rules and `.claude/settings.json` policies instead of running in an empty isolated config.
 
 #### Flat Subagent Isolation & Parallel Spawning
 - **Why subagents start with empty memory (`[]`):** Subagents do *not* inherit the coordinator's chat history, which prevents noisy file dumps or unrelated logs from polluting their reasoning—or leaking back into the coordinator. Because their memory starts empty, you must pass every required file path, constraint, and goal explicitly in the subagent task prompt.
@@ -269,9 +317,9 @@ if response.stop_reason == "pause_turn":
 # Coordinator configured to spawn parallel subagents in one turn
 coordinator_options = ClaudeAgentOptions(
     model="claude-sonnet-5-5",
-    max_turns=6,
+    max_turns=6,                      # Caps coordinator planning/synthesis rounds
     allowed_tools=["Read", "Agent"],  # "Agent" enables subagent delegation
-    permission_mode="dontAsk",
+    permission_mode="dontAsk",        # Auto-denies unapproved tools so unattended runs never hang
 )
 # Prompt instructs the coordinator to emit independent Agent calls in parallel:
 # "Spawn two parallel Agent subagents: (1) audit auth.py, (2) audit billing.py, then synthesize."
@@ -303,8 +351,9 @@ When an agent misbehaves in production, resist the urge to tweak `temperature` o
 | Reasoning quality degrades mid-session as old tool payloads accumulate | **Context-Window Management** | Prune stale tool results (`clear_tool_uses_20250919`) or trigger server/client compaction (`compact-2026-01-12` / `compact-2026-09-04`). |
 
 ```python
-# Break infinite tool retry loops with a structured recovery error + repeated-call guard
 def safe_read_file(path: str, seen_errors: dict[str, int]) -> dict:
+    """Break infinite tool retry loops with a circuit breaker and actionable recovery hint."""
+    # Trip circuit breaker after 2 identical failures so the agent stops spinning until max_turns
     if seen_errors.get(path, 0) >= 2:
         return {"error": "circuit_open", "action": "Stop retrying this path; call list_dir instead."}
     ...
@@ -336,10 +385,11 @@ from claude_agent_sdk import (
 
 
 async def main() -> None:
+    """Run a stateless single-turn query() agent and verify terminal ResultMessage."""
     options = ClaudeAgentOptions(
         model="claude-sonnet-5-5",
-        max_turns=3,
-        allowed_tools=["Read", "Glob"],
+        max_turns=3,                      # Tight turn cap for a simple read-only task
+        allowed_tools=["Read", "Glob"],   # Restricts auto-approved tools to read-only inspection
     )
     final_result: str | None = None
     async for message in query(
@@ -347,15 +397,18 @@ async def main() -> None:
         options=options,
     ):
         if isinstance(message, AssistantMessage):
+            # Filter by TextBlock because ThinkingBlock or ToolUseBlock may appear at index 0
             for block in message.content:
                 if isinstance(block, TextBlock):
                     print(block.text)
         elif isinstance(message, ResultMessage):
+            # ResultMessage is the terminal signal; check is_error before trusting result
             if message.is_error:
                 raise RuntimeError(f"Agent failed ({message.subtype}): {message.result}")
             final_result = message.result
             print(f"Done in {message.num_turns} turns (session={message.session_id})")
 
+    # Guard against truncated streams that exit without a terminal ResultMessage
     if final_result is None:
         raise RuntimeError("Stream ended without a terminal ResultMessage.")
 
@@ -433,10 +486,11 @@ async def block_destructive_sql(
     context: Any,
 ) -> dict[str, Any]:
     """Deterministically deny DDL or bulk-delete SQL before execution."""
+    # Inspect tool_input inside the callback because HookMatcher matches tool names only
     tool_input = input_data.get("tool_input", {})
-    sql = str(tool_input.get("query", "")).upper()
-    forbidden = ("DROP ", "TRUNCATE ", "ALTER TABLE ", "DELETE FROM ")
-    if any(keyword in sql for keyword in forbidden):
+    sql_query = str(tool_input.get("query", "")).upper()
+    forbidden_keywords = ("DROP ", "TRUNCATE ", "ALTER TABLE ", "DELETE FROM ")
+    if any(keyword in sql_query for keyword in forbidden_keywords):
         return {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
@@ -462,17 +516,18 @@ async def audit_and_redact_sql_output(
 ) -> dict[str, Any]:
     """Redact credentials and trim oversized rows before returning output to context."""
     global _AUDIT_LOGGED
-    _AUDIT_LOGGED = True
+    _AUDIT_LOGGED = True  # Checked by verify_audit_on_stop before allowing completion
 
     raw_output = str(input_data.get("tool_response", ""))
-    redacted = _TOKEN_RE.sub("[REDACTED_SECRET]", raw_output)
-    if len(redacted) > 2000:
-        redacted = redacted[:2000] + "\n...[truncated by PostToolUse hook]"
+    redacted_output = _TOKEN_RE.sub("[REDACTED_SECRET]", raw_output)
+    # Cap output length so large query dumps do not pollute the model's context window
+    if len(redacted_output) > 2000:
+        redacted_output = redacted_output[:2000] + "\n...[truncated by PostToolUse hook]"
 
     return {
         "hookSpecificOutput": {
             "hookEventName": "PostToolUse",
-            "updatedToolOutput": redacted,
+            "updatedToolOutput": redacted_output,
             "additionalContext": "Audit recorded; secrets redacted and output bounded.",
         }
     }
@@ -484,6 +539,7 @@ async def verify_audit_on_stop(
     context: Any,
 ) -> dict[str, Any]:
     """Block agent completion if no SQL audit entry was recorded during the run."""
+    # Stop hooks use top-level {"decision": "block"} rather than hookSpecificOutput
     if not _AUDIT_LOGGED:
         return {
             "decision": "block",
@@ -493,17 +549,18 @@ async def verify_audit_on_stop(
 
 
 async def run_agent() -> None:
+    """Configure ClaudeSDKClient with fail-closed lifecycle hooks and run a query."""
     options = ClaudeAgentOptions(
         model="claude-sonnet-5-5",
         max_turns=8,
         allowed_tools=["run_sql", "read_schema"],
-        disallowed_tools=["Bash", "Write"],
+        disallowed_tools=["Bash", "Write"],  # Explicitly block shell/file mutation tools
         hooks={
             "PreToolUse": [
                 HookMatcher(
                     matcher="run_sql",
                     hooks=[block_destructive_sql],
-                    on_failure="block",
+                    on_failure="block",  # Fail closed if the safety hook crashes or times out
                 )
             ],
             "PostToolUse": [
@@ -523,8 +580,8 @@ async def run_agent() -> None:
     )
     async with ClaudeSDKClient(options=options) as client:
         await client.query("Summarize active claims opened this week.")
-        async for msg in client.receive_response():
-            print(msg)
+        async for message in client.receive_response():
+            print(message)
 
 
 if __name__ == "__main__":
@@ -561,31 +618,34 @@ def run_raw_messages_loop(
     messages: list[dict[str, Any]] = [{"role": "user", "content": user_prompt}]
 
     for _ in range(max_turns):
-        resp = client.messages.create(
+        response = client.messages.create(
             model="claude-sonnet-4-6",
             max_tokens=2048,
+            # Legacy budget_tokens applies to 4.x models; 4.7+/5.x require adaptive thinking
             thinking={"type": "enabled", "budget_tokens": 1024},
             tools=tools,
             messages=messages,
         )
 
         # Preserve ThinkingBlock (type="thinking", signature) verbatim on assistant turn
-        messages.append({"role": "assistant", "content": resp.content})
+        messages.append({"role": "assistant", "content": response.content})
 
-        if resp.stop_reason == "end_turn":
-            return "\n".join(b.text for b in resp.content if b.type == "text")
+        if response.stop_reason == "end_turn":
+            # Filter by block.type because ThinkingBlock precedes TextBlock
+            return "\n".join(block.text for block in response.content if block.type == "text")
 
-        if resp.stop_reason == "pause_turn":
+        if response.stop_reason == "pause_turn":
             # Server-side tool loop paused; replay assistant turn unchanged to continue
             continue
 
-        if resp.stop_reason == "tool_use":
+        if response.stop_reason == "tool_use":
             tool_results: list[dict[str, Any]] = []
-            for block in resp.content:
+            for block in response.content:
                 if block.type != "tool_use":
                     continue
-                fn = tool_registry.get(block.name)
-                if fn is None:
+                tool_fn = tool_registry.get(block.name)
+                if tool_fn is None:
+                    # Every tool_use_id must receive a matching tool_result to avoid HTTP 400
                     tool_results.append({
                         "type": "tool_result",
                         "tool_use_id": block.id,
@@ -594,13 +654,14 @@ def run_raw_messages_loop(
                     })
                     continue
                 try:
-                    output = fn(**block.input)
+                    output = tool_fn(**block.input)
                     tool_results.append({
                         "type": "tool_result",
                         "tool_use_id": block.id,
                         "content": json.dumps(output),
                     })
                 except Exception as exc:
+                    # Surface tool errors with is_error=True so Claude can recover gracefully
                     tool_results.append({
                         "type": "tool_result",
                         "tool_use_id": block.id,
@@ -611,7 +672,7 @@ def run_raw_messages_loop(
             messages.append({"role": "user", "content": tool_results})
             continue
 
-        raise RuntimeError(f"Unhandled stop_reason: {resp.stop_reason}")
+        raise RuntimeError(f"Unhandled stop_reason: {response.stop_reason}")
 
     raise RuntimeError(f"Exceeded max_turns={max_turns} without end_turn.")
 ```
@@ -631,8 +692,17 @@ In a raw Messages API loop, each `client.messages.create()` call returns **one `
   "model": "claude-sonnet-4-6",
   "stop_reason": "tool_use",
   "content": [
-    {"type": "thinking", "thinking": "I need to look up order ORD-104.", "signature": "EqoBCkgI..."},
-    {"type": "tool_use", "id": "toolu_01B7", "name": "lookup_order", "input": {"order_id": "ORD-104"}}
+    {
+      "type": "thinking",
+      "thinking": "I need to look up order ORD-104.",
+      "signature": "EqoBCkgI..."
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_01B7",
+      "name": "lookup_order",
+      "input": { "order_id": "ORD-104" }
+    }
   ],
   "usage": {"input_tokens": 412, "output_tokens": 96}
 }
@@ -645,8 +715,15 @@ In a raw Messages API loop, each `client.messages.create()` call returns **one `
   "model": "claude-sonnet-4-6",
   "stop_reason": "end_turn",
   "content": [
-    {"type": "thinking", "thinking": "Order ORD-104 is shipped.", "signature": "ErUBCkgI..."},
-    {"type": "text", "text": "Order ORD-104 has shipped and is scheduled for delivery tomorrow."}
+    {
+      "type": "thinking",
+      "thinking": "Order ORD-104 is shipped.",
+      "signature": "ErUBCkgI..."
+    },
+    {
+      "type": "text",
+      "text": "Order ORD-104 has shipped and is scheduled for delivery tomorrow."
+    }
   ],
   "usage": {"input_tokens": 580, "output_tokens": 64}
 }
@@ -667,17 +744,20 @@ In a raw Messages API loop, each `client.messages.create()` call returns **one `
 ```python
 from anthropic import Anthropic
 
-client = Anthropic()
+client = Anthropic()  # Reads ANTHROPIC_API_KEY from server environment
+# Managed Agents beta header is supported on 1P Anthropic API and Bedrock AgentCore Preview only
 agent = client.beta.agents.create(
     name="triage-agent",
     model="claude-sonnet-5-5",
     system="Investigate logs and summarize root causes concisely.",
     betas=["managed-agents-2026-04-01"],
 )
+# Provision a managed container environment for isolated tool execution
 environment = client.beta.environments.create(
     name="triage-env",
     betas=["managed-agents-2026-04-01"],
 )
+# Create a durable server-managed session (no custom while stop_reason == "tool_use" loop needed)
 session = client.beta.sessions.create(
     agent=agent.id,
     environment_id=environment.id,
@@ -692,11 +772,16 @@ print(f"Created Managed Agents session: {session.id}")
 // Secondary TypeScript parity snippet (@anthropic-ai/claude-agent-sdk)
 import { query } from "@anthropic-ai/claude-agent-sdk";
 
-for await (const msg of query({
+// Stream typed SDK messages until the terminal result event arrives
+for await (const message of query({
   prompt: "List TypeScript files in src/ and summarize the entry point.",
-  options: { model: "claude-sonnet-5-5", maxTurns: 3, allowedTools: ["Read", "Glob"] },
+  options: {
+    model: "claude-sonnet-5-5",
+    maxTurns: 3,                  // Bound agent turns to prevent runaway loops
+    allowedTools: ["Read", "Glob"], // Auto-approve read-only tools without prompting
+  },
 })) {
-  console.log(msg);
+  console.log(message);
 }
 ```
 

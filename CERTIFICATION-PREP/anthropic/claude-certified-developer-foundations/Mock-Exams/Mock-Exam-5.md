@@ -126,11 +126,11 @@
 - C. `0.35` indicates that 35% of booking tool schemas failed `strict: true` validation during the 5-run eval.
 - D. `pass@5 = 0.96` means >=1 success in 5 tries; `pass^5 = 0.35` means all 5 tries succeed only 35% of the time.
 
-**M19 (D4).** A RAG QA bot scores 95% on short FAQ queries in aggregate, but users complain that multi-page regulatory PDFs fail frequently. Inspection reveals 90% of the eval dataset consists of 1-page FAQs. What evaluation technique exposes this blind spot?
-- A. Increasing `max_tokens` on the LLM-as-judge prompt so long PDF answers are not truncated during scoring.
-- B. Stratified **document-type spot checks** (per-category slices) instead of relying solely on aggregate pass rates.
-- C. Running `pass@10` across the unstratified 90%-FAQ dataset to measure whether PDFs pass on retry.
-- D. Replacing `<document>` XML tags with Markdown headings in the eval runner to normalize token counts.
+**M19 (D4).** A RAG assistant begins replying `"I cannot find any policy details"` on valid queries. Trace inspection shows `retrieved_chunks: []` because a recent deployment broke the tenant ACL filter in the vector query, even though the system prompt is unchanged. What is the right diagnosis and fix?
+- A. Add `"Look harder for policy details"` to the system prompt and raise `output_config.effort` to `"max"`.
+- B. Diagnose this as an integration-layer retrieval defect and fix the tenant ACL filter before touching any prompt.
+- C. Switch from `claude-sonnet-5-5` to `claude-opus-5-5` so the model infers missing policy clauses.
+- D. Lower the LLM-as-judge Cohen's $\kappa$ threshold from `0.70` to `0.40` so empty-retrieval runs pass CI.
 
 **M20 (D5).** A team upgrades from `claude-opus-4-6` to `claude-opus-5-5` and keeps `thinking={"type": "enabled", "budget_tokens": 8192}` in their request builder. Every call fails with HTTP `400`. Why?
 - A. `claude-opus-5-5` requires `stream=True` whenever `thinking` is enabled with a budget above `4,096` tokens.
@@ -222,11 +222,11 @@
 - C. A repo-root `CLAUDE.md` file documenting PostgreSQL connection strings and OAuth scopes.
 - D. A `PostToolUse` hook in `claude-agent-sdk` that intercepts local Bash SQL queries and injects tokens.
 
-**M35 (D8).** Traces show an agent failing on `assign_engineer(engineer_id)` because Claude passes `"jdoe@company.com"` instead of `"ENG-402"`. Which tool-design fix resolves this?
-- A. Remove `engineer_id` from `"required"` so Claude can omit the field when it only knows an email address.
-- B. Set `tool_choice={"type": "any"}` with `thinking={"type": "adaptive"}` so the model re-checks IDs.
-- C. Document `ENG-###` examples in schema and return an `is_error=True` format hint on email input.
-- D. Downgrade from `MCPServer` (`mcp>=2.3.0`) to legacy `FastMCP` (`mcp 1.x`) for looser string coercion.
+**M35 (D8).** Your engineering team wants to package a repeatable 5-step database-migration playbook (checklist + helper Python script) so Claude Code loads it on demand across repositories without running a live external server. Which capability mechanism fits best?
+- A. Build a remote Streamable HTTP `MCPServer` with OAuth 2.1 just to serve static Markdown instructions.
+- B. Paste the 5-step playbook and Python script into every repository's root `CLAUDE.md`.
+- C. Author a **`SKILL.md`** (with `scripts/` and `context: fork` if isolated) packaged in a plugin if shared multi-repo.
+- D. Hard-code the migration steps into a `tool_choice={"type": "any"}` Messages API call.
 
 ---
 
@@ -375,13 +375,13 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **C:** `pass^5 = 0.35` measures run-to-run reliability on the eval set, not `strict: true` schema validation failures.
   - 💡 **When to Pick Which (Exam Hint):** Use `pass^k` as your production readiness gate for unattended workflows; use `pass@k` only when multiple candidate runs can be generated and verified before acting.
 
-- **M19: B** — **Domain 4 · Eval, Testing, and Debugging (Document-Type Spot Checks)**
-  - ✅ **Why Correct:** Running stratified **document-type spot checks** (per-category slices) exposes multi-page regulatory PDF failures that are masked by 90% 1-page FAQs in aggregate pass rates.
+- **M19: B** — **Domain 4 · Eval, Testing, and Debugging (Failure-Mode Isolation: Integration Layer vs. Model)**
+  - ✅ **Why Correct:** Empty `retrieved_chunks: []` in the trace proves the defect is in the integration/retrieval layer (broken tenant ACL filter), not in Claude's reasoning; fix the integration bug first without modifying prompts.
   - ❌ **Why Other Options Are Incorrect:**
-    - **A:** Increasing `max_tokens` on the judge does not fix an eval dataset skewed 90% toward 1-page FAQs.
-    - **C:** Running `pass@10` on the same unstratified dataset still masks PDF failures behind the 90% FAQ majority.
-    - **D:** Replacing `<document>` XML tags with Markdown headings does not stratify the evaluation metrics by document type.
-  - 💡 **When to Pick Which (Exam Hint):** Never rely solely on aggregate accuracy when inputs vary in length or type; slice evals by document type and sample failures per slice.
+    - **A:** Editing the prompt or raising effort cannot recover documents that were never retrieved into context.
+    - **C:** Switching to Opus when zero documents are retrieved would only encourage hallucination from memory.
+    - **D:** Lowering judge calibration thresholds masks a real production outage instead of fixing the ACL filter.
+  - 💡 **When to Pick Which (Exam Hint):** Always inspect `retrieved_chunks`, tool inputs/outputs, and `stop_reason` in traces first—never rewrite prompts to compensate for an integration-layer bug.
 
 - **M20: C** — **Domain 5 · Model Selection and Optimization (`budget_tokens` `400` on `5.x`)**
   - ✅ **Why Correct:** `claude-opus-5-5` (`4.7+` and `5.x`) rejects manual `budget_tokens` with HTTP `400`, requiring migration to `thinking={"type": "adaptive"}` and `output_config={"effort": ...}`.
@@ -502,10 +502,10 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **D:** A `PostToolUse` hook runs after local tool calls rather than serving remote multi-client database queries.
   - 💡 **When to Pick Which (Exam Hint):** Choose a remote `MCPServer` (Streamable HTTP + OAuth 2.1) for shared live external I/O with per-user auth; choose a Skill for stateless procedural instructions.
 
-- **M35: C** — **Domain 8 · Tools and MCP (Schema Format Example + Structured Error)**
-  - ✅ **Why Correct:** Documenting `ENG-###` examples in the schema description and returning an `is_error=True` format hint on email input resolves parameter confusion cleanly.
+- **M35: C** — **Domain 8 · Tools and MCP (Capability Mechanism Selection: Skill vs. MCP vs. `CLAUDE.md`)**
+  - ✅ **Why Correct:** A repeatable procedural playbook with bundled helper scripts and zero live external API state belongs in a **`SKILL.md`** (lazy-loaded on demand, packaged in a plugin for multi-repo distribution).
   - ❌ **Why Other Options Are Incorrect:**
-    - **A:** Removing `engineer_id` from `"required"` allows incomplete calls without a target engineer.
-    - **B:** Combining `tool_choice={"type": "any"}` with `thinking={"type": "adaptive"}` returns HTTP `400`.
-    - **D:** Downgrading to legacy `FastMCP` (`mcp 1.x`) uses deprecated SDK classes and does not enforce `ENG-###` formatting.
-  - 💡 **When to Pick Which (Exam Hint):** Fix recurring argument-format mistakes with concrete examples in the parameter schema + actionable `is_error=True` hints; fix oversized tool payloads with server-side response shaping.
+    - **A:** An `MCPServer` is designed for live external I/O, databases, or shared APIs—not static procedural checklists.
+    - **B:** Putting a large 5-step playbook in root `CLAUDE.md` bloats every unrelated session's context window.
+    - **D:** `tool_choice="any"` forces tool calls on a Messages API request rather than packaging a reusable Claude Code workflow.
+  - 💡 **When to Pick Which (Exam Hint):** Pick **MCP** for live external I/O/auth, **Skill (`SKILL.md`)** for on-demand procedural playbooks/scripts, **Subagent** for isolated personas/tool caps, and **Hook** for deterministic enforcement.

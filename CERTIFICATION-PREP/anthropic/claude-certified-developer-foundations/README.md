@@ -2,7 +2,7 @@
 
 **Active Blueprint:** `Version 1.1` (Effective December 7, 2026) · **Exam Code:** `CCDV-F` · **Authoritative Archive:** [Foundations Exam Guide v1.1 (PDF)](../official-guides/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf)
 
-This directory is your complete, Python-first preparation suite for the **Claude Certified Developer – Foundations (`CCDV-F`)** credential. It pairs plain-language domain study guides with runnable Python 3.12+ diagnostics, realistic architecture scenarios, trace/log debugging labs, a 32-item weighted question bank, and six timed 35-item mock exams.
+This directory is your complete, Python-first preparation suite for the **Claude Certified Developer – Foundations (`CCDV-F`)** credential. It pairs plain-language domain study guides with runnable Python 3.12+ diagnostics, realistic architecture scenarios, trace/log debugging labs, a 32-item weighted question bank, six timed 35-item mock sprints, and a full-length 70-item / 120-minute simulation (`312` total items).
 
 ---
 
@@ -66,7 +66,7 @@ flowchart TD
 8. 🛠️ [D8: Tools and MCP (10%)](./Domain-Study-Guides/D8-Tools-and-MCP.md)
 
 ### Practice, Diagnostics & Timed Simulation
-- 🎬 [Scenario-Bank/Scenarios.md](./Scenario-Bank/Scenarios.md) — 22 realistic Foundations engineering scenarios with constraints, trade-offs, and model solutions, plus **11 cross-domain Deep-Dive Learning Guides** covering all 8 domains and 24 named skills (`D1.1`–`D8.3`):
+- 🎬 [Scenario-Bank/Scenarios.md](./Scenario-Bank/Scenarios.md) — 24 realistic Foundations engineering scenarios (`S01`–`S24`) with constraints, trade-offs, and model solutions, plus **11 cross-domain Deep-Dive Learning Guides** covering all 8 domains and 24 named skills (`D1.1`–`D8.3`):
   1. [Agent Runtime, Cloud Parity & Subagent Isolation](./Scenario-Bank/Agent-Runtime-Isolation-Deep-Dive.md) (`D1.1`–`D1.3`)
   2. [Structured Data Extraction](./Scenario-Bank/Structured-Extraction-Deep-Dive.md) (`D1.1`, `D2.1`, `D4.2`, `D5.1`, `D6.3`)
   3. [SSE Streaming, Error Semantics & Context Compaction](./Scenario-Bank/Streaming-Resilience-Context-Deep-Dive.md) (`D2.1`, `D2.4`, `D6.1`)
@@ -79,11 +79,12 @@ flowchart TD
   10. [Indirect Prompt Injection, Hooks & Credential Security](./Scenario-Bank/Security-Hooks-Isolation-Deep-Dive.md) (`D1.2`, `D7.1`–`D7.3`, `D8.1`)
   11. [Tools, MCP Servers & Capability Selection](./Scenario-Bank/Tools-MCP-Capability-Deep-Dive.md) (`D8.1`–`D8.3`)
 - 🔬 [Artifact-Diagnostics/Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) — 12 log, trace, config, and Python-code debugging cases with root causes and rejected alternatives.
-- ⚡ [Cheat-Sheets/Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) — Printable 1-page reference for Messages API, streaming, caching floors, `MCPServer`, and Claude Code.
-- 🎯 [Cheat-Sheets/Exam-Distractors-and-Lookalikes.md](./Cheat-Sheets/Exam-Distractors-and-Lookalikes.md) — High-risk look-alike pairs across all 8 domains and the incompatible-parameter / HTTP error matrix.
-- 🚀 [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) — 15–30 minute final review checklist and rapid-fire flashcards.
+- ⚡ [Cheat-Sheets/Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) — 1-page API, CLI, caching-floor, and schema syntax reference.
+- 🎯 [Cheat-Sheets/Exam-Distractors-and-Lookalikes.md](./Cheat-Sheets/Exam-Distractors-and-Lookalikes.md) — Canonical look-alike pairs, incompatible-parameter / HTTP error matrix, and red-flag distractor elimination.
+- 📖 [Refreshers/CCDV-F-Complete-Exam-Refresher.md](./Refreshers/CCDV-F-Complete-Exam-Refresher.md) — Complete study refresher with code/schema patterns, pacing, and 50/50 tie-breakers ([Printable HTML](./Refreshers/CCDV-F-Pre-Exam-Refresher-Printable.html) · [Printable PDF](./Refreshers/CCDV-F-Pre-Exam-Refresher-Printable.pdf)).
+- 🚀 [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) — 15-minute exam-day rapid drill (10-second rules, flashcards, pacing cues, and teach-back prompts).
 - ❓ [Question-Bank/Questions.md](./Question-Bank/Questions.md) — 32 weighted, scenario-driven items with full A/B/C/D rationales.
-- **Mock Exams (`6` Full 35-Item Timed Simulations):** [Mock Exam 1](./Mock-Exams/Mock-Exam-1.md) · [Mock Exam 2](./Mock-Exams/Mock-Exam-2.md) · [Mock Exam 3](./Mock-Exams/Mock-Exam-3.md) · [Mock Exam 4](./Mock-Exams/Mock-Exam-4.md) · [Mock Exam 5](./Mock-Exams/Mock-Exam-5.md) · [Mock Exam 6](./Mock-Exams/Mock-Exam-6.md) — Each 60-minute weighted simulation includes `score_mock_exam()` scoring and full A/B/C/D rationales.
+- **Mock Exams (`6` 35-Item Timed Sprints + `1` Full-Length 70-Item Simulation):** [Mock Exam 1](./Mock-Exams/Mock-Exam-1.md) · [Mock Exam 2](./Mock-Exams/Mock-Exam-2.md) · [Mock Exam 3](./Mock-Exams/Mock-Exam-3.md) · [Mock Exam 4](./Mock-Exams/Mock-Exam-4.md) · [Mock Exam 5](./Mock-Exams/Mock-Exam-5.md) · [Mock Exam 6](./Mock-Exams/Mock-Exam-6.md) · [Mock Exam 7 — Full-Length (70 Items / 120 Min)](./Mock-Exams/Mock-Exam-7-Full-Length.md) — Includes `score_mock_exam()` scoring and full A/B/C/D rationales.
 
 ### Runnable Python 3.12+ Diagnostics & Practice Notebooks
 - 📓 [Notebooks/README.md](./Notebooks/README.md) — 8 domain-aligned Jupyter practice notebooks (`D1`–`D8`) with GitHub rendering, exam-term highlights, Offline Simulation Mode, and reloadable `.env` Live API Mode.

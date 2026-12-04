@@ -105,10 +105,12 @@ Because `POST /v1/messages` is completely stateless, Anthropic's servers do not 
 response = client.messages.create(
     model="claude-sonnet-5-5",
     max_tokens=1024,
+    # disable_parallel_tool_use prevents concurrent tool_use blocks when your loop handles one at a time
     tool_choice={"type": "auto", "disable_parallel_tool_use": True},
     tools=[lookup_order_schema],
     messages=messages,
 )
+# Never assume response.content[0] is text or tool_use; ThinkingBlock may appear first
 tool_calls = [block for block in response.content if block.type == "tool_use"]
 ```
 
@@ -134,7 +136,7 @@ An HTTP `200 OK` only means the API server processed your request without a tran
 - `end_turn`: The model completed its response naturally.
 - `max_tokens`: Output hit your `max_tokens` ceiling and was truncated mid-thought—raise `max_tokens` or paginate.
 - `tool_use`: The model paused to request one or more tool calls; execute them and append `tool_result` blocks in the next `user` turn.
-- `pause_turn`: A server-side tool loop (such as web search or code execution) paused after reaching an internal turn limit; resend the response `content` in a new `user` or `assistant` continuation turn as documented to let Claude finish.
+- `pause_turn`: A server-side tool loop (such as web search or code execution) paused after reaching an internal turn limit; append the `assistant` response `content` unchanged to `messages` and continue the loop so Claude can finish.
 - `stop_sequence`: The model emitted one of your configured `stop_sequences`.
 - `refusal`: A safety classifier or policy boundary refused the request.
 
@@ -144,10 +146,12 @@ An HTTP `200 OK` only means the API server processed your request without a tran
 
 # VALID: branch on stop_reason and filter blocks by type
 if response.stop_reason == "tool_use":
-    tool_calls = [b for b in response.content if b.type == "tool_use"]
+    tool_calls = [block for block in response.content if block.type == "tool_use"]
 elif response.stop_reason == "max_tokens":
+    # Truncated output can produce invalid JSON or incomplete answers
     raise RuntimeError("Response truncated; increase max_tokens or paginate.")
 elif response.stop_reason == "pause_turn":
+    # Replay server-side tool loop turn unchanged so the API can resume
     messages.append({"role": "assistant", "content": response.content})
 elif response.stop_reason == "refusal":
     handle_policy_refusal(response)
@@ -165,16 +169,20 @@ Prompting alone cannot guarantee valid JSON under complex nesting, so Structured
 ```python
 from pydantic import BaseModel
 
+
 class Invoice(BaseModel):
+    """Structured schema enforced via constrained decoding."""
+
     invoice_id: str
     total_usd: float
+
 
 # Constrained decoding guarantees response.parsed_output matches Invoice
 response = client.messages.parse(
     model="claude-sonnet-5-5",
-    max_tokens=512,
+    max_tokens=512,  # Must be large enough to emit the full JSON object without truncation
     messages=[{"role": "user", "content": "Extract invoice INV-42 ($149.99)."}],
-    output_format=Invoice,
+    output_format=Invoice,  # SDK compiles Invoice into output_config["format"]
 )
 ```
 
@@ -208,10 +216,15 @@ When your application repeatedly sends identical long system instructions, tool 
 | **Data Retention & Zero Data Retention (`ZDR`)** | Eligible for `ZDR` agreements. | **29-day result retention**; **excluded from `ZDR`**. |
 
 ```python
+# Message Batches API: 50% cost discount, 24h async window, 29-day retention (excluded from ZDR)
 batch = client.messages.batches.create(
     requests=[{
-        "custom_id": "doc-001",
-        "params": {"model": "claude-sonnet-5-5", "max_tokens": 512, "messages": [{"role": "user", "content": "..."}]},
+        "custom_id": "doc-001",  # Required correlation ID to match async results to inputs
+        "params": {
+            "model": "claude-sonnet-5-5",
+            "max_tokens": 512,
+            "messages": [{"role": "user", "content": "..."}],
+        },
     }]
 )
 ```
@@ -242,15 +255,22 @@ Three boundary rules govern almost every Domain 2 surface and schema question:
 from pathlib import Path
 from anthropic import AsyncAnthropic
 
-# Backend boundary: load workspace rules explicitly and validate client input server-side
+
 async def handle_support_request(user_query: str, session_history: list[dict]) -> str:
+    """Load workspace rules explicitly and call the raw Messages API asynchronously."""
+    # Raw Messages API does not auto-load CLAUDE.md or .claude/rules/; read them explicitly
     style_rules = Path(".claude/rules/style.md").read_text(encoding="utf-8")
+    # Use AsyncAnthropic in async services so network I/O never blocks the event loop
     client = AsyncAnthropic()  # Reads ANTHROPIC_API_KEY from server environment
     messages = [*session_history, {"role": "user", "content": user_query}]
-    resp = await client.messages.create(
-        model="claude-sonnet-5-5", max_tokens=512, system=style_rules, messages=messages
+    response = await client.messages.create(
+        model="claude-sonnet-5-5",
+        max_tokens=512,
+        system=style_rules,
+        messages=messages,
     )
-    return "".join(b.text for b in resp.content if b.type == "text")
+    # Filter by block.type because ThinkingBlock may precede TextBlock
+    return "".join(block.text for block in response.content if block.type == "text")
 ```
 
 > **Exam Perspective:** If a scenario says *"A prompt worked in Claude Code but ignores coding standards when called from a Python microservice,"* the root cause is that the raw Messages API does not auto-load `CLAUDE.md` or `.claude/rules/`—your backend must load and pass them explicitly.
@@ -307,6 +327,48 @@ The official Python SDK (`anthropic>=2.14.0`) defaults to **`max_retries=2`** an
 
 **Streaming Event & Terminal-Event Defects:** When debugging degraded streaming code, verify two invariants first: (1) the consumer must accumulate all `content_block_delta` chunks until **`message_stop`** rather than exiting on `content_block_stop` (which only closes one block, such as `thinking` at `index=0`), and (2) it must read `stop_reason` from **`message_delta`** and discard partial buffers if a mid-stream `event: error` (`overloaded_error`, `529`) arrives without `message_stop`.
 
+```python
+from anthropic import RateLimitError
+
+
+# INVALID: exits SSE stream on content_block_stop and retries enforced_spend_limit_reached
+def broken_stream_and_retry(stream_events, rate_limit_error: RateLimitError):
+    """Demonstrate premature SSE termination and futile spend-limit retries."""
+    accumulated_text = []
+    for stream_event in stream_events:
+        if stream_event.type == "content_block_delta" and stream_event.delta.type == "text_delta":
+            accumulated_text.append(stream_event.delta.text)
+        elif stream_event.type == "content_block_stop":
+            # Bug: content_block_stop only ends one block (e.g., ThinkingBlock at index 0)
+            break
+    if isinstance(rate_limit_error, RateLimitError):
+        return "retry_with_backoff"  # Bug: retries even when spend cap is exhausted
+
+
+# VALID: consumes SSE until message_stop, reads message_delta.delta.stop_reason, and halts on spend limit
+def resilient_stream_and_retry(stream_events, rate_limit_error: RateLimitError | None = None):
+    """Consume full SSE stream to message_stop and halt immediately on enforced spend limits."""
+    accumulated_text = []
+    final_stop_reason = None
+    for stream_event in stream_events:
+        if stream_event.type == "content_block_delta" and stream_event.delta.type == "text_delta":
+            accumulated_text.append(stream_event.delta.text)
+        elif stream_event.type == "message_delta":
+            # Terminal stop_reason arrives on message_delta, not content_block_stop
+            final_stop_reason = stream_event.delta.stop_reason
+        elif stream_event.type == "message_stop":
+            break
+    if rate_limit_error is not None:
+        error_payload = str(rate_limit_error)
+        if "enforced_spend_limit_reached" in error_payload:
+            # Spend cap is a hard policy stop; retrying wastes calls until billing/limit is raised
+            raise rate_limit_error
+        return "retry_with_backoff"
+    return "".join(accumulated_text), final_stop_reason
+```
+
+**Why valid is better:** Waiting for `message_stop` and reading `message_delta.delta.stop_reason` prevents truncating multi-block responses right after an initial `ThinkingBlock`, while checking for `enforced_spend_limit_reached` avoids futile retry storms against a hard workspace billing cap.
+
 #### Files API (`file_id` Semantics), Multi-Format Ingestion & Cloud-Provider Parity
 When an application asks multiple follow-up questions about the same large PDF, image, or plain-text file, re-sending base64 bytes on every turn wastes upload bandwidth and slows down requests. On the **first-party Anthropic API**, you can upload the file once via the **Files API (`files-api-2025-04-14`, up to `500 MB`)** and reference its `file_id` across subsequent turns.
 
@@ -315,7 +377,16 @@ Crucially, `file_id` is an **opaque, workspace-scoped server reference**—it is
 ```python
 uploaded = client.beta.files.upload(file=("contract.pdf", pdf_bytes, "application/pdf"))
 doc_block = {"type": "document", "source": {"type": "file", "file_id": uploaded.id}}
+# Clean up the workspace-scoped file once processing completes
+client.beta.files.delete(uploaded.id)
 ```
+
+| Multi-Format Ingestion Case | Correct Content Block & API Pattern | Common Defect That Triggers `400` or Bad Output | Recovery / Fix |
+|---|---|---|---|
+| **PDF (`application/pdf`)** | `{"type": "document", "source": {"type": "file", "file_id": ...}}` (with `files-api-2025-04-14`) | Sending > `32 MB` inline on Bedrock/Vertex or > `100` visual pages on Vertex | Use Files API on 1P Anthropic API (`<= 500 MB`) or split/pre-extract pages on Bedrock/Vertex |
+| **Images (`image/png`, `image/jpeg`, `image/webp`)** | `{"type": "image", "source": {"type": "file", "file_id": ...}}` (resized `<= 1568px`) | Placing an `image/png` `file_id` inside `"type": "document"` or exceeding `8000px` per edge | Match `"type": "image"` to image MIME types and downscale edges before upload |
+| **Plain Text / Markdown (`text/plain`)** | `{"type": "document", "source": {"type": "file", "file_id": ...}}` or inline `<document>` text | Assuming `file_id` works across different workspaces or passing `file_id` to `open()` | Upload inside the target workspace and keep `file_id` strictly inside API `source` blocks |
+| **Unsupported Binary (`.docx`, `.xlsx`, `.pptx`)** | Pre-extract text/tables or convert to PDF before calling `client.beta.files.upload()` | Uploading raw `.xlsx`/`.docx` directly expecting native binary parsing | Convert Office documents to `text/plain`, `application/json`, or `application/pdf` in Python first |
 
 ([Vision & PDF Support](https://platform.claude.com/docs/en/build-with-claude/pdf-support))
 
@@ -353,16 +424,20 @@ from anthropic import Anthropic
 
 
 class InvoiceSummary(BaseModel):
+    """Target Pydantic schema for constrained-decoding extraction."""
+
     vendor: str
     total_usd: float
     requires_review: bool
 
 
 def extract_invoice(raw_text: str) -> InvoiceSummary:
+    """Extract structured invoice fields using adaptive thinking and .parse()."""
     client = Anthropic()
     response = client.messages.parse(
         model="claude-sonnet-5-5",
         max_tokens=512,
+        # Claude 4.7+/5.x require adaptive thinking + effort (legacy budget_tokens returns HTTP 400)
         thinking={"type": "adaptive"},
         output_config={"effort": "low"},
         output_format=InvoiceSummary,
@@ -373,6 +448,7 @@ def extract_invoice(raw_text: str) -> InvoiceSummary:
             }
         ],
     )
+    # Always verify stop_reason before trusting parsed_output; max_tokens truncates JSON
     if response.stop_reason == "max_tokens":
         raise RuntimeError("Response truncated before schema completed; raise max_tokens.")
     return response.parsed_output
@@ -395,10 +471,21 @@ When `client.messages.parse()` (or `client.messages.create()`) returns HTTP `200
   "model": "claude-sonnet-5-5",
   "stop_reason": "end_turn",
   "content": [
-    {"type": "thinking", "thinking": "Vendor is Acme Cloud Inc., total is 1250.00, status is Pending PO.", "signature": "EqoBCkgI..."},
-    {"type": "text", "text": "{\"vendor\":\"Acme Cloud Inc.\",\"total_usd\":1250.0,\"requires_review\":true}"}
+    {
+      "type": "thinking",
+      "thinking": "Vendor is Acme Cloud Inc., total is 1250.00, status is Pending PO.",
+      "signature": "EqoBCkgI..."
+    },
+    {
+      "type": "text",
+      "text": "{\"vendor\":\"Acme Cloud Inc.\",\"total_usd\":1250.0,\"requires_review\":true}"
+    }
   ],
-  "parsed_output": {"vendor": "Acme Cloud Inc.", "total_usd": 1250.0, "requires_review": true},
+  "parsed_output": {
+    "vendor": "Acme Cloud Inc.",
+    "total_usd": 1250.0,
+    "requires_review": true
+  },
   "usage": {
     "input_tokens": 185,
     "cache_creation_input_tokens": 0,
@@ -456,10 +543,13 @@ def call_with_resilience(
                             # Streamed adaptive-thinking reasoning tokens (inspectable, separate from final text).
                             pass
                     elif event.type == "message_delta":
+                        # stop_reason is delivered on message_delta, not message_start
                         stop_reason = getattr(event.delta, "stop_reason", None)
                     elif event.type == "message_stop":
+                        # Only message_stop confirms the full multi-block response finished
                         saw_message_stop = True
                     elif event.type == "error":
+                        # Discard partial buffers on mid-stream error (e.g., 529 overloaded_error)
                         raise RuntimeError(f"Mid-stream SSE error: {event.error}")
 
             if not saw_message_stop:
@@ -481,6 +571,7 @@ def call_with_resilience(
             if exc.status_code not in (500, 502, 503, 529) or attempt == max_attempts:
                 raise
 
+        # Exponential backoff with random jitter prevents synchronized retry storms
         delay = min(16.0, (2 ** (attempt - 1)) + random.uniform(0.0, 0.5))
         time.sleep(delay)
 
@@ -528,8 +619,20 @@ data: {"type":"message_stop"}    <-- Terminal event: full response is complete
 4. **Full token accounting & `429` body inspection:** Sum `usage.input_tokens + cache_creation_input_tokens + cache_read_input_tokens`. On HTTP `429`, inspect `error.type`—retry `"rate_limit_error"` with jittered backoff, but **halt immediately** on `"enforced_spend_limit_reached"`:
    ```json
    // Retryable 429 vs. non-retryable 429 (halt & alert billing):
-   {"type": "error", "error": {"type": "rate_limit_error", "message": "Rate limit exceeded."}}
-   {"type": "error", "error": {"type": "enforced_spend_limit_reached", "message": "Spend limit reached."}}
+   {
+     "type": "error",
+     "error": {
+       "type": "rate_limit_error",
+       "message": "Rate limit exceeded."
+     }
+   }
+   {
+     "type": "error",
+     "error": {
+       "type": "enforced_spend_limit_reached",
+       "message": "Spend limit reached."
+     }
+   }
    ```
 
 *(For a pure-stdlib unit-testable `SSE` parser used by the repo's verification suite, see [`cert_diagnostics.py`](../cert_diagnostics.py) `parse_sse_stream`.)*
@@ -544,6 +647,7 @@ from anthropic import AsyncAnthropic
 
 
 async def stream_and_account_usage(prompt: str) -> dict[str, int | str | None]:
+    """Stream text asynchronously and sum uncached plus cached input tokens."""
     client = AsyncAnthropic()
     chunks: list[str] = []
 
@@ -554,16 +658,18 @@ async def stream_and_account_usage(prompt: str) -> dict[str, int | str | None]:
     ) as stream:
         async for text in stream.text_stream:
             chunks.append(text)
-        final_msg = await stream.get_final_message()
+        # get_final_message() waits for message_stop so stop_reason and usage are complete
+        final_message = await stream.get_final_message()
 
-    usage = final_msg.usage
+    usage = final_message.usage
+    # usage.input_tokens excludes cached prefix tokens; add cache write/read counts for true total
     cache_write = getattr(usage, "cache_creation_input_tokens", 0) or 0
     cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
     total_input = usage.input_tokens + cache_write + cache_read
 
     return {
         "text": "".join(chunks),
-        "stop_reason": final_msg.stop_reason,
+        "stop_reason": final_message.stop_reason,
         "total_input_tokens": total_input,
         "output_tokens": usage.output_tokens,
         "cache_creation_input_tokens": cache_write,
@@ -585,7 +691,7 @@ While Python `3.12+` is the primary language for this curriculum, polyglot teams
 ```typescript
 import Anthropic from "@anthropic-ai/sdk";
 
-const client = new Anthropic(); // reads ANTHROPIC_API_KEY from environment
+const client = new Anthropic(); // Reads ANTHROPIC_API_KEY from environment
 
 const stream = client.messages.stream({
   model: "claude-sonnet-5-5",
@@ -593,7 +699,9 @@ const stream = client.messages.stream({
   messages: [{ role: "user", content: "Summarize HTTP 429 retry rules." }],
 });
 
+// Stream incremental text deltas without blocking on full completion
 stream.on("text", (textDelta) => process.stdout.write(textDelta));
+// Wait for message_stop via finalMessage() to read complete stop_reason and usage
 const finalMessage = await stream.finalMessage();
 console.log("\nstop_reason:", finalMessage.stop_reason, "usage:", finalMessage.usage);
 ```

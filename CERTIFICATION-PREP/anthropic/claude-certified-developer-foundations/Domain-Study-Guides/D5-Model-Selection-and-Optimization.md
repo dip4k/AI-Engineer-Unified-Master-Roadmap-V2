@@ -106,12 +106,15 @@ Instead, enable **`thinking={"type": "adaptive"}`** and steer reasoning depth wi
 # bad = client.messages.create(model="claude-sonnet-5-5", max_tokens=4096, temperature=0.0, thinking={"type": "enabled", "budget_tokens": 2048}, messages=messages)
 
 # VALID: pre-flight token count + adaptive thinking with effort control (no temperature on 5.x)
-token_count = client.messages.count_tokens(model="claude-sonnet-5-5", messages=messages).input_tokens
+token_count = client.messages.count_tokens(
+    model="claude-sonnet-5-5",
+    messages=messages,  # Zero-inference check to verify context limits and cache floors before billing
+).input_tokens
 response = client.messages.create(
     model="claude-sonnet-5-5",
-    max_tokens=4096,
-    thinking={"type": "adaptive"},
-    output_config={"effort": "low"},
+    max_tokens=4096,  # Hard cap shared by internal thinking tokens and visible output text
+    thinking={"type": "adaptive"},  # Required on 4.7+ / 5.x; manual budget_tokens is rejected
+    output_config={"effort": "low"},  # Bounds reasoning depth to keep TTFT and output spend low
     messages=messages,
 )
 ```
@@ -218,15 +221,35 @@ If the cumulative tokens from the start of the request up to a breakpoint fall b
 - **Top-Level Automatic Caching:** When you pass a top-level `cache_control={"type": "ephemeral"}` parameter on the request instead of manually moving block markers, Anthropic's API automatically places and advances the cache breakpoint on the last cacheable block in multi-turn conversations. Keep explicit block-level `cache_control` breakpoints when you need deterministic layered separation between static `Tools + System` and periodic policy documents.
 
 ```python
-# Layered breakpoint structure: Tools -> System (cached) -> Messages (dynamic user text uncached)
-response = client.messages.create(
+# INVALID: placing cache_control on the dynamic user message yields a 0% cache hit rate
+broken_cache_response = client.messages.create(
     model="claude-sonnet-5-5",
     max_tokens=512,
+    tools=static_tools,
+    system=[{"type": "text", "text": static_policy}],
+    messages=[
+        {
+            "role": "user",
+            # Every unique query changes the prefix before this breakpoint, forcing 100% cache writes
+            "content": [{"type": "text", "text": dynamic_user_query, "cache_control": {"type": "ephemeral"}}],
+        }
+    ],
+)
+
+# VALID: layer Tools -> System -> Messages breakpoints before dynamic user input
+layered_cache_response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=512,
+    # Breakpoint 1 marks the static tool schema prefix (hashed first in Tools -> System -> Messages order)
     tools=[*static_tools[:-1], {**static_tools[-1], "cache_control": {"type": "ephemeral"}}],
+    # Breakpoint 2 isolates periodic policy text so tool schemas stay cached even when policy updates
     system=[{"type": "text", "text": static_policy, "cache_control": {"type": "ephemeral"}}],
+    # Leave per-request user queries uncached so the static prefix hits at 0.05x input cost
     messages=[{"role": "user", "content": dynamic_user_query}],
 )
 ```
+
+**Why valid is better:** Because prompt caching hashes byte-for-byte from `Tools -> System -> Messages`, placing breakpoints after static `tools` and `system` blocks achieves high cache hit rates, whereas placing a breakpoint after the dynamic user query forces a `0%` cache hit rate on every unique request.
 
 #### `5m` (`1.25x`) vs. `1h` (`2.0x`) TTL Break-Even Guidance
 Choosing the default **5-minute (`5m`) TTL (`1.25x` write multiplier)** versus the **1-hour (`1h`) TTL (`2.0x` write multiplier)** depends on request cadence:
@@ -276,11 +299,13 @@ Run at least 20–30 warm requests per configuration (reporting `p50` and `p95` 
 ```python
 import time
 
-t0 = time.perf_counter()
-with client.messages.stream(model="claude-sonnet-5-5", max_tokens=512, messages=msgs) as stream:
-    first_token_s = next((time.perf_counter() - t0 for _ in stream.text_stream), None)
-    final_msg = stream.get_final_message()
-print(f"TTFT={first_token_s:.3f}s, cache_read={final_msg.usage.cache_read_input_tokens}")
+start_time = time.perf_counter()
+with client.messages.stream(model="claude-sonnet-5-5", max_tokens=512, messages=messages) as stream:
+    # Measure TTFT at the first emitted delta to separate prefill/thinking overhead from generation length
+    ttft_seconds = next((time.perf_counter() - start_time for _ in stream.text_stream), None)
+    # Collect final usage counters after the stream closes to verify cache hits
+    final_message = stream.get_final_message()
+print(f"TTFT={ttft_seconds:.3f}s, cache_read={final_message.usage.cache_read_input_tokens}")
 ```
 
 > **Exam Perspective:** When a scenario describes a sudden cost spike, inspect `response.usage` in order: `input_tokens` (cache miss or Haiku `100K` cliff), `cache_creation_input_tokens` (prefix churn or short `5m` TTL), then `output_tokens` (high `effort` thinking bloat).
@@ -304,13 +329,13 @@ def classify_ticket(ticket_text: str) -> str:
     client = anthropic.Anthropic()  # Reads ANTHROPIC_API_KEY from env
     response = client.messages.create(
         model="claude-sonnet-5-5",
-        max_tokens=128,
-        thinking={"type": "adaptive"},
-        output_config={"effort": "low"},
+        max_tokens=128,  # Tight cap keeps single-word classification fast and inexpensive
+        thinking={"type": "adaptive"},  # Let Claude 5.5 skip deep reasoning when unnecessary
+        output_config={"effort": "low"},  # Minimize TTFT and thinking-token billing for routing
         system="Classify the ticket as 'billing', 'technical', or 'other'. Reply with one word.",
         messages=[{"role": "user", "content": ticket_text}],
     )
-    # Extract the first text block (skipping any thinking blocks)
+    # Extract the first text block (adaptive thinking may emit a thinking block before text)
     for block in response.content:
         if block.type == "text":
             return block.text.strip()
@@ -329,9 +354,12 @@ Before deploying a prompt pipeline, validate breakpoint ordering and model token
 from cert_diagnostics import CacheBlock, validate_cache_breakpoints
 
 blocks = [
+    # Static prefix: tools (350) + system (450) = 800 tokens, exceeding Sonnet 5.5's 512-token floor
     CacheBlock("tools", "crm_tools", 350, "static", has_breakpoint=False),
     CacheBlock("system", "core_instructions", 450, "static", has_breakpoint=True),
+    # Second breakpoint caches periodic policy separately so policy edits do not bust tools+system
     CacheBlock("messages", "customer_policy", 900, "periodic", has_breakpoint=True),
+    # Per-request user input stays uncached at the tail of the prefix
     CacheBlock("messages", "user_question", 60, "per_request", has_breakpoint=False),
 ]
 result = validate_cache_breakpoints(blocks, "claude-sonnet-5-5")
@@ -350,12 +378,12 @@ def query_with_layered_cache(policy_text: str, user_question: str) -> dict[str, 
     response = client.messages.create(
         model="claude-sonnet-5-5",
         max_tokens=512,
-        output_config={"effort": "medium"},
+        output_config={"effort": "medium"},  # Keep constant across turns to avoid busting cache
         system=[
             {
                 "type": "text",
                 "text": "You are a policy analyst. Answer strictly from the policy document.",
-                "cache_control": {"type": "ephemeral"},
+                "cache_control": {"type": "ephemeral"},  # Breakpoint 1: static system instructions
             }
         ],
         messages=[
@@ -365,19 +393,20 @@ def query_with_layered_cache(policy_text: str, user_question: str) -> dict[str, 
                     {
                         "type": "text",
                         "text": f"<policy>{policy_text}</policy>",
-                        "cache_control": {"type": "ephemeral"},
+                        "cache_control": {"type": "ephemeral"},  # Breakpoint 2: periodic policy doc
                     },
                     {
                         "type": "text",
-                        "text": f"<question>{user_question}</question>",
+                        "text": f"<question>{user_question}</question>",  # Uncached per-request query
                     },
                 ],
             }
         ],
     )
-    answer = next(b.text for b in response.content if b.type == "text")
+    answer = next(block.text for block in response.content if block.type == "text")
     return {
         "answer": answer,
+        # Default to 0 because usage cache fields may be None when caching does not activate
         "cache_creation_input_tokens": response.usage.cache_creation_input_tokens or 0,
         "cache_read_input_tokens": response.usage.cache_read_input_tokens or 0,
     }
@@ -430,16 +459,18 @@ def submit_cached_batch(policy_text: str, tickets: list[dict[str, str]]) -> str:
     client = anthropic.Anthropic()
     requests = [
         {
+            # Encode tenant_id in custom_id so JSONL batch results support per-tenant cost attribution
             "custom_id": f"{item['tenant_id']}::{item['ticket_id']}",
             "params": {
                 "model": "claude-sonnet-5-5",
                 "max_tokens": 256,
                 "thinking": {"type": "adaptive"},
-                "output_config": {"effort": "low"},
+                "output_config": {"effort": "low"},  # Keep thinking spend bounded across bulk items
                 "system": [
                     {
                         "type": "text",
                         "text": f"Classify the ticket against this policy:\n{policy_text}",
+                        # Stacks 0.05x cache reads on top of the 0.5x Batch API discount
                         "cache_control": {"type": "ephemeral"},
                     }
                 ],
@@ -479,12 +510,14 @@ const client = new Anthropic();
 const batch = await client.messages.batches.create({
   requests: [
     {
+      // Encode tenant and ticket IDs for per-tenant cost attribution in batch JSONL output
       custom_id: "tenant_a::ticket_101",
       params: {
         model: "claude-sonnet-5-5",
         max_tokens: 256,
-        thinking: { type: "adaptive" },
-        output_config: { effort: "low" },
+        thinking: { type: "adaptive" }, // Required on 4.7+ / 5.x instead of manual budget_tokens
+        output_config: { effort: "low" }, // Bound thinking tokens for high-volume batch triage
+        // Ephemeral cache breakpoint stacks prompt caching with the 0.5x Batch API discount
         system: [{ type: "text", text: policyText, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: ticketText }],
       },

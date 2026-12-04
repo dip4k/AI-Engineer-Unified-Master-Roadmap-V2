@@ -16,7 +16,10 @@ from cert_diagnostics import (
 
 
 class TestSSEStreamParser(unittest.TestCase):
+    """Tests for SSE stream assembly, stop_reason handling, and error detection."""
+
     def test_multi_block_complete_stream(self) -> None:
+        """Verify multi-block text assembly and message_stop completion state."""
         events = [
             {"type": "message_start"},
             {"type": "content_block_start", "index": 0},
@@ -28,14 +31,15 @@ class TestSSEStreamParser(unittest.TestCase):
             {"type": "message_delta", "delta": {"stop_reason": "end_turn"}},
             {"type": "message_stop"},
         ]
-        res = parse_sse_stream(events)
-        self.assertEqual(res.text, "Hello world!")
-        self.assertEqual(res.stop_reason, "end_turn")
-        self.assertTrue(res.is_complete)
-        self.assertFalse(res.is_truncated)
-        self.assertEqual(res.block_count, 2)
+        result = parse_sse_stream(events)
+        self.assertEqual(result.text, "Hello world!")
+        self.assertEqual(result.stop_reason, "end_turn")
+        self.assertTrue(result.is_complete)
+        self.assertFalse(result.is_truncated)
+        self.assertEqual(result.block_count, 2)
 
     def test_max_tokens_truncation_detected(self) -> None:
+        """Verify stop_reason='max_tokens' flags the stream as truncated."""
         events = [
             {"type": "content_block_start", "index": 0},
             {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Partial..."}},
@@ -43,64 +47,74 @@ class TestSSEStreamParser(unittest.TestCase):
             {"type": "message_delta", "delta": {"stop_reason": "max_tokens"}},
             {"type": "message_stop"},
         ]
-        res = parse_sse_stream(events)
-        self.assertTrue(res.is_complete)
-        self.assertTrue(res.is_truncated)
-        self.assertEqual(res.stop_reason, "max_tokens")
+        result = parse_sse_stream(events)
+        self.assertTrue(result.is_complete)
+        self.assertTrue(result.is_truncated)
+        self.assertEqual(result.stop_reason, "max_tokens")
 
     def test_mid_stream_error_marks_incomplete(self) -> None:
+        """Verify mid-stream SSE error events mark the response incomplete."""
         events = [
             {"type": "content_block_start", "index": 0},
             {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Start"}},
             {"type": "error", "error": {"type": "overloaded_error"}},
         ]
-        res = parse_sse_stream(events)
-        self.assertFalse(res.is_complete)
-        self.assertEqual(res.error_type, "overloaded_error")
+        result = parse_sse_stream(events)
+        self.assertFalse(result.is_complete)
+        self.assertEqual(result.error_type, "overloaded_error")
 
 
 class TestCacheBreakpointValidator(unittest.TestCase):
+    """Tests for prompt cache prefix order, token floors, and volatility warnings."""
+
     def test_layered_breakpoints_valid(self) -> None:
+        """Verify Tools -> System -> Messages layered breakpoints pass validation."""
         blocks = [
             CacheBlock("tools", "tool_defs", 400, "static", has_breakpoint=False),
             CacheBlock("system", "system_prompt", 300, "static", has_breakpoint=True),
             CacheBlock("messages", "tenant_policy", 600, "periodic", has_breakpoint=True),
             CacheBlock("messages", "user_query", 50, "per_request", has_breakpoint=False),
         ]
-        res = validate_cache_breakpoints(blocks, "claude-sonnet-5-5")
-        self.assertTrue(res.valid)
-        self.assertEqual(res.warnings, [])
-        self.assertEqual(res.effective_cached_tokens, 1300)
+        result = validate_cache_breakpoints(blocks, "claude-sonnet-5-5")
+        self.assertTrue(result.valid)
+        self.assertEqual(result.warnings, [])
+        self.assertEqual(result.effective_cached_tokens, 1300)
 
     def test_breakpoint_on_per_request_warns(self) -> None:
+        """Verify placing a cache breakpoint on per-request text emits a warning."""
         blocks = [
             CacheBlock("system", "sys", 600, "static", has_breakpoint=False),
             CacheBlock("messages", "user_query", 40, "per_request", has_breakpoint=True),
         ]
-        res = validate_cache_breakpoints(blocks, "claude-sonnet-5-5")
-        self.assertTrue(res.valid)
-        self.assertTrue(any("per-request" in w for w in res.warnings))
+        result = validate_cache_breakpoints(blocks, "claude-sonnet-5-5")
+        self.assertTrue(result.valid)
+        self.assertTrue(any("per-request" in warning for warning in result.warnings))
 
     def test_below_opus_47_floor_warns(self) -> None:
+        """Verify blocks below the 2,048-token claude-opus-4-7 floor emit a warning."""
         blocks = [
             CacheBlock("system", "sys", 1500, "static", has_breakpoint=True),
         ]
-        res = validate_cache_breakpoints(blocks, "claude-opus-4-7")
-        self.assertTrue(res.valid)
-        self.assertTrue(any("2048" in w for w in res.warnings))
+        result = validate_cache_breakpoints(blocks, "claude-opus-4-7")
+        self.assertTrue(result.valid)
+        self.assertTrue(any("2048" in warning for warning in result.warnings))
 
     def test_wrong_section_order_errors(self) -> None:
+        """Verify out-of-order System -> Tools blocks fail validation."""
         blocks = [
             CacheBlock("system", "sys", 600, "static", has_breakpoint=True),
             CacheBlock("tools", "tool_defs", 400, "static", has_breakpoint=False),
         ]
-        res = validate_cache_breakpoints(blocks, "claude-haiku-5-5")
-        self.assertFalse(res.valid)
+        result = validate_cache_breakpoints(blocks, "claude-haiku-5-5")
+        self.assertFalse(result.valid)
 
 
 class TestCapabilitySelector(unittest.TestCase):
+    """Tests for selecting MCP servers vs. Skills based on capability requirements."""
+
     def test_shared_external_api_picks_mcp_server(self) -> None:
-        rec = select_capability_mechanism(
+        """Verify shared external I/O requirements map to an MCP server."""
+        recommendation = select_capability_mechanism(
             CapabilityRequirement(
                 needs_external_io=True,
                 reused_across_apps=True,
@@ -108,10 +122,11 @@ class TestCapabilitySelector(unittest.TestCase):
                 is_vendor_hosted_standard=False,
             )
         )
-        self.assertEqual(rec.mechanism, "mcp_server")
+        self.assertEqual(recommendation.mechanism, "mcp_server")
 
     def test_procedural_playbook_picks_skill(self) -> None:
-        rec = select_capability_mechanism(
+        """Verify reusable procedural playbooks map to a Skill."""
+        recommendation = select_capability_mechanism(
             CapabilityRequirement(
                 needs_external_io=False,
                 reused_across_apps=True,
@@ -119,36 +134,44 @@ class TestCapabilitySelector(unittest.TestCase):
                 is_vendor_hosted_standard=False,
             )
         )
-        self.assertEqual(rec.mechanism, "skill")
+        self.assertEqual(recommendation.mechanism, "skill")
 
 
 class TestThinkingConfigGuard(unittest.TestCase):
+    """Tests for model-generation thinking and prefill parameter guards."""
+
     def test_budget_tokens_rejected_on_5x(self) -> None:
-        res = validate_thinking_config(
+        """Verify legacy budget_tokens is rejected on Claude 5.x models."""
+        result = validate_thinking_config(
             "claude-sonnet-5-5",
             thinking={"type": "enabled", "budget_tokens": 4096},
         )
-        self.assertFalse(res.valid)
-        self.assertTrue(any("budget_tokens" in e for e in res.errors))
+        self.assertFalse(result.valid)
+        self.assertTrue(any("budget_tokens" in error for error in result.errors))
 
     def test_adaptive_thinking_with_effort_passes(self) -> None:
-        res = validate_thinking_config(
+        """Verify adaptive thinking paired with output_config.effort passes."""
+        result = validate_thinking_config(
             "claude-opus-5-5",
             thinking={"type": "adaptive"},
             output_config={"effort": "high"},
         )
-        self.assertTrue(res.valid)
+        self.assertTrue(result.valid)
 
     def test_assistant_prefill_rejected_on_46_plus(self) -> None:
-        res = validate_thinking_config(
+        """Verify assistant prefill is rejected on Claude 4.6+ models."""
+        result = validate_thinking_config(
             "claude-sonnet-4-6",
             has_assistant_prefill=True,
         )
-        self.assertFalse(res.valid)
+        self.assertFalse(result.valid)
 
 
 class TestMockExamScorer(unittest.TestCase):
+    """Tests for mock exam scoring and per-domain breakdown."""
+
     def test_scoring_pass_threshold(self) -> None:
+        """Verify scaled score calculation, pass threshold, and domain breakdown."""
         key = {f"Q{i}": "B" for i in range(1, 11)}
         domains = {f"Q{i}": f"D{(i % 2) + 1}" for i in range(1, 11)}
         answers = {f"Q{i}": ("B" if i <= 7 else "A") for i in range(1, 11)}

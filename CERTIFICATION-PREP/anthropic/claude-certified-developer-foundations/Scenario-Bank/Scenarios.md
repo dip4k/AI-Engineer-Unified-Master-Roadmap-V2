@@ -17,11 +17,7 @@ Use each case study below to practice spotting the **binding constraint**, recal
 > 10. [Indirect Prompt Injection, Hooks & Credential Security (`D1.2`, `D7.1`–`D7.3`, `D8.1`)](./Security-Hooks-Isolation-Deep-Dive.md)
 > 11. [Tools, MCP Servers & Capability Selection (`D8.1`–`D8.3`)](./Tools-MCP-Capability-Deep-Dive.md)
 
-### 📋 Quick Wire-Format & Session-Command Reference (`S01`–`S19`)
-When diagnosing a scenario trace or choosing an implementation fix, verify against these exact response and CLI contracts:
-- **Raw Messages API (`D1` / `D2` / `D8`):** A full response requires `HTTP 200` + `stop_reason == "end_turn"` (not `"max_tokens"`, `"tool_use"`, `"pause_turn"`, or `"refusal"`). Filter `response.content` by `block.type` (never `content[0].text`), replay `ThinkingBlock` signatures verbatim, and pair every `tool_use.id` with a `tool_result` (`is_error: false` on 0 search hits) in the next `user` turn. In `SSE` streaming, only **`message_stop`** ends the stream and **`message_delta`** carries `stop_reason`.
-- **`claude-agent-sdk` (`D1` / `D7`):** `query()` and `ClaudeSDKClient.receive_response()` stream `SystemMessage` -> `AssistantMessage` -> `UserMessage` -> **`ResultMessage`** (check `not msg.is_error`, `msg.num_turns`, `msg.session_id`, `msg.result`). `PreToolUse` hooks return `hookSpecificOutput.permissionDecision` (`"deny"`/`"allow"`/`"ask"`/`"defer"`), whereas `Stop` hooks return `{"decision": "block", "reason": "..."}`.
-- **Claude Code Session & CI Commands (`D3`):** `claude -c` (`--continue`) resumes the latest session in cwd; `claude -r [id|name|path]` (`--resume`) opens the picker or resumes by ID, `/rename` name, or `.jsonl` path (`--from-pr <num|url>` for PRs; add `--fork-session` to branch without mutating the original); `claude -w <name>` (`--worktree`) isolates parallel branches; `/clear` resets for an unrelated task vs. `/compact` for the same long task; `claude -p "..." --bare --permission-mode dontAsk --output-format json` emits `{"type": "result", "subtype": "success", "is_error": false, "session_id": "..."}`.
+> 📋 **Wire-Format & CLI Reference:** Keep [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) open for exact Messages API, `claude-agent-sdk`, and Claude Code CLI contracts while working through `S01`–`S24`.
 
 ---
 
@@ -49,7 +45,7 @@ When diagnosing a scenario trace or choosing an implementation fix, verify again
 - 🔑 **Key Facts & Invariants Tested:**
   - **Claude Managed Agents (`managed-agents-2026-04-01`)** is supported on the **first-party (`1P`) Anthropic API** and in **Public Preview on Amazon Bedrock (via AgentCore Runtime/Gateway)**, while remaining **unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs**.
   - Zero Data Retention (`ZDR`) controls *how long* Anthropic retains data; it does **not** satisfy cloud-boundary **data residency** inside GCP/AWS/Azure.
-- ✅ **Recommended Decision & Why:** Build a **self-hosted agent harness** (such as `claude-agent-sdk` or `LangGraph`) running inside your own GCP VPC container (Cloud Run / GKE) targeting **Google Cloud Vertex AI (`AnthropicVertex`)**. You own the container sandbox and session store, which satisfies the binding GCP VPC residency rule.
+- ✅ **Recommended Decision & Why:** Build a **self-hosted agent harness** (such as `claude-agent-sdk` or a custom Python loop) running inside your own GCP VPC container (Cloud Run / GKE) targeting **Google Cloud Vertex AI (`AnthropicVertex`)**. You own the container sandbox and session store, which satisfies the binding GCP VPC residency rule.
 - 🎯 **Exam Options & Distractor Breakdown:**
   - ❌ *Option A (Tempting Distractor):* Enable Claude Managed Agents and configure Private Service Connect to Vertex AI. -> **Why it fails:** Managed Agents is unavailable on Google Vertex AI and air-gapped custom VPCs; Private Service Connect cannot bridge a `1P`/Bedrock AgentCore runtime onto Vertex AI.
   - ❌ *Option B (Tempting Distractor):* Switch to the first-party Anthropic API with `ZDR` enabled and tell security it satisfies GCP VPC residency. -> **Why it fails:** `ZDR` is a retention policy, not a VPC residency boundary.
@@ -422,3 +418,40 @@ When diagnosing a scenario trace or choosing an implementation fix, verify again
 - 🔄 **Follow-Up Twisters:**
   1. *What if the platform team adds a mutating `reserve_inventory` tool alongside `check_stock`?* Keep `check_stock` automatic, but gate `reserve_inventory` behind **explicit human approval** or a deterministic `PreToolUse` policy check.
   2. *What if the catalog grows to 45 MCP tools across ERP, CRM, and billing?* Enable **`tool_search`** so unused tool schemas stay out of the active prompt-cache prefix.
+
+---
+
+## Additional `v1.1` Scenarios (`S23`–`S24`)
+
+### `S23` — Files API Multi-Format Ingestion Failure & Cloud Parity (`D2.4`: Integration Resilience)
+- 📖 **Realistic Situation:** A legal-intake service on the first-party Anthropic API lets paralegals upload contracts (`.pdf`, `.png` scanned pages, `.txt`, and `.docx`). Half the requests fail with `HTTP 400` because the backend uploads every file with `client.beta.files.upload()`, wraps every returned `file_id` inside `{"type": "document", "source": {"type": "file", "file_id": ...}}` (even for `.png` scans and `.docx` spreadsheets), and occasionally passes `file_id` to a Python `open(file_id)` helper when extracting metadata. Next quarter, the team also plans to mirror the service on **Microsoft Foundry** for an Azure-hosted enterprise client.
+- 🔑 **Key Facts & Invariants Tested:**
+  - **Opaque `file_id` boundary:** `file_id` is a workspace-scoped server reference (`files-api-2025-04-14`), never a local path or URL, and cannot be passed to `open()`.
+  - **Block-type & format matching:** Images (`image/png`, `image/jpeg`, `image/webp`) must use `"type": "image"` (resized `<= 1568px`, strictly `<= 8000px` per edge), PDFs and plain text use `"type": "document"`, and unsupported Office binaries (`.docx`/`.xlsx`) must be converted to `text/plain`, `application/json`, or `application/pdf` before upload.
+  - **Cloud parity:** **Microsoft Foundry** returns `HTTP 400` on the Files API; Bedrock and Vertex AI do not support `files-api-2025-04-14` and enforce `~32 MB` inline caps (`100` visual pages on Vertex).
+- ✅ **Recommended Decision & Why:** Add a pre-upload normalization router: convert `.docx` to `text/plain` or `application/pdf` locally, downscale `.png`/`.jpeg` scans to `<= 1568px` and send them in `"type": "image"` blocks, send `.pdf`/`.txt` in `"type": "document"` blocks, never pass `file_id` to `open()`, and delete expired `file_id` handles via `client.beta.files.delete()`. For the Microsoft Foundry deployment, bypass the Files API entirely and send inline/chunked payloads.
+- 🎯 **Exam Options & Distractor Breakdown:**
+  - ❌ *Option A (Tempting Distractor):* Keep wrapping `.png` and `.docx` `file_id` handles in `"type": "document"` and add `betas=["files-api-2025-04-14"]` to Microsoft Foundry requests. -> **Why it fails:** Image MIME types inside `"type": "document"` and raw `.docx` binaries fail validation, and Microsoft Foundry returns `400` on the Files API.
+  - ❌ *Option B (Tempting Distractor):* Mount `/var/anthropic/files/{file_id}` in the container so `open(file_id)` can read the uploaded bytes locally. -> **Why it fails:** `file_id` is an opaque server-side handle, not a local filesystem path.
+  - ❌ *Option C (Tempting Distractor):* Switch all uploads to raw base64 inside `messages.create()` on the first-party API without resizing `6000x9000` scans. -> **Why it fails:** Unresized `9000px` images still trigger `400` (`> 8000px` edge limit), and re-sending `50 MB` PDFs as base64 on every follow-up turn wastes bandwidth and hits inline limits.
+  - ✅ *Option D (Winning Answer):* Pre-convert `.docx`, resize images (`<= 1568px`) into `"type": "image"` blocks, route `.pdf`/`.txt` to `"type": "document"`, keep `file_id` strictly at the API boundary with `delete()` cleanup, and use inline/chunked payloads on Microsoft Foundry.
+- 🔄 **Follow-Up Twisters:**
+  1. *What if a second microservice in a different Anthropic workspace tries to reuse the `file_id`?* It fails—`file_id` handles are **workspace-scoped**, so each workspace must upload or pass inline content itself.
+  2. *What if the same service moves to Google Vertex AI with 60-MB, 140-page PDFs?* Split or pre-extract the PDF into chunks because Vertex enforces a **`32 MB` / `100` visual page** limit and does not support the Files API.
+
+---
+
+### `S24` — Claude Code Multi-Surface Workflow (`CLI`, `Desktop`, `IDE`, `Web`, `Mobile`) (`D3.1`)
+- 📖 **Realistic Situation:** A senior engineer kicks off a refactoring task on **Claude Code Web** (`claude.ai/code`) from their laptop and checks progress later on **Claude Code Mobile**. The repository has a committed `CLAUDE.md`, `.claude/settings.json`, and a `.mcp.json` that defines a `stdio` MCP server pointing to a local Postgres container on `localhost:5432`, plus personal overrides in `.claude/settings.local.json`. On the web/mobile session, Claude cannot reach the local Postgres `stdio` server and ignores the developer's `.claude/settings.local.json` allowances. Later at their desk, the developer wants to continue the same task locally in the **CLI** with full local database access.
+- 🔑 **Key Facts & Invariants Tested:**
+  - **5 Claude Code surfaces:** `CLI`, `desktop`, `IDE` (VS Code / JetBrains), `web`, and `mobile`.
+  - **Cloud vs. Local boundary:** Web and mobile run in cloud-hosted sandboxes connected to the Git repo—they read committed `CLAUDE.md` and `.claude/settings.json` and can call remote HTTP `MCP` servers, but cannot access gitignored `.claude/settings.local.json` or unexposed `localhost` `stdio` MCP servers.
+  - **Session continuity:** Pull/resume the cloud session locally in `CLI` (`claude --resume` / `--fork-session`) when local filesystem, worktree, or `stdio` MCP access is needed.
+- ✅ **Recommended Decision & Why:** Keep shared team rules and remote HTTP `MCP` servers in committed `CLAUDE.md`, `.claude/settings.json`, and `.mcp.json` so web/mobile sessions work consistently, and resume the session on local `CLI` (or `IDE`/`desktop`) whenever local `stdio` MCP tools or `.claude/settings.local.json` overrides are required.
+- 🎯 **Exam Options & Distractor Breakdown:**
+  - ❌ *Option A (Tempting Distractor):* Commit `.claude/settings.local.json` and `localhost:5432` credentials into Git so Claude Code Web can read them. -> **Why it fails:** Violates Git hygiene (`.claude/settings.local.json` is personal/gitignored) and `localhost:5432` inside a cloud sandbox still cannot reach the developer's laptop.
+  - ❌ *Option B (Tempting Distractor):* Tell the team that Claude Code Mobile has direct SSH access to the developer's local `~/.claude.json` `stdio` servers. -> **Why it fails:** Mobile is a cloud-session companion surface with no direct access to local workstation `stdio` processes.
+  - ❌ *Option C (Tempting Distractor):* Disable `CLAUDE.md` on web sessions using `--bare` in `.claude/settings.json`. -> **Why it fails:** `--bare` is a headless `CLI` flag for reproducible `CI` runs, not a `.claude/settings.json` setting for web sessions.
+  - ✅ *Option D (Winning Answer):* Use committed `CLAUDE.md` / `.claude/settings.json` / remote HTTP MCP for web & mobile cloud sessions, and resume in local `CLI` / `IDE` / `desktop` for local `stdio` MCP and workstation access.
+- 🔄 **Follow-Up Twisters:**
+  1. *What if IT Security blocks a dangerous `Bash` command in `managed-settings.json`?* That Enterprise Managed Policy `deny` rule applies across local surfaces (`CLI`/`IDE`/`desktop`) and cannot be overridden by `.claude/settings.local.json` or `CLI` flags.

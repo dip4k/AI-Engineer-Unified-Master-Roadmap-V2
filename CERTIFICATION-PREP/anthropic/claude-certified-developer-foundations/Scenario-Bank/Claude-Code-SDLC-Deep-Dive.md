@@ -22,18 +22,7 @@ Enterprise Managed Policy (`settings.json`) is the company's legal compliance lo
 
 ---
 
-## 2. Key Terms Explained Simply (Focused on Real Use Cases)
-
-| Term | Plain-English Meaning | Why It Matters in Production |
-|---|---|---|
-| **`settings.json` Precedence** | The strict hierarchy deciding which settings file wins: `Enterprise Managed > CLI flags > Local (.claude/settings.local.json) > Project (.claude/settings.json) > User (~/.claude/settings.json)`. | Guarantees that organization-wide security rules (`deny`) can never be weakened by a developer's personal config. |
-| **`deny > ask > allow`** | The evaluation order inside permission rules: any matching `deny` rule overrides `ask` and `allow`. | Prevents an overly broad `allow` rule from accidentally permitting a dangerous command like `git push --force`. |
-| **`CLAUDE.md` Hierarchy** | Always-loaded project instructions (`Enterprise > ./CLAUDE.md > ./CLAUDE.local.md > ~/.claude/CLAUDE.md`), plus subdirectory `CLAUDE.md` files loaded on demand. | Keeps shared repo conventions in Git while letting individuals keep personal preferences in gitignored `CLAUDE.local.md`. |
-| **`.claude/rules/*.md` (`paths:`)** | Modular Markdown rules scoped to specific file globs using `paths:` YAML frontmatter. | Ensures payment rules only load when editing `src/payments/**`, saving tokens during unrelated frontend edits. |
-| **`SKILL.md` (`context: fork`)** | An on-demand, reusable workflow recipe. Setting `context: fork` runs it in an isolated subagent context. | Keeps noisy multi-file code reviews from polluting the main coding session's context window. |
-| **Plugin (`.claude-plugin/plugin.json`)** | A versioned bundle packaging Skills, Hooks, Slash Commands, Subagents, and `.mcp.json` into one installable unit. | Lets platform teams distribute and upgrade standardized workflows across 10+ repositories cleanly. |
-| **Headless Mode (`claude -p`)** | Non-interactive Command-Line Interface (`CLI`) execution designed for `CI` pipelines and automation scripts. | Enables automated pull-request security audits with `--permission-mode dontAsk` and `--output-format json`. |
-| **`--tools` vs. `--allowedTools`** | `--tools` limits which tools exist in the session; `--allowedTools` auto-approves listed tools without prompting. | In read-only `CI`, pass `--tools "Read,Grep,Glob"` so write/shell tools are completely removed from the model's schema. |
+> 📖 **Core Terminology:** See [D3 Study Guide](../Domain-Study-Guides/D3-Claude-Code.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
 
 ---
 
@@ -99,15 +88,25 @@ In Claude Code hooks, **exit code `2`** blocks the tool call and sends `stderr` 
 import json
 import sys
 
-payload = json.load(sys.stdin)
-tool_input = payload.get("tool_input", {})
-file_path = str(tool_input.get("file_path", ""))
 
-if file_path.endswith(".env") or "/.env." in file_path:
-    print("Blocked: Editing .env files is forbidden by security policy.", file=sys.stderr)
-    sys.exit(2)
+def main() -> None:
+    """Block edits to .env files deterministically via PreToolUse exit code 2."""
+    # Claude Code delivers the hook event JSON payload on stdin.
+    payload = json.load(sys.stdin)
+    tool_input = payload.get("tool_input", {})
+    file_path = str(tool_input.get("file_path", ""))
 
-sys.exit(0)
+    if file_path.endswith(".env") or "/.env." in file_path:
+        # Exit code 2 blocks the tool call and feeds stderr back to Claude as the denial reason.
+        print("Blocked: Editing .env files is forbidden by security policy.", file=sys.stderr)
+        sys.exit(2)
+
+    # Exit code 0 allows the tool call to proceed.
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()
 ```
 
 ---

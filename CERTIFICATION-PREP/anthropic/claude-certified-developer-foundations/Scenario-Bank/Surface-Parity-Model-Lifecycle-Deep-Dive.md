@@ -22,16 +22,7 @@ Your laptop works right out of the box in your home office (`1P Anthropic API`),
 
 ---
 
-## 2. Key Terms Explained Simply (Focused on Real Use Cases)
-
-| Term | Plain-English Meaning | Why It Matters in Production |
-|---|---|---|
-| **Surface Boundary** | The line between what Anthropic manages (`claude.ai` Projects, Claude Code `CLAUDE.md`) vs. what *your code* manages (stateless Messages API). | In the raw Messages API, your backend must send full history, strip `PII` before logging, and never trust client-supplied `system` prompts. |
-| **First-Party (`1P`) API vs. Cloud Endpoints** | Calling `api.anthropic.com` directly vs. calling Claude hosted on Amazon Bedrock, Google Vertex AI, or Microsoft Foundry. | Cloud endpoints satisfy regional `VPC` and billing requirements, but some `1P` betas lag or are unsupported (`HTTP 400`). |
-| **Microsoft Foundry `400` Parity Gap** | Specific `1P` features rejected by Microsoft Foundry: Files API (`beta.files`), Agent Skills, dynamic filtering, programmatic tool calling, and Managed Agents. | Porting a `1P` app to Foundry requires sending inline base64/text documents and standard tool schemas instead. |
-| **Model Pinning** | Hardcoding or configuring an exact dated model snapshot (for example, `claude-sonnet-5-5-20260929`) instead of a floating alias. | Guarantees reproducible outputs in `CI` and regulated audits until you intentionally run a migration. |
-| **Model Retirement Lifecycle** | Tracking deprecation and retirement dates (for example, `claude-sonnet-4-5-20250929` retired `2026-11-30`; `claude-opus-4-5-20251101` retires `2027-01-22`). | Prevents sudden production outages when an older snapshot reaches end-of-life. |
-| **Golden-Set Regression Gate** | Running your pinned test suite before and after switching `CLAUDE_PINNED_MODEL` to verify schema, refusal, and latency parity. | Catches subtle behavior shifts (such as `4.7+`/`5.x` rejecting `temperature=0.0` or `budget_tokens`) before users see them. |
+> 📖 **Core Terminology:** See [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
 
 ---
 
@@ -80,6 +71,7 @@ PINNED_MODEL = os.environ.get("CLAUDE_PINNED_MODEL", "claude-sonnet-5-5-20260929
 
 def build_cloud_portable_document_message(pdf_bytes: bytes, question: str) -> list[dict[str, Any]]:
     """Send inline base64 PDF so the request works on 1P, Bedrock, Vertex, AND Microsoft Foundry."""
+    # Base64 inline documents avoid the 1P-only Files API beta that triggers HTTP 400 on Foundry.
     encoded_pdf = base64.standard_b64encode(pdf_bytes).decode("ascii")
     return [
         {
@@ -107,7 +99,8 @@ def call_portable(client: Anthropic, pdf_bytes: bytes, question: str) -> str:
         # Avoid 1P-only betas (files-api, agent-skills, programmatic-tool-calling) on Foundry.
         messages=build_cloud_portable_document_message(pdf_bytes, question),
     )
-    return "".join(b.text for b in response.content if b.type == "text")
+    # Filter by block.type because ThinkingBlock may precede TextBlock.
+    return "".join(block.text for block in response.content if block.type == "text")
 ```
 
 **Sample `HTTP 400` cloud-parity error when calling Files API on Microsoft Foundry:**

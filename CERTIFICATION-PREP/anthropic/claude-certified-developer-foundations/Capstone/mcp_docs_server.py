@@ -80,15 +80,17 @@ class OfflineMCPServer:
     """Minimal stdlib-compatible stand-in for `mcp.server.MCPServer`."""
 
     def __init__(self, name: str) -> None:
+        """Initialize an offline MCP server registry with the given server name."""
         self.name = name
         self._tools: dict[str, Callable[..., dict[str, Any]]] = {}
 
     def tool(self) -> Callable[[Callable[..., dict[str, Any]]], Callable[..., dict[str, Any]]]:
         """Decorator matching `MCPServer.tool()` registration semantics."""
 
-        def decorator(fn: Callable[..., dict[str, Any]]) -> Callable[..., dict[str, Any]]:
-            self._tools[fn.__name__] = fn
-            return fn
+        def decorator(tool_fn: Callable[..., dict[str, Any]]) -> Callable[..., dict[str, Any]]:
+            """Register the decorated tool function by its `__name__`."""
+            self._tools[tool_fn.__name__] = tool_fn
+            return tool_fn
 
         return decorator
 
@@ -153,6 +155,7 @@ class DocsMCPServer:
         documents: tuple[DocumentRecord, ...] = DEFAULT_ENTERPRISE_DOCS,
         use_official_mcp: bool = False,
     ) -> None:
+        """Initialize the document store and bind tools to the official or offline MCP server."""
         self._docs: dict[str, DocumentRecord] = {doc.doc_id: doc for doc in documents}
         if use_official_mcp and HAS_OFFICIAL_MCP and OfficialMCPServer is not None:
             self.server: Any = OfficialMCPServer("enterprise-docs-mcp")
@@ -161,6 +164,7 @@ class DocsMCPServer:
         self._register_tools()
 
     def _register_tools(self) -> None:
+        """Register tenant-scoped search, retrieval, and SSRF-safe fetch tools."""
         @self.server.tool()
         def search_docs(query: str, tenant_id: str, limit: int = 5, max_snippet_chars: int = 160) -> dict[str, Any]:
             """Search tenant-scoped documents with response shaping.
@@ -169,16 +173,17 @@ class DocsMCPServer:
             normal zero-hit queries as tool failures (D8.1).
             """
             tokens = [
-                tok
-                for tok in re.findall(r"[a-z0-9]+", query.lower())
-                if len(tok) > 2 and tok not in STOPWORDS
+                token
+                for token in re.findall(r"[a-z0-9]+", query.lower())
+                if len(token) > 2 and token not in STOPWORDS
             ]
             matches: list[tuple[int, DocumentRecord]] = []
             for doc in self._docs.values():
+                # Enforce tenant isolation before scoring so cross-tenant docs never enter results.
                 if doc.tenant_id != tenant_id:
                     continue
                 haystack = f"{doc.title} {doc.content}".lower()
-                score = sum(1 for tok in tokens if tok in haystack)
+                score = sum(1 for token in tokens if token in haystack)
                 if score > 0:
                     matches.append((score, doc))
 

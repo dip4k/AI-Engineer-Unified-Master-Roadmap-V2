@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CCDV-F v1.1 Complete Exam Refresher &amp; Quick Guide (Printable)</title>
+<style>
+  @page {
+    size: A4;
+    margin: 13mm 14mm 14mm 14mm;
+    @top-left {
+      content: "CCDV-F v1.1 Exam Refresher & Quick Guide";
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      color: #475569;
+    }
+    @top-right {
+      content: "Claude Certified Developer - Foundations";
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      color: #475569;
+    }
+    @bottom-left {
+      content: "Deepak Chauhan · github.com/dip4k";
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      color: #334155;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      color: #1E293B;
+    }
+  }
+
+  @page :first {
+    @top-left { content: none; }
+    @top-right { content: none; }
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #FFFFFF;
+    color: #1E293B;
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    font-size: 10.2pt;
+    line-height: 1.5;
+  }
+
+  .container {
+    max-width: 182mm;
+    margin: 0 auto;
+    padding: 0;
+  }
+
+  a {
+    color: #0F172A;
+    text-decoration: underline;
+  }
+
+  .doc-header {
+    border-bottom: 1.5px solid #334155;
+    padding-bottom: 9px;
+    margin-bottom: 14px;
+  }
+
+  .doc-header h1 {
+    margin: 0 0 4px 0;
+    font-size: 17.5pt;
+    font-weight: 700;
+    color: #0F172A;
+    letter-spacing: -0.2px;
+  }
+
+  .doc-subtitle {
+    margin: 0 0 5px 0;
+    font-size: 10.2pt;
+    color: #334155;
+  }
+
+  .doc-meta {
+    margin: 0;
+    font-size: 8.8pt;
+    color: #334155;
+  }
+
+  h2 {
+    font-size: 13pt;
+    font-weight: 700;
+    color: #0F172A;
+    border-bottom: 1px solid #94A3B8;
+    padding-bottom: 3px;
+    margin: 0 0 8px 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h3 {
+    font-size: 10.8pt;
+    font-weight: 600;
+    color: #0F172A;
+    margin: 12px 0 5px 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p {
+    margin: 4px 0 7px 0;
+  }
+
+  .section-intro {
+    color: #334155;
+    font-size: 9.7pt;
+    margin: 0 0 10px 0;
+  }
+
+  ul, ol {
+    margin: 4px 0 9px 0;
+    padding-left: 20px;
+  }
+
+  li {
+    margin-bottom: 4px;
+  }
+
+  strong {
+    font-weight: 600;
+    color: #0F172A;
+  }
+
+  code {
+    font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+    font-size: 8.9pt;
+    color: #0F172A;
+    background: #F1F5F9;
+    padding: 0 3.5px;
+    border-radius: 2px;
+  }
+
+  pre {
+    font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+    font-size: 8.5pt;
+    line-height: 1.4;
+    color: #0F172A;
+    background: #F8FAFC;
+    border-left: 2.5px solid #94A3B8;
+    padding: 7px 11px;
+    margin: 5px 0 8px 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  pre code {
+    background: transparent;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  .topic-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 12px;
+  }
+
+  .domain-section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 11px;
+  }
+
+  .page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .flow-wrap {
+    margin: 6px 0 9px 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  svg.flow {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 12px 0;
+    font-size: 9pt;
+    line-height: 1.4;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  th {
+    background: #F1F5F9;
+    color: #0F172A;
+    font-weight: 600;
+    text-align: left;
+    border-top: 1px solid #64748B;
+    border-bottom: 1px solid #64748B;
+    padding: 5px 7px;
+  }
+
+  td {
+    border-bottom: 1px solid #E2E8F0;
+    padding: 4.5px 7px;
+    vertical-align: top;
+    color: #1E293B;
+  }
+
+  .num-right {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .domain-header {
+    font-size: 10.8pt;
+    font-weight: 600;
+    color: #0F172A;
+    margin: 10px 0 4px 0;
+    padding-bottom: 2px;
+    border-bottom: 1px solid #CBD5E1;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .domain-meta {
+    font-size: 8.8pt;
+    font-weight: 400;
+    color: #475569;
+    white-space: nowrap;
+  }
+
+  .hook {
+    margin: 3px 0 8px 0;
+    padding-left: 9px;
+    border-left: 2px solid #CBD5E1;
+    color: #334155;
+    font-size: 9.4pt;
+  }
+
+  .checklist {
+    list-style-type: none;
+    padding-left: 4px;
+  }
+
+  .doc-end-footer {
+    margin-top: 16px;
+    padding-top: 7px;
+    border-top: 1px solid #CBD5E1;
+    font-size: 9pt;
+    color: #475569;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- TITLE -->
+  <div class="doc-header">
+    <h1>CCDV-F v1.1 Exam Refresher &amp; Quick Guide</h1>
+    <p class="doc-subtitle">Claude Certified Developer &ndash; Foundations | Complete Pre-Exam &amp; Mock-Exam Study Reference</p>
+    <p class="doc-meta">70 Items (60 Scored + 10 Unscored) &middot; 120 Min (~90s/item) &middot; Passing: 720/1,000 &middot; Effective Dec 7, 2026 (v1.1) &middot; By Deepak Chauhan (<a href="https://github.com/dip4k">github.com/dip4k</a>)</p>
+  </div>
+
+  <!-- SECTION 1 -->
+  <h2>1. Exam Logistics, Three-Pass Pacing &amp; 60-Second Triage</h2>
+  <p class="section-intro">This section summarizes official CCDV-F v1.1 exam policies, domain weightings, and a repeatable three-pass pacing method so you never lose points to time pressure or misread constraints.</p>
+
+  <div class="topic-block">
+    <h3>Official Exam Scoring &amp; Policies</h3>
+    <ul>
+      <li><strong>Criterion-referenced scoring:</strong> Pass or fail depends solely on your total scaled score (<code>720</code> on a <code>100&ndash;1,000</code> scale). Section percentages on your score report are diagnostic only, so a weaker score in an 8% domain cannot fail you if your total reaches <code>720</code>.</li>
+      <li><strong>Unscored pretest items:</strong> Ten of the 70 questions are unscored pretest items mixed indistinguishably with the 60 scored items. If a question feels unusually experimental, select your best answer, flag it, and move on to protect your 90-second pace.</li>
+      <li><strong>Reschedule and cancellation windows:</strong> OnVUE (online proctored) allows changes up to 1 hour before start time; test centers require 48 hours notice. Later changes or no-shows forfeit the <code>$125 USD</code> fee.</li>
+      <li><strong>Retake and renewal policy:</strong> Failed attempts require waiting 14 days (1st), 30 days (2nd), and 90 days (3rd), capped at 4 attempts per 12 months. Valid for 12 months; on-time renewal is a free, non-proctored assessment on the Anthropic Partner Academy.</li>
+    </ul>
+  </div>
+
+  <div class="topic-block">
+    <h3>Domain Weights &amp; Three-Pass Time Budget (120 Minutes)</h3>
+    <table>
+      <thead>
+        <tr><th>Domain</th><th class="num-right">Weight</th><th class="num-right">Items</th><th class="num-right">Budget</th><th>Primary Exam Focus</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>D2: Applications &amp; Integration</td><td class="num-right">20%</td><td class="num-right">~14</td><td class="num-right">21 min</td><td>SSE streaming events, Files API, error classes, cloud parity, surface boundaries</td></tr>
+        <tr><td>D1: Agents &amp; Workflows</td><td class="num-right">17%</td><td class="num-right">~12</td><td class="num-right">18 min</td><td>Workflow vs. bounded agent, <code>PreToolUse</code> hooks, subagent isolation, Agent SDK</td></tr>
+        <tr><td>D6: Prompt &amp; Context Engineering</td><td class="num-right">15%</td><td class="num-right">~10</td><td class="num-right">16 min</td><td>Compaction vs. pruning, Citations vs. JSON schema, Full-Context vs. Hybrid RAG</td></tr>
+        <tr><td>D5: Model Selection &amp; Optimization</td><td class="num-right">12%</td><td class="num-right">~8</td><td class="num-right">13 min</td><td>Cache prefix order and token floors, Haiku <code>&gt;100K</code> cliff, adaptive thinking</td></tr>
+        <tr><td>D4: Eval, Testing &amp; Debugging</td><td class="num-right">10%</td><td class="num-right">~7</td><td class="num-right">10 min</td><td><code>pass@k</code> vs. <code>pass^k</code>, integration-layer isolation, LLM-as-judge calibration</td></tr>
+        <tr><td>D8: Tools &amp; MCP</td><td class="num-right">10%</td><td class="num-right">~7</td><td class="num-right">10 min</td><td><code>MCPServer</code> vs. <code>SKILL.md</code> vs. Custom Tool, <code>isError</code>, <code>tool_search</code></td></tr>
+        <tr><td>D3: Claude Code</td><td class="num-right">8%</td><td class="num-right">~5</td><td class="num-right">9 min</td><td>5 surfaces, config precedence, <code>dontAsk</code> vs. <code>bypassPermissions</code>, CLI flags</td></tr>
+        <tr><td>D7: Security &amp; Safety</td><td class="num-right">8%</td><td class="num-right">~5</td><td class="num-right">9 min</td><td>Quarantine subagent, deterministic hooks, SSRF and path checks, API key hygiene</td></tr>
+      </tbody>
+    </table>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 680 56" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="6" width="205" height="44" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="104" y="24" text-anchor="middle" font-size="10" font-weight="600" fill="#0F172A">Pass 1 (0:00&ndash;0:45)</text>
+        <text x="104" y="39" text-anchor="middle" font-size="8.8" fill="#334155">~35 direct items &middot; flag dense stems</text>
+        <line x1="207" y1="28" x2="233" y2="28" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="233,24 240,28 233,32" fill="#475569"/>
+        <rect x="242" y="6" width="205" height="44" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="344" y="24" text-anchor="middle" font-size="10" font-weight="600" fill="#0F172A">Pass 2 (0:45&ndash;1:45)</text>
+        <text x="344" y="39" text-anchor="middle" font-size="8.8" fill="#334155">~35 scenarios &middot; read choices first</text>
+        <line x1="447" y1="28" x2="473" y2="28" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="473,24 480,28 473,32" fill="#475569"/>
+        <rect x="482" y="6" width="196" height="44" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="580" y="24" text-anchor="middle" font-size="10" font-weight="600" fill="#0F172A">Pass 3 (1:45&ndash;2:00)</text>
+        <text x="580" y="39" text-anchor="middle" font-size="8.8" fill="#334155">Flagged items &middot; Select TWO &middot; 0 blanks</text>
+      </svg>
+    </div>
+  </div>
+
+  <div class="topic-block">
+    <h3>60-Second Triage &amp; Fast Elimination Checklist</h3>
+    <ul class="checklist">
+      <li>&#9744; <strong>Underline the binding constraint first:</strong> Look for <code>ZDR</code>, <code>Bedrock/Vertex/Foundry</code>, <code>&lt; 3s</code> latency, <code>audit trail</code>, or <code>must never execute</code>; one constraint usually eliminates 2&ndash;3 options immediately.</li>
+      <li>&#9744; <strong>Reject prompt-only security or compliance:</strong> Never pick bold uppercase prompt warnings when a <code>PreToolUse</code> hook or Python code gate is available.</li>
+      <li>&#9744; <strong>Reject HTTP 400 &amp; fake-flag combos:</strong> Cross out <code>budget_tokens</code> or <code>temperature</code> on <code>5.x</code>, assistant prefill on <code>4.6+</code>, forced <code>tool_choice</code> with thinking, <code>output_config.format</code> + Citations, and fake flags (<code>--batch</code>, <code>CLAUDE_HEADLESS</code>, <code>tool_choice: "required"</code>).</li>
+      <li>&#9744; <strong>Reject silent error suppression &amp; averaging:</strong> Cross out returning <code>[]</code> on timeouts, marking 0 hits as <code>isError: true</code>, averaging conflicting numbers, or trusting aggregate accuracy without stratified audits.</li>
+      <li>&#9744; <strong>Reject same-chat self-review &amp; blocking Batch API:</strong> Cross out asking the generating session to review its own code, or using the 24-hour Batch API for pre-merge PR gates or live chat.</li>
+    </ul>
+  </div>
+
+  <!-- SECTION 2 -->
+  <div class="page-break"></div>
+  <h2>2. Key Terms, Concepts, Flows &amp; Essential Code/Schema Patterns</h2>
+  <p class="section-intro">This section pairs every core technical concept with its exact Python code, JSON/YAML schema, and step-by-step execution flow so you can spot subtle integration defects in seconds.</p>
+
+  <div class="topic-block">
+    <h3>A. Messages API: Content Blocks, <code>stop_reason</code>, Multi-Turn Loop &amp; SSE Streaming (D2.1, D2.4)</h3>
+    <p><strong>Basic concept:</strong> Every Messages API call is stateless and returns a <code>content</code> list of typed blocks plus a terminal <code>stop_reason</code>. Always filter blocks by <code>block.type</code> (because <code>ThinkingBlock</code> often sits at index <code>0</code>) and branch on <code>stop_reason</code>: <code>end_turn</code>, <code>tool_use</code>, <code>max_tokens</code>, <code>pause_turn</code>, or <code>refusal</code>.</p>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 680 54" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="6" width="118" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="61" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">1. message_start</text>
+        <text x="61" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Open SSE stream</text>
+        <line x1="120" y1="27" x2="136" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="136,23 142,27 136,31" fill="#475569"/>
+        <rect x="144" y="6" width="150" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="219" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">2. content_block_*</text>
+        <text x="219" y="38" text-anchor="middle" font-size="8.2" fill="#334155">start/delta/stop (do NOT exit!)</text>
+        <line x1="294" y1="27" x2="310" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="310,23 316,27 310,31" fill="#475569"/>
+        <rect x="318" y="6" width="176" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="406" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">3. message_delta</text>
+        <text x="406" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Read delta.stop_reason</text>
+        <line x1="494" y1="27" x2="510" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="510,23 516,27 510,31" fill="#475569"/>
+        <rect x="518" y="6" width="160" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="598" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">4. message_stop</text>
+        <text x="598" y="38" text-anchor="middle" font-size="8.2" fill="#334155">True terminal SSE event</text>
+      </svg>
+    </div>
+    <pre><code># Branch on stop_reason rather than assuming HTTP 200 means a finished answer
+if response.stop_reason == "tool_use":
+    tool_calls = [block for block in response.content if block.type == "tool_use"]
+    messages.append({"role": "assistant", "content": response.content})  # Preserves ThinkingBlock.signature verbatim
+    messages.append({
+        "role": "user",
+        "content": [
+            {
+                "type": "tool_result",
+                "tool_use_id": tool_call.id,
+                "is_error": False,
+                "content": run_tool(tool_call),
+            }
+            for tool_call in tool_calls
+        ],
+    })
+elif response.stop_reason == "pause_turn":
+    # Replay assistant turn unchanged so the server-side tool loop can resume
+    messages.append({"role": "assistant", "content": response.content})
+elif response.stop_reason == "end_turn":
+    reply_text = "".join(block.text for block in response.content if block.type == "text")
+
+# Streaming SSE: only message_stop is terminal; read stop_reason from message_delta
+async with async_client.messages.stream(model="claude-sonnet-5-5", max_tokens=2048, messages=messages) as stream:
+    async for event in stream:
+        if event.type == "message_delta":
+            stop_reason = event.delta.stop_reason
+        elif event.type == "message_stop":
+            break</code></pre>
+    <p class="hook"><strong>Memory Hook:</strong> Never break on <code>content_block_stop</code>. Total input tokens = <code>input_tokens + (cache_creation_input_tokens or 0) + (cache_read_input_tokens or 0)</code>; call <code>count_tokens()</code> for free preflight sizing.</p>
+  </div>
+
+  <div class="topic-block">
+    <h3>B. Files API, Vision Limits &amp; Integration Error Classes (D2.1, D2.4)</h3>
+    <p><strong>Basic concept:</strong> The Files API lets you upload documents once on the first-party API (<code>500 MB</code> limit) and reference them by <code>file_id</code> across turns, avoiding repeated base64 uploads. On Bedrock and Vertex AI, inline payloads cap at <code>32 MB</code> (<code>413 request_too_large</code>); Microsoft Foundry rejects the Files API with <code>HTTP 400</code>.</p>
+    <pre><code>uploaded = client.beta.files.upload(file=("spec.pdf", open("spec.pdf", "rb"), "application/pdf"))
+doc_block = {"type": "document", "source": {"type": "file", "file_id": uploaded.id}}
+# Error response shape: {"type": "error", "error": {"type": "rate_limit_error" | "enforced_spend_limit_reached", "message": "..."}}</code></pre>
+    <p><strong>Vision &amp; error rules:</strong> Pre-resize images to <code>&lt;= 1568px</code> long edge (<code>2576px</code> high-res on <code>4.7+</code>/<code>5.x</code>); multi-image requests <code>&gt; 2000px</code> or any image <code>&gt; 8000px</code> return <code>HTTP 400</code>. Retry <code>429 rate_limit_error</code>, <code>500</code>, <code>529 overloaded_error</code>, and timeouts with exponential backoff + jitter; never retry <code>400</code>, <code>401/403</code>, <code>404</code>, <code>413</code>, or <code>enforced_spend_limit_reached</code>.</p>
+  </div>
+
+  <div class="page-break"></div>
+  <div class="topic-block">
+    <h3>C. Adaptive Thinking, Structured Output Schema &amp; Defensive Parsing (D2.1, D5.1, D6.3)</h3>
+    <p><strong>Basic concept:</strong> Claude <code>4.7+</code> and <code>5.x</code> use adaptive thinking (<code>thinking={"type": "adaptive"}</code> + <code>output_config.effort</code>) and reject manual <code>budget_tokens</code> or sampling parameters (<code>temperature</code>, <code>top_p</code>, <code>top_k</code>) with <code>HTTP 400</code>. Structured outputs enforce exact JSON shape via <code>output_config.format</code> (or <code>output_format=PydanticModel</code> on <code>.parse()</code>).</p>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 680 54" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="6" width="142" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="73" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">1. Extract JSON</text>
+        <text x="73" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Nullable + enum schema</text>
+        <line x1="144" y1="27" x2="162" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="162,23 168,27 162,31" fill="#475569"/>
+        <rect x="170" y="6" width="150" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="245" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">2. Python Validate</text>
+        <text x="245" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Check math &amp; semantics</text>
+        <line x1="320" y1="27" x2="338" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="338,23 344,27 338,31" fill="#475569"/>
+        <rect x="346" y="6" width="160" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="426" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">3a. Fixable Slip</text>
+        <text x="426" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Retry &lt; 2x w/ exact error</text>
+        <line x1="506" y1="27" x2="522" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="522,23 528,27 522,31" fill="#475569"/>
+        <rect x="530" y="6" width="148" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="604" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">3b. Missing Fact</text>
+        <text x="604" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Fast-fail &rarr; null / human</text>
+      </svg>
+    </div>
+    <pre><code>schema = {
+  "type": "object",
+  "properties": {
+    "po_id": {"type": ["string", "null"], "description": "Null if absent in source"},
+    "category": {"type": "string", "enum": ["software", "travel", "unclear", "other"]},
+    "category_other_detail": {"type": ["string", "null"]},
+    "line_items": {"type": "array", "items": {"type": "string"}}  # Allow [] for empty lists
+  },
+  "required": ["po_id", "category", "line_items"], "additionalProperties": False
+}
+# Enforce strict JSON schema + adaptive thinking (omit temperature/budget_tokens on 5.x)
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=2048,
+    thinking={"type": "adaptive"},
+    output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
+    tool_choice={"type": "auto", "disable_parallel_tool_use": True},  # At most 1 tool call per turn
+    messages=messages,
+)
+# Strip optional markdown code fences when parsing legacy free-text fallbacks
+cleaned_json = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip())</code></pre>
+  </div>
+
+  <div class="topic-block">
+    <h3>D. <code>claude-agent-sdk</code>: Client Options, Quarantine &amp; Hook Schemas (D1.1&ndash;D1.3, D7.2)</h3>
+    <p><strong>Basic concept:</strong> Use <code>query()</code> for one-shot stateless tasks and <code>ClaudeSDKClient</code> for multi-turn state, custom MCP tools (<code>mcp__&lt;server&gt;__&lt;tool&gt;</code>), and deterministic hooks. Subagents start with empty <code>[]</code> memory and communicate only through the coordinator.</p>
+    <pre><code>options = ClaudeAgentOptions(
+    setting_sources=["user", "project", "local"],  # Required to load CLAUDE.md
+    permission_mode="default",
+    hooks={"PreToolUse": [HookMatcher(matcher="Bash", hooks=[block_dangerous_cmd], on_failure="block")]},
+)
+# Terminal stream check: AssistantMessage* -&gt; ResultMessage (check not msg.is_error and msg.subtype == "success")
+quarantine = AgentDefinition(description="Parse untrusted text", prompt="...", tools=[])
+# PreToolUse hook JSON return (priority: deny &gt; defer &gt; ask &gt; allow):
+{
+    "hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": "Blocked",
+    }
+}
+# Stop hook JSON return (never return {"decision": "block"} from PreToolUse):
+{
+    "decision": "block",
+    "reason": "Run unit tests before finishing.",
+}</code></pre>
+  </div>
+
+  <div class="page-break"></div>
+  <div class="topic-block">
+    <h3>E. Context Management Betas &amp; Grounded Citations (D6.1, D6.4)</h3>
+    <p><strong>Basic concept:</strong> Long agent loops suffer from stale tool outputs and context drift. Use <code>clear_tool_uses_20250919</code> to replace old tool results with placeholders (and optionally <code>clear_tool_inputs: True</code>), paired only with on-demand compaction (<code>compact-2026-09-04</code>)&mdash;never threshold compaction (<code>compact-2026-01-12</code>, which returns <code>HTTP 400</code>).</p>
+    <pre><code># Context management request payload (compatible pair):
+context_management = {
+    "edits": [
+        {"type": "clear_tool_uses_20250919"},
+        {"type": "compact_20260904"},
+    ]
+}
+
+# Grounded Citations request + response citation shape (PDF=1-indexed page; text=0-indexed char):
+doc = {
+    "type": "document",
+    "source": {"type": "text", "media_type": "text/plain", "data": policy_text},
+    "title": "Refund Policy",
+    "citations": {"enabled": True},
+}
+# Citation block: {"type": "page_location", "start_page_number": 2, "end_page_number": 3}  (or char_location: start_char_index=0)</code></pre>
+    <p class="hook"><strong>Memory Hook:</strong> Never combine Citations + <code>output_config.format</code> in one request (`HTTP 400`)&mdash;use a 2-step pipeline (cite first, extract JSON second). Require <code>"not found"</code> abstention and show conflicting claims side-by-side.</p>
+  </div>
+
+  <div class="topic-block">
+    <h3>F. Security Boundaries: XML Quarantine, SSRF &amp; Key Hygiene (D7.1&ndash;D7.3)</h3>
+    <p><strong>Basic concept:</strong> Untrusted external content (emails, web pages, MCP results) can carry indirect prompt injections. Defense requires layered deterministic controls: escape input, isolate parsing in a tool-less subagent, validate network/file targets, and enforce actions in hooks.</p>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 680 54" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="6" width="142" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="73" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">1. Untrusted Data</text>
+        <text x="73" y="38" text-anchor="middle" font-size="8.2" fill="#334155">html.escape() + XML</text>
+        <line x1="144" y1="27" x2="162" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="162,23 168,27 162,31" fill="#475569"/>
+        <rect x="170" y="6" width="162" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="251" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">2. Quarantine Subagent</text>
+        <text x="251" y="38" text-anchor="middle" font-size="8.2" fill="#334155">tools=[] (no side effects)</text>
+        <line x1="332" y1="27" x2="350" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="350,23 356,27 350,31" fill="#475569"/>
+        <rect x="358" y="6" width="164" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="440" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">3. PreToolUse + HITL</text>
+        <text x="440" y="38" text-anchor="middle" font-size="8.2" fill="#334155">on_failure="block" / RBAC</text>
+        <line x1="522" y1="27" x2="540" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="540,23 546,27 540,31" fill="#475569"/>
+        <rect x="548" y="6" width="130" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="613" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">4. Safe Execute</text>
+        <text x="613" y="38" text-anchor="middle" font-size="8.2" fill="#334155">srt sandbox / SSRF OK</text>
+      </svg>
+    </div>
+    <pre><code>safe_doc = f"&lt;untrusted_document&gt;\n{html.escape(external_text)}\n&lt;/untrusted_document&gt;"
+ip = ipaddress.ip_address(resolved_ip)
+if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+    raise ValueError("Blocked SSRF target")</code></pre>
+    <p class="hook"><strong>Memory Hook:</strong> Proxy API calls server-side (never in client bundles), separate workspace-scoped keys by environment (<code>dev</code>/<code>staging</code>/<code>prod</code>), reserve <code>sk-ant-admin...</code> for org management, and rotate/monitor keys.</p>
+  </div>
+
+  <div class="topic-block">
+    <h3>G. Tools, MCP v2 (<code>mcp&gt;=2.3.0</code>), Error Contracts &amp; <code>tool_search</code> (D8.1&ndash;D8.3)</h3>
+    <p><strong>Basic concept:</strong> MCP standardizes how Claude connects to external capabilities via three primitives: <strong>Tools</strong> (model-controlled actions), <strong>Resources</strong> (app-controlled read-only data), and <strong>Prompts</strong> (user-controlled templates). Use structured MCP error payloads so subagents recover locally from transient blips without treating <code>0</code> search matches as an error.</p>
+    <pre><code>from mcp.server import MCPServer
+from mcp.client.streamable_http import streamable_http_client
+
+# Structured MCP CallToolResult error vs. valid empty search (0 hits =&gt; isError: false):
+{
+    "isError": True,
+    "content": [{"type": "text", "text": "Timeout for SKU-101"}],
+    "_meta": {"errorCategory": "transient", "isRetryable": True},  # transient | validation | business | permission
+}
+{
+    "isError": False,
+    "content": [{"type": "text", "text": "{\"count\": 0, \"results\": []}"}],
+}
+
+# 45+ tools: defer specialist schemas and keep &gt;=1 core tool non-deferred
+tools = [
+    {"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"},
+    core_tool,
+    {**spec_tool, "defer_loading": True},
+]</code></pre>
+    <p class="hook"><strong>Memory Hook:</strong> <code>ToolAnnotations</code> are untrusted hints. Secure remote Streamable HTTP MCP with OAuth 2.1 (<code>RFC 9728</code>/<code>8707</code>/<code>9207</code>) + <code>Origin</code> checks; test locally with <code>npx @modelcontextprotocol/inspector</code>.</p>
+  </div>
+
+  <div class="page-break"></div>
+  <div class="topic-block">
+    <h3>H. Claude Code CLI, Config Schemas, Precedence &amp; Discovery Flow (D3.1&ndash;D3.2, D2.3)</h3>
+    <p><strong>Basic concept:</strong> Claude Code operates across 5 surfaces (<code>CLI</code>, <code>desktop</code>, <code>IDE</code>, <code>web</code>, <code>mobile</code>). Project-shared rules and MCP servers live in Git (<code>./CLAUDE.md</code>, <code>.claude/rules/*.md</code>, <code>.claude/skills/&lt;name&gt;/SKILL.md</code>, <code>.mcp.json</code>), while personal overrides stay in <code>~/.claude/</code>.</p>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 680 54" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="6" width="120" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="62" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">1. Glob</text>
+        <text x="62" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Find file paths</text>
+        <line x1="122" y1="27" x2="138" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="138,23 144,27 138,31" fill="#475569"/>
+        <rect x="146" y="6" width="128" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="210" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">2. Grep</text>
+        <text x="210" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Symbols &amp; aliases</text>
+        <line x1="274" y1="27" x2="290" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="290,23 296,27 290,31" fill="#475569"/>
+        <rect x="298" y="6" width="128" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="362" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">3. Chunked Read</text>
+        <text x="362" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Target lines only</text>
+        <line x1="426" y1="27" x2="442" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="442,23 448,27 442,31" fill="#475569"/>
+        <rect x="450" y="6" width="228" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="564" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">4. Surgical Edit Fallback</text>
+        <text x="564" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Edit &rarr; expand anchor &rarr; Read+Write</text>
+      </svg>
+    </div>
+    <pre><code># .mcp.json (project-committed; never hardcode raw secrets)
+{
+  "mcpServers": {
+    "orders": {
+      "command": "uv",
+      "args": ["run", "orders_mcp.py"],
+      "env": {
+        "API_KEY": "${ORDERS_API_KEY}"
+      }
+    }
+  }
+}
+
+# .claude/rules/testing.md (path-scoped)          # .claude/skills/audit/SKILL.md (isolated fork)
+---                                               ---
+paths: ["**/*.test.tsx", "tests/**"]              name: audit-deps
+---                                               context: fork
+Use unittest / Vitest mocks; never hit prod DB.   allowed-tools: [Read, Grep, Glob]
+                                                  ---
+
+# CLI session &amp; headless CI commands:
+claude -c  |  claude -r [id|name|path]  |  claude --from-pr 142  |  claude -r "auth" --fork-session  |  claude -w feat
+claude mcp add --scope project orders -- uv run orders_mcp.py
+claude -p "Audit diff" --bare --tools "Read,Grep" --allowedTools "Read,Grep" --permission-mode dontAsk --output-format json --json-schema '{...}'</code></pre>
+    <p class="hook"><strong>Memory Hook:</strong> <code>settings.json</code> uses strict override (Enterprise Managed Policy &gt; CLI Flags &gt; <code>.claude/settings.local.json</code> &gt; <code>.claude/settings.json</code> &gt; <code>~/.claude/settings.json</code>, deny wins); <code>CLAUDE.md</code> concatenates. Plugins (<code>.claude-plugin/plugin.json</code>) bundle Skills, Hooks, Commands, and <code>.mcp.json</code>.</p>
+  </div>
+
+  <div class="topic-block">
+    <h3>I. Prompt Caching Breakpoints &amp; Model Tier Economics (D5.2, D5.3)</h3>
+    <p><strong>Basic concept:</strong> Prompt caching matches an exact byte-for-byte prefix from the start of the request up to each <code>cache_control</code> breakpoint (maximum 4 breakpoints). Items must be ordered from least-frequently changing to most-frequently changing so early prefixes stay hot across requests.</p>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 680 54" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="6" width="196" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="100" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">1. Tools (Static)</text>
+        <text x="100" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Breakpoint 1 &middot; shared globally</text>
+        <line x1="198" y1="27" x2="218" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="218,23 224,27 218,31" fill="#475569"/>
+        <rect x="226" y="6" width="212" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="332" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">2. System + Policy (Hourly/Daily)</text>
+        <text x="332" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Breakpoint 2 &middot; per-tenant/doc</text>
+        <line x1="438" y1="27" x2="458" y2="27" stroke="#475569" stroke-width="1.2"/><polygon points="458,23 464,27 458,31" fill="#475569"/>
+        <rect x="466" y="6" width="212" height="42" rx="3" fill="#F8FAFC" stroke="#94A3B8"/>
+        <text x="572" y="24" text-anchor="middle" font-size="9.2" font-weight="600" fill="#0F172A">3. Messages (Dynamic Last)</text>
+        <text x="572" y="38" text-anchor="middle" font-size="8.2" fill="#334155">Rolling breakpoint + user query</text>
+      </svg>
+    </div>
+    <pre><code># Order cache breakpoints from least-frequently changing to most-frequently changing (max 4)
+cached_tools = [{**tool_def, "cache_control": {"type": "ephemeral"}} for tool_def in tools]  # 1. Tools (static)
+cached_system = [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}]  # 2. System
+cached_messages = [*history_with_rolling_breakpoint, latest_user_turn]  # 3. Messages (dynamic last)</code></pre>
+    <p class="hook"><strong>Memory Hook:</strong> Floors: <code>512</code> (<code>5.2</code>/<code>5.5</code>), <code>1,024</code> (<code>sonnet-4-6</code>/<code>4-8</code>/<code>sonnet-5</code>), <code>2,048</code> (<code>opus-4-7</code>), <code>4,096</code> (<code>opus-4-5</code>/<code>4-6</code>/<code>haiku-4-5</code>). <code>5m</code> write (<code>1.25x</code>) breaks even at 1+ read; <code>1h</code> write (<code>2.0x</code>) needs 2+ reads; reads cost <code>0.05x</code> (<code>sonnet-5-5</code>/<code>opus-5-5</code>) or <code>0.1x</code> (<code>haiku-5-5</code>/<code>4.x</code>). Watch <code>claude-haiku-5-5</code>&rsquo;s <code>5x</code> price cliff above <code>100K</code> tokens.</p>
+  </div>
+
+  <div class="topic-block">
+    <h3>J. Evaluation Funnel, Metrics &amp; Failure Diagnosis (D4.1&ndash;D4.2)</h3>
+    <p><strong>Basic concept:</strong> Reliable Claude systems use a three-tier evaluation funnel: fast deterministic checks first, golden regression sets second, and human-calibrated LLM-as-judge scoring third. Always isolate integration-layer defects before rewriting prompts.</p>
+    <ul>
+      <li><strong>Metrics:</strong> <code>pass@k = 1 - (1-p)^k</code> (at least 1 of <code>k</code> succeeds; human picks winner) vs. <code>pass^k = p^k</code> (all <code>k</code> succeed; automated production). Optimize Precision (costly false positives) vs. Recall (dangerous false negatives).</li>
+      <li><strong>Grading &amp; bias:</strong> Grade Outcome (DB/file state) over Transcript, calibrate judges (Cohen&rsquo;s <code>&kappa; &gt;= 0.7</code>; swap A/B order for position bias), review code in a fresh instance, and keep 5&ndash;10% stratified human audits (Simpson&rsquo;s Paradox).</li>
+    </ul>
+  </div>
+
+  <!-- SECTION 3 -->
+  <div class="page-break"></div>
+  <h2>3. Complete Domain Rules &amp; Exam-Perspective Clues (All 24 Skills)</h2>
+  <p class="section-intro">Every exam question maps to one of 24 named skills across 8 domains. Use these domain rules to connect scenario symptoms directly to the expected architectural fix.</p>
+
+  <div class="domain-section">
+    <div class="domain-header"><span>Domain 1: Agents &amp; Workflows (17% &mdash; D1.1, D1.2, D1.3)</span><span class="domain-meta">~12 Items &middot; ~18 Min</span></div>
+    <ul>
+      <li><strong>D1.1 Architecture &amp; Runtime:</strong> Choose deterministic Workflows (<code>Prompt Chaining</code>, <code>Routing</code>, <code>Parallelization</code>) when steps are known, and Bounded Agents (<code>max_turns</code>) for open-ended tasks. Self-hosted <code>claude-agent-sdk</code> runs on 1P, Bedrock, Vertex AI, and Foundry; Managed Agents is 1P GA and Bedrock Public Preview only.</li>
+      <li><strong>D1.2 SDK &amp; Hooks:</strong> Enforce compliance deterministically with <code>PreToolUse</code> hooks (<code>on_failure="block"</code>). Keep subagent topology flat (hub-and-spoke) and spawn independent subagents in parallel in one turn.</li>
+      <li><strong>D1.3 Pattern Diagnosis:</strong> Loops or amnesia at turn 16 mean raw tool logs polluted main context&mdash;isolate searches in subagents and return structured errors. Preserve <code>ThinkingBlock.signature</code> and <code>pause_turn</code> verbatim.</li>
+    </ul>
+  </div>
+
+  <div class="domain-section">
+    <div class="domain-header"><span>Domain 2: Applications &amp; Integration (20% &mdash; D2.1, D2.2, D2.3, D2.4)</span><span class="domain-meta">~14 Items &middot; ~21 Min</span></div>
+    <ul>
+      <li><strong>D2.1 Messages &amp; Batch API:</strong> Use Message Batches (50% off, 24h SLA, 100k req / 256 MB, 29d retention, no ZDR) only for latency-tolerant bulk jobs; re-submit only failed <code>custom_id</code> items.</li>
+      <li><strong>D2.2 Application Boundary &amp; Surfaces:</strong> Raw Messages API is stateless (0 built-in tools; your backend owns history, PII scrubbing, and schemas), whereas <code>claude.ai</code> Projects and Claude Code load surface context automatically.</li>
+      <li><strong>D2.3 Config &amp; SDLC Integration:</strong> Pin dated model snapshots, version prompts alongside code, declare plugin dependencies explicitly, and gate promotion (<code>dev &rarr; staging &rarr; prod</code>) on golden-set regression evals.</li>
+      <li><strong>D2.4 Integration Resilience:</strong> Blank streams come from breaking on <code>content_block_stop</code> instead of <code>message_stop</code>. Retry <code>429 rate_limit_error</code> with jitter; never retry <code>enforced_spend_limit_reached</code>. Drop Files API and Agent Skills on Microsoft Foundry (<code>400</code>).</li>
+    </ul>
+  </div>
+
+  <div class="domain-section">
+    <div class="domain-header"><span>Domain 3: Claude Code (8% &mdash; D3.1, D3.2)</span><span class="domain-meta">~5 Items &middot; ~9 Min</span></div>
+    <ul>
+      <li><strong>D3.1 Operation:</strong> 5 surfaces (<code>CLI</code>, <code>desktop</code>, <code>IDE</code>, <code>web</code>, <code>mobile</code>). <code>--allowedTools</code> auto-approves; <code>--tools</code> restricts built-ins. Use <code>dontAsk</code> in CI and <code>bypassPermissions</code> only in ephemeral sandboxes. Use <code>/clear</code> for new tasks, <code>/compact</code> for long tasks, and <code>--fork-session</code> to branch <code>--resume</code>.</li>
+      <li><strong>D3.2 Customization &amp; Extension:</strong> Use <code>.claude/rules/*.md</code> (<code>paths:</code> globs) for path-scoped conventions, <code>SKILL.md</code> (<code>context: fork</code>) for portable workflows, exit code <code>2</code> hooks for enforcement, and Plugins (<code>.claude-plugin/plugin.json</code>) for team distribution.</li>
+    </ul>
+  </div>
+
+  <div class="domain-section">
+    <div class="domain-header"><span>Domain 4: Eval, Testing &amp; Debugging (10% &mdash; D4.1, D4.2)</span><span class="domain-meta">~7 Items &middot; ~10 Min</span></div>
+    <ul>
+      <li><strong>D4.1 Evaluation Design:</strong> Pair deterministic <code>unittest</code> checks with golden sets and human-calibrated LLM-as-judge harnesses (<code>&kappa; &gt;= 0.7</code>). Use <code>pass^k</code> for automated reliability and <code>pass@k</code> when humans pick winners.</li>
+      <li><strong>D4.2 Failure-Mode Diagnosis:</strong> Isolate integration defects (<code>top_k=0</code>, SSE bugs, schema mismatches) from model failures (hallucination, refusal, under-acting, context loss, format drift, inconsistent output) before editing prompts.</li>
+    </ul>
+  </div>
+
+  <div class="page-break"></div>
+  <div class="domain-section">
+    <div class="domain-header"><span>Domain 5: Model Selection &amp; Optimization (12% &mdash; D5.1, D5.2, D5.3)</span><span class="domain-meta">~8 Items &middot; ~13 Min</span></div>
+    <ul>
+      <li><strong>D5.1 Generation &amp; Options:</strong> Tune <code>output_config.effort</code> with <code>adaptive</code> thinking; omit <code>budget_tokens</code> and sampling parameters on <code>4.7+</code>/<code>5.x</code>.</li>
+      <li><strong>D5.2 Tier Selection &amp; Lifecycle:</strong> Match Haiku/Sonnet/Opus to latency, quality, and cost constraints; track retirements (<code>claude-sonnet-4-5-20250929</code> retired <code>2026-11-30</code>; <code>claude-opus-4-5-20251101</code> retires <code>2027-01-22</code>) and gate migrations on golden evals.</li>
+      <li><strong>D5.3 Cost Diagnosis:</strong> Avoid <code>claude-haiku-5-5</code>&rsquo;s <code>5x</code> price cliff above <code>100K</code> tokens; optimize with single, layered, or rolling cache breakpoints and Batch API.</li>
+    </ul>
+  </div>
+
+  <div class="domain-section">
+    <div class="domain-header"><span>Domain 6: Prompt &amp; Context Engineering (15% &mdash; D6.1, D6.2, D6.3, D6.4)</span><span class="domain-meta">~10 Items &middot; ~16 Min</span></div>
+    <ul>
+      <li><strong>D6.1 Context Management:</strong> Pair <code>clear_tool_uses_20250919</code> with <code>compact-2026-09-04</code> (never <code>compact-2026-01-12</code>). Isolate heavy sub-tasks in subagents or start fresh (<code>/clear</code>) on topic shifts.</li>
+      <li><strong>D6.2 Prompt Revision:</strong> Close regression gaps using clear system-vs-user placement, realistic edge-case few-shot examples, output constraints, and input sanitization, verified against golden sets.</li>
+      <li><strong>D6.3 Structured Output:</strong> Enforce strict JSON via <code>output_config.format</code> with nullable fields and <code>"other"</code>/<code>"unclear"</code> enums; wrap free-text fallbacks in fence-stripping + Pydantic validation.</li>
+      <li><strong>D6.4 Grounding &amp; Citations:</strong> Wrap sources in <code>&lt;document id="..."&gt;</code>, require <code>"not found"</code> abstention, and show conflicts side-by-side. Use Full-Context + Caching for static corpora <code>&lt;= 80K&ndash;100K</code> without ACLs; use Hybrid RAG + Pre-Filter ACLs for large/live/ACL corpora. Use a 2-step pipeline for Citations + JSON schema.</li>
+    </ul>
+  </div>
+
+  <div class="domain-section">
+    <div class="domain-header"><span>Domain 7: Security &amp; Safety (8% &mdash; D7.1, D7.2, D7.3)</span><span class="domain-meta">~5 Items &middot; ~9 Min</span></div>
+    <ul>
+      <li><strong>D7.1 Prompt Injection Defense:</strong> Escape untrusted external content with <code>html.escape()</code> inside XML boundaries and parse it in a tool-less quarantine subagent (<code>tools=[]</code>).</li>
+      <li><strong>D7.2 Deterministic Guardrails:</strong> Enforce least privilege via <code>PreToolUse</code> hooks (<code>on_failure="block"</code>, CLI exit code <code>2</code>), backend RBAC, SSRF IP/metadata blocks, <code>../</code> path validation, <code>srt</code> sandboxing, and out-of-band HITL approval.</li>
+      <li><strong>D7.3 Credential Handling:</strong> Proxy API calls server-side (never in client bundles), separate workspace-scoped keys by environment, reserve Admin keys for org management, and enforce key rotation and access monitoring.</li>
+    </ul>
+  </div>
+
+  <div class="domain-section">
+    <div class="domain-header"><span>Domain 8: Tools &amp; MCP (10% &mdash; D8.1, D8.2, D8.3)</span><span class="domain-meta">~7 Items &middot; ~10 Min</span></div>
+    <ul>
+      <li><strong>D8.1 Tool Design:</strong> Write clear parameter descriptions + format examples, shape responses to minimal actionable fields, set <code>strict: true</code>, choose execution side (client vs. server), and apply approval patterns.</li>
+      <li><strong>D8.2 MCP Integration:</strong> Build with <code>MCPServer</code>; use <code>stdio</code> locally and Streamable HTTP + OAuth 2.1 (<code>RFC 9728</code>/<code>8707</code>/<code>9207</code>) + <code>Origin</code> checks remotely; test locally with <code>npx @modelcontextprotocol/inspector</code>.</li>
+      <li><strong>D8.3 Mechanism Selection:</strong> Pick Built-in Tools for vendor standards, Custom Tools for single-app logic, <code>SKILL.md</code> for portable no-I/O playbooks, and <code>MCPServer</code> for shared external APIs.</li>
+    </ul>
+  </div>
+
+  <!-- SECTION 4 -->
+  <div class="page-break"></div>
+  <h2>4. Cloud-Platform Parity &amp; Production Scenarios Matrix</h2>
+  <p class="section-intro">Many CCDV-F questions test whether a first-party (1P) feature works on Bedrock, Vertex AI, or Microsoft Foundry, or ask you to match a production SLA to the right architecture.</p>
+  <table>
+    <thead>
+      <tr><th>Platform / Scenario</th><th>Supported / Right Architecture</th><th>Hard Constraints &amp; What Breaks</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>First-Party Anthropic API (1P)</td><td>Messages API, Files API (<code>500 MB</code>), Batch API, Agent Skills, Managed Agents (GA)</td><td><code>ZDR</code> covers Messages API only&mdash;Batch API (29d retention) and Files API are excluded from <code>ZDR</code></td></tr>
+      <tr><td>Amazon Bedrock</td><td>Self-hosted <code>claude-agent-sdk</code>, Managed Agents (Public Preview via AgentCore), <code>32 MB</code> inline</td><td>No 1P Files API; keep inline documents <code>&lt;= 32 MB</code> (<code>413</code> if exceeded)</td></tr>
+      <tr><td>Google Vertex AI</td><td>Self-hosted <code>claude-agent-sdk</code> in GCP VPC, <code>32 MB</code> inline payloads</td><td>Claude Managed Agents is unavailable; <code>ZDR</code> does not replace GCP VPC residency</td></tr>
+      <tr><td>Microsoft Foundry</td><td>Self-hosted <code>claude-agent-sdk</code> + standard tools + inline base64/text</td><td>Rejects Files API, Agent Skills, dynamic filtering, and programmatic tool calling (<code>HTTP 400</code>); no Managed Agents</td></tr>
+      <tr><td>Agentic Support (&lt; 2.5s, audit)</td><td><code>PreToolUse</code> / Python gate + subagent isolation + <code>max_turns</code></td><td>Never use bold prompt warnings for refund/PII gates</td></tr>
+      <tr><td>CI/CD Headless Review</td><td><code>claude -p ... --permission-mode dontAsk --output-format json</code> + fresh reviewer</td><td>Never run bare <code>claude</code> in CI or ask the generating session to review itself</td></tr>
+    </tbody>
+  </table>
+
+  <!-- SECTION 5 -->
+  <div class="page-break"></div>
+  <h2>5. Master Decision Guide, 50/50 Tie-Breakers &amp; Command/Crash Traps</h2>
+  <p class="section-intro">Use this final reference immediately before mock exams or the live test to map production symptoms to exact solutions, resolve 50/50 choices, and cross out fake flags and HTTP 400 traps.</p>
+
+  <h3>A. When You See [Problem], Pick [Architecture] (All 24 Skills &amp; Exam Variations)</h3>
+  <table>
+    <thead>
+      <tr><th>What You See in the Question</th><th>Root Cause</th><th>What to Choose</th><th>What to Reject</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Fixed 5-step pipeline needs auditability</td><td>Deterministic control flow fits</td><td>Code-driven Workflow + <code>output_config.format</code></td><td>Autonomous ReAct agent swarm</td></tr>
+      <tr><td>Agent skips mandatory compliance check</td><td>Prompt rules are probabilistic</td><td><code>PreToolUse</code> hook (<code>on_failure="block"</code>) / Python gate</td><td>Bold <code>CRITICAL: NEVER</code> in prompt</td></tr>
+      <tr><td>Agent loops or forgets filter at turn 16</td><td>Raw logs bloat main context</td><td>Subagent isolation + structured error + <code>max_turns</code></td><td>Raising <code>max_turns</code> to 50 or 1M window</td></tr>
+      <tr><td>Server tool loop hits <code>pause_turn</code></td><td>Server-side iteration cap reached</td><td>Replay assistant turn unchanged to continue</td><td>Treating <code>pause_turn</code> as final answer</td></tr>
+      <tr><td>30% of streamed replies render blank</td><td>Broke on <code>content_block_stop</code></td><td>Consume until <code>message_stop</code>; read <code>message_delta</code></td><td>Switching to non-streaming or retrying</td></tr>
+      <tr><td><code>429</code> retry loop keeps failing</td><td>Hit hard billing cap</td><td>Halt &amp; alert on <code>enforced_spend_limit_reached</code></td><td>Retrying billing cap errors with backoff</td></tr>
+      <tr><td>New devs lack shared Claude Code rules</td><td>Rules in <code>~/.claude/</code></td><td>Project <code>./CLAUDE.md</code> + <code>.claude/rules/*.md</code></td><td>Copying files into 30 subfolders</td></tr>
+      <tr><td>Discovery skill dumps 30k logs in chat</td><td>Skill runs inline</td><td><code>SKILL.md</code> with <code>context: fork</code></td><td>Running inline and typing <code>/clear</code> later</td></tr>
+      <tr><td>Session stale after 40-commit <code>git rebase</code></td><td>Cached file reads outdated</td><td>Summarize verified facts &rarr; start fresh session</td><td>Silently running <code>claude --resume</code></td></tr>
+      <tr><td>Compare 2 fixes from same session</td><td>Need clean branch history</td><td><code>claude -r &lt;id&gt; --fork-session</code></td><td>Mutating original transcript or restarting</td></tr>
+      <tr><td>CI runner hangs or leaks host MCPs</td><td>Interactive prompt / ambient config</td><td><code>claude -p ... --bare --permission-mode dontAsk</code></td><td>Bare <code>claude</code> or fake <code>--batch</code> flag</td></tr>
+      <tr><td>98% overall accuracy hides 40% cohort miss</td><td>Simpson&rsquo;s Paradox</td><td>Per-segment evals + 5&ndash;10% stratified audits</td><td>Dropping audits or filtering by raw confidence</td></tr>
+      <tr><td>Code review bot misses cross-file bugs</td><td>Self-review bias / attention dilution</td><td>Fresh instance + Two-Pass review</td><td>Same-chat review or 1-pass giant prompt</td></tr>
+      <tr><td>0% prompt-cache hit rate</td><td>Breakpoint after user query</td><td><code>Tools &rarr; System &rarr; Messages</code> + floor + pin <code>effort</code></td><td>Extending TTL to <code>1h</code> on broken prefix</td></tr>
+      <tr><td>Haiku costs spike <code>5x</code> on long threads</td><td>Crossed <code>100K</code> Haiku <code>5.5</code> cliff</td><td>Trim &lt; <code>100K</code> or route to <code>claude-sonnet-5-5</code></td><td>Keeping <code>130K</code> prompts on Haiku <code>5.5</code></td></tr>
+      <tr><td><code>HTTP 400</code> on Citations + strict JSON</td><td>Incompatible in one request</td><td>2-step pipeline (Cite &rarr; Extract JSON)</td><td>Combining <code>output_config.format</code> + Citations</td></tr>
+      <tr><td><code>HTTP 400</code> on compaction + pruning</td><td><code>compact-2026-01-12</code> conflict</td><td>Pair pruning with <code>compact-2026-09-04</code></td><td>Combining <code>compact-2026-01-12</code> + pruning</td></tr>
+      <tr><td>Model invents fake PO / Tax ID</td><td>Required non-null <code>"string"</code></td><td>Nullable <code>["string", "null"]</code> + <code>"unclear"</code> enum</td><td>Retrying 5 times when fact is absent</td></tr>
+      <tr><td>Untrusted URL/email triggers tool call</td><td>Indirect prompt injection</td><td><code>html.escape()</code> XML + quarantine subagent + <code>PreToolUse</code></td><td>Disabling URLs or prompt-only warnings</td></tr>
+      <tr><td>API key exposed in React SPA / mobile</td><td>Client-side bundle secret</td><td>Server-side proxy + workspace keys + rotation</td><td>Embedding keys or sharing Admin keys</td></tr>
+      <tr><td>Model passes name instead of <code>order_id</code></td><td>Vague tool description</td><td>Format rules + example + structured error</td><td>Training an ML router or duplicate tools</td></tr>
+      <tr><td>45+ tools cause massive schema bloat</td><td>All schemas loaded upfront</td><td><code>tool_search_tool_bm25</code> + <code>defer_loading: True</code></td><td>Stuffing 50 schemas or removing tools</td></tr>
+      <tr><td>Shared REST API needed across 3 apps</td><td>Multi-app external I/O</td><td>Remote <code>MCPServer</code> (Streamable HTTP + OAuth 2.1)</td><td>Local <code>stdio</code> <code>FastMCP</code> or <code>SKILL.md</code></td></tr>
+    </tbody>
+  </table>
+
+  <div class="page-break"></div>
+  <h3>B. 50/50 Tie-Breakers (When Two Answers Both Look Good)</h3>
+  <p class="section-intro">When two options both sound plausible, use the exact binding distinction below to pick the right one immediately.</p>
+  <table>
+    <thead>
+      <tr><th>Stuck Between...</th><th>Pick This One</th><th>When to Pick It</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>query()</code> vs. <code>ClaudeSDKClient</code></td><td><code>ClaudeSDKClient</code></td><td>Whenever you need multi-turn state, custom MCP tools, or hooks</td></tr>
+      <tr><td><code>Full-Context + Cache</code> vs. <code>Hybrid RAG</code></td><td><code>Full-Context</code> (&lt;= 80K, static, no ACLs)</td><td>Use <code>Hybrid RAG + Pre-Filter ACLs</code> when &gt; 100K, live-updating, or per-user ACLs apply</td></tr>
+      <tr><td><code>SKILL.md</code> vs. <code>MCPServer</code> vs. <code>Custom Tool</code></td><td><code>SKILL.md</code> (no I/O) / <code>MCPServer</code> (shared API)</td><td>Pick <code>Custom Tool</code> only for single-app local logic; bundle Skills/Hooks in a <code>Plugin</code></td></tr>
+      <tr><td><code>dontAsk</code> vs. <code>bypassPermissions</code></td><td><code>dontAsk</code> for CI</td><td>Use <code>bypassPermissions</code> only inside ephemeral isolated sandboxes</td></tr>
+      <tr><td><code>--allowedTools</code> vs. <code>--tools</code></td><td><code>--allowedTools</code> to auto-approve</td><td><code>--tools</code> restricts which built-in tools exist in the session at all</td></tr>
+      <tr><td><code>/clear</code> vs. <code>/compact</code> vs. <code>--fork-session</code></td><td><code>/clear</code> (new task) / <code>/compact</code> (same)</td><td>Use <code>--resume &lt;id&gt; --fork-session</code> to branch a session without mutating the original</td></tr>
+      <tr><td><code>--bare</code> vs. default <code>claude -p</code></td><td><code>--bare</code> for deterministic CI</td><td>Omit <code>--bare</code> when the CI job intentionally needs project <code>CLAUDE.md</code> or <code>.mcp.json</code></td></tr>
+      <tr><td><code>PreToolUse</code> vs. <code>PostToolUse</code> vs. <code>Stop</code></td><td><code>PreToolUse</code> to block</td><td><code>PostToolUse</code> only trims/redacts PII after execution; <code>Stop</code> uses <code>{"decision": "block"}</code></td></tr>
+      <tr><td><code>Workspace Key</code> vs. <code>Admin Key</code></td><td><code>Workspace Key</code> for API calls</td><td>Reserve <code>sk-ant-admin...</code> strictly for org user/workspace management</td></tr>
+      <tr><td><code>PDF Citations</code> vs. <code>Text Citations</code></td><td><code>PDF = 1-indexed</code> (<code>start_page_number</code>)</td><td>Plain text citations use <code>0-indexed</code> <code>start_char_index</code> offsets</td></tr>
+      <tr><td><code>pass@k</code> vs. <code>pass^k</code></td><td><code>pass^k</code> for automation</td><td><code>pass@k</code> is for human-picks-winner; <code>pass^k</code> requires all <code>k</code> runs to succeed</td></tr>
+      <tr><td><code>Outcome</code> vs. <code>Transcript</code> grading</td><td><code>Outcome</code> grading</td><td>Whenever multiple valid tool sequences can reach the right final DB/file state</td></tr>
+      <tr><td><code>0 hits</code> vs. <code>API timeout</code> (<code>isError</code>)</td><td><code>0 hits = isError: false</code></td><td>Return <code>isError: true</code> only on actual timeouts, crashes, or permission failures</td></tr>
+      <tr><td><code>5m</code> (<code>1.25x</code>) vs. <code>1h</code> (<code>2.0x</code>) cache TTL</td><td><code>5m</code> for most traffic</td><td>Use <code>1h</code> only when the prefix is stable and reused <code>2+</code> times within 1 hour</td></tr>
+    </tbody>
+  </table>
+
+  <div class="page-break"></div>
+  <h3>C. Fake / Deprecated vs. Real Commands, Parameters &amp; Crash Traps</h3>
+  <p class="section-intro">Cross out any option containing the fake flags, legacy SDK imports, or HTTP 400 parameter combinations listed on the left.</p>
+  <table>
+    <thead>
+      <tr><th>Topic</th><th>Fake, Deprecated, or Crash Trap (Cross Out)</th><th>Real &amp; Safe in <code>CCDV-F v1.1</code></th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Claude Code CI Flags</td><td><code>--batch</code>, <code>CLAUDE_HEADLESS=true</code>, bare <code>claude</code>, <code>stream-json</code> without <code>--verbose</code></td><td><code>claude -p --bare --permission-mode dontAsk --output-format json --json-schema '{...}'</code></td></tr>
+      <tr><td>Session &amp; Worktree CLI</td><td><code>claude --new-branch</code>, <code>claude --copy-session</code></td><td><code>claude -c</code>, <code>claude -r [id|name|path]</code>, <code>--from-pr &lt;num&gt;</code>, <code>--fork-session</code>, <code>claude -w &lt;name&gt;</code></td></tr>
+      <tr><td>Permission Modes</td><td><code>--permission-mode readonly</code>, <code>--no-prompt</code></td><td><code>default</code>, <code>acceptEdits</code>, <code>plan</code>, <code>auto</code>, <code>dontAsk</code>, <code>bypassPermissions</code></td></tr>
+      <tr><td>MCP Python SDK</td><td><code>FastMCP</code>, <code>streamablehttp_client</code></td><td><code>from mcp.server import MCPServer</code>, <code>streamable_http_client</code></td></tr>
+      <tr><td>Thinking &amp; Sampling</td><td><code>budget_tokens</code>, <code>temperature</code>/<code>top_p</code>/<code>top_k</code> (on <code>5.x</code>)</td><td><code>thinking={"type": "adaptive"}</code> + <code>output_config={"effort": ...}</code></td></tr>
+      <tr><td><code>tool_choice</code> &amp; Prefill</td><td><code>tool_choice: "required"</code>, forced tool + thinking, prefill (<code>4.6+</code>)</td><td><code>"auto"</code> or <code>"none"</code> when thinking is active; <code>output_config.format</code></td></tr>
+      <tr><td>Context &amp; Citations</td><td><code>compact-2026-01-12</code> + pruning; <code>format</code> + Citations in 1 call</td><td><code>clear_tool_uses_20250919</code> + <code>compact-2026-09-04</code>; 2-step Citations</td></tr>
+      <tr><td>HTTP Status &amp; Errors</td><td>Retrying <code>400</code>, <code>401/403</code>, <code>404</code>, <code>413</code>, or <code>enforced_spend_limit_reached</code></td><td>Retry <code>429 rate_limit_error</code> / <code>500</code> / <code>529</code> with jitter; pin Active dated snapshots</td></tr>
+    </tbody>
+  </table>
+
+  <div class="topic-block">
+    <h3>D. Red-Flag Distractor Phrases (Cross Out Immediately)</h3>
+    <ul>
+      <li><strong>&times;</strong> <em>&ldquo;Write <code>CRITICAL: NEVER DO X</code> in bold in the system prompt&rdquo;</em> to enforce security &rarr; Use <code>PreToolUse</code> hooks / Python code gates.</li>
+      <li><strong>&times;</strong> <em>&ldquo;Set <code>temperature=0</code> for valid JSON&rdquo;</em> or <em>&ldquo;Use a 2nd LLM call to fix JSON&rdquo;</em> &rarr; Use <code>output_config.format</code> / <code>strict: true</code> on call 1.</li>
+      <li><strong>&times;</strong> <em>&ldquo;Increase <code>max_turns</code> to 50 or switch to a 1M context window&rdquo;</em> &rarr; Use subagent isolation, <code>clear_tool_uses_20250919</code>, or <code>/clear</code>.</li>
+      <li><strong>&times;</strong> <em>&ldquo;Ask the same chat session to review and fix its own code&rdquo;</em> &rarr; Confirmation bias; send code + failing tests to a fresh instance.</li>
+      <li><strong>&times;</strong> <em>&ldquo;Use Batch API for live SLAs / pre-merge PR checks / strict ZDR&rdquo;</em> &rarr; Batch has a 24h window and 29d retention (no ZDR).</li>
+      <li><strong>&times;</strong> <em>&ldquo;Return <code>[]</code> on an API timeout&rdquo;</em> or <em>&ldquo;Trust MCP <code>ToolAnnotations</code> as a security gate&rdquo;</em> &rarr; Always wrong.</li>
+      <li><strong>&times;</strong> <em>&ldquo;Average conflicting numbers&rdquo;</em> or <em>&ldquo;Drop human audits at 98% overall accuracy&rdquo;</em> &rarr; Show conflicts side-by-side; keep 5&ndash;10% stratified audits.</li>
+    </ul>
+  </div>
+
+  <div class="doc-end-footer">
+    Prepared by <strong>Deepak Chauhan</strong> &middot; <a href="https://github.com/dip4k">https://github.com/dip4k</a> &middot; Aligned to <code>CCDV-F v1.1</code> (Effective December 7, 2026).
+  </div>
+
+</div>
+</body>
+</html>

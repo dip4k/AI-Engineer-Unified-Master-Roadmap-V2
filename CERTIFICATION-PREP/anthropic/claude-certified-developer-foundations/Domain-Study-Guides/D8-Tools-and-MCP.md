@@ -81,17 +81,18 @@ When Claude passes a customer's name into `order_id`, the fix belongs **in the t
 lookup_order_tool = {
     "name": "get_order_status",
     "description": "Look up an order by its exact order ID. Never pass a customer name.",
-    "strict": True,
+    "strict": True,  # Enables grammar-constrained decoding for tool arguments
     "input_schema": {
         "type": "object",
         "properties": {
             "order_id": {
                 "type": "string",
+                # Include format, concrete example, and missing-arg rule to prevent name-in-ID errors
                 "description": "Alphanumeric order ID matching ORD-<digits> (e.g., 'ORD-10492'). Ask the user if missing.",
             }
         },
         "required": ["order_id"],
-        "additionalProperties": False,
+        "additionalProperties": False,  # Required when strict=True to reject unschema'd keys
     },
 }
 ```
@@ -163,19 +164,40 @@ Remote HTTP endpoints must be secured with **OAuth 2.1**. On an unauthenticated 
 > ⚠️ **`ToolAnnotations` Trust Rule:** MCP `ToolAnnotations` (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`—mapped to snake_case `read_only_hint`, `destructive_hint`, etc. in Python) are **purely advisory UI/agent hints**. Clients must treat annotations from third-party servers as **untrusted** and never rely on `readOnlyHint=True` as a security boundary instead of deterministic `PreToolUse` hooks or sandbox enforcement.
 
 ```python
+# INVALID: legacy FastMCP import (renamed in mcp>=2.0.0) and returning isError=True on 0 search hits
+from mcp.server.fastmcp import FastMCP
+
+legacy_server = FastMCP("CatalogServer")
+
+@legacy_server.tool()
+def search_catalog_broken(query: str) -> dict[str, object]:
+    """Misuse isError=True for an empty result, trapping Claude in retry loops."""
+    matching_items = []
+    if not matching_items:
+        # Returning isError=True signals a tool failure rather than a valid empty search
+        return {"matches": [], "isError": True}
+    return {"matches": matching_items, "isError": False}
+
+
+# VALID: modern MCPServer (mcp>=2.3.0) with advisory ToolAnnotations and isError=False on 0 hits
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 
-mcp = MCPServer("CatalogServer")
+catalog_server = MCPServer("CatalogServer")
 
-@mcp.tool(
+@catalog_server.tool(
     title="Search Catalog",
+    # ToolAnnotations are advisory UI/agent hints only—never rely on them as a security boundary
     annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
 )
 def search_catalog(query: str) -> dict[str, object]:
-    """Read-only catalog search; hints guide UI prompts but are not a security lock."""
-    return {"matches": [], "isError": False}
+    """Read-only catalog search returning isError=False when zero records match."""
+    matching_items = []
+    # Return isError=False on 0 matches so Claude knows the query succeeded and stops cleanly
+    return {"matches": matching_items, "count": len(matching_items), "isError": False}
 ```
+
+**Why valid is better:** Using `from mcp.server import MCPServer` aligns with the `mcp>=2.3.0` SDK, and returning `isError=False` on zero matching rows tells Claude the search succeeded so it can answer or stop instead of retrying repeatedly.
 
 For full transport and security baselines, see the [MCP `2026-07-28` Specification](https://modelcontextprotocol.io/specification/2026-07-28), the [Official `mcp` Python SDK (`2.3.0`)](https://pypi.org/project/mcp/), and the Open Worldwide Application Security Project ([OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/)).
 
@@ -232,7 +254,7 @@ ORDER_LOOKUP_TOOL: dict[str, Any] = {
         "Look up a customer order by its exact order ID. "
         "Never pass a customer name; ask the user if the order ID is missing."
     ),
-    "strict": True,
+    "strict": True,  # Enforces schema compliance at token-generation time
     "input_schema": {
         "type": "object",
         "properties": {
@@ -242,7 +264,7 @@ ORDER_LOOKUP_TOOL: dict[str, Any] = {
             }
         },
         "required": ["order_id"],
-        "additionalProperties": False,
+        "additionalProperties": False,  # Required by strict=True to block hallucinated keys
     },
 }
 
@@ -253,10 +275,10 @@ def build_tool_result(tool_use_id: str, order_id: str, db_rows: list[dict[str, s
         return {
             "type": "tool_result",
             "tool_use_id": tool_use_id,
-            "is_error": True,
+            "is_error": True,  # Messages API tool_result uses snake_case is_error
             "content": json.dumps({
                 "category": "validation",
-                "isRetryable": False,
+                "isRetryable": False,  # Tells Claude not to blindly retry invalid input
                 "message": "Expected ORD-<digits>. Ask the user for a valid order ID.",
             }),
         }
@@ -304,6 +326,7 @@ from mcp.server import MCPServer
 from mcp.types import CallToolResult, TextContent
 import json
 
+# MCPServer replaces legacy FastMCP in mcp>=2.3.0
 mcp = MCPServer("orders-service")
 
 
@@ -327,7 +350,7 @@ def search_orders(customer_id: str) -> CallToolResult:
             isError=True,  # MCP uses camelCase isError
             content=[TextContent(type="text", text=json.dumps({
                 "category": "validation",
-                "isRetryable": False,
+                "isRetryable": False,  # Signals that retrying without new user input will fail
                 "action": "Provide customer_id matching CUST-<digits>.",
             }))],
         )
@@ -338,6 +361,11 @@ def search_orders(customer_id: str) -> CallToolResult:
         isError=False,  # Valid empty set is NOT an error
         content=[TextContent(type="text", text=json.dumps({"count": len(matched), "orders": matched}))],
     )
+
+
+if __name__ == "__main__":
+    # Use transport="stdio" for local IDE/CLI processes, or "streamable-http" for shared remote services
+    mcp.run(transport="streamable-http")
 ```
 
 ✅ **Why this works & edge cases:**
@@ -359,19 +387,21 @@ async def call_remote_orders_mcp(server_url: str, bearer_token: str) -> dict:
     """Initialize a remote MCP session, discover tools, and invoke search_orders."""
     async with httpx.AsyncClient(
         headers={
+            # Remote Streamable HTTP endpoints require OAuth 2.1 Bearer auth and protocol version header
             "Authorization": f"Bearer {bearer_token}",
             "MCP-Protocol-Version": "2026-07-28",
         },
         timeout=30.0,
     ) as http_client:
+        # streamable_http_client replaces legacy streamablehttp_client in mcp>=2.3.0
         transport = streamable_http_client(server_url, http_client=http_client)
         async with Client(transport) as client:
-            tools_resp = await client.list_tools()
+            tools_response = await client.list_tools()
             result = await client.call_tool("search_orders", {"customer_id": "CUST-884"})
             return {
-                "available_tools": [t.name for t in tools_resp.tools],
-                "is_error": result.isError,
-                "content": [c.text for c in result.content if hasattr(c, "text")],
+                "available_tools": [tool.name for tool in tools_response.tools],
+                "is_error": result.isError,  # MCP CallToolResult uses camelCase isError
+                "content": [block.text for block in result.content if hasattr(block, "text")],
             }
 ```
 
@@ -389,7 +419,12 @@ When `client.call_tool(...)` returns from `MCPServer`, inspect `result.isError` 
 // Validation failure (isError: true with structured recovery guidance)
 {
   "isError": true,
-  "content": [{"type": "text", "text": "{\"category\": \"validation\", \"isRetryable\": false, \"action\": \"Provide customer_id matching CUST-<digits>.\"}"}]
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"category\": \"validation\", \"isRetryable\": false, \"action\": \"Provide customer_id matching CUST-<digits>.\"}"
+    }
+  ]
 }
 ```
 
@@ -408,13 +443,15 @@ In polyglot TypeScript services, `@modelcontextprotocol/sdk` mirrors the same `i
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
+// StreamableHTTPClientTransport replaces deprecated dual-endpoint HTTP+SSE transport
 const transport = new StreamableHTTPClientTransport(new URL("https://mcp.internal/orders"), {
+  // Pass OAuth 2.1 Bearer token bound to this MCP resource server (RFC 8707)
   requestInit: { headers: { Authorization: `Bearer ${process.env.MCP_TOKEN}` } },
 });
 const client = new Client({ name: "orders-ts-client", version: "1.0.0" });
 await client.connect(transport);
-const res = await client.callTool({ name: "search_orders", arguments: { customer_id: "CUST-884" } });
-// res.isError === false on valid empty search sets
+const result = await client.callTool({ name: "search_orders", arguments: { customer_id: "CUST-884" } });
+// result.isError === false on valid empty search sets
 ```
 
 ### 5.5 Scaling Large Catalogs (`tool_search`) & Team Config (`.mcp.json`)
@@ -423,13 +460,19 @@ When your application exposes more than 20–30 tools, enable server-side `tool_
 
 ```python
 tools = [
+    # Server-side tool_search discovers deferred tools on demand for large (>20-30) catalogs
     {"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"},
-    ORDER_LOOKUP_TOOL,  # Keep >= 1 non-deferred core tool
+    ORDER_LOOKUP_TOOL,  # Keep >= 1 non-deferred core tool in the active prefix
     {
         "name": "issue_refund",
         "description": "Issue a partial or full refund for a delivered order.",
-        "defer_loading": True,
-        "input_schema": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"], "additionalProperties": False},
+        "defer_loading": True,  # Omit schema from initial prefix until tool_search selects it
+        "input_schema": {
+            "type": "object",
+            "properties": {"order_id": {"type": "string"}},
+            "required": ["order_id"],
+            "additionalProperties": False,
+        },
     },
 ]
 ```
@@ -439,8 +482,13 @@ For team-shared local `stdio` MCP servers in Claude Code, commit a `.mcp.json` f
 ```json
 {
   "mcpServers": {
-    "orders": { "command": "uv", "args": ["run", "orders_mcp.py"],
-      "env": { "ORDERS_API_KEY": "${ORDERS_API_KEY}" } }
+    "orders": {
+      "command": "uv",
+      "args": ["run", "orders_mcp.py"],
+      "env": {
+        "ORDERS_API_KEY": "${ORDERS_API_KEY}"
+      }
+    }
   }
 }
 ```

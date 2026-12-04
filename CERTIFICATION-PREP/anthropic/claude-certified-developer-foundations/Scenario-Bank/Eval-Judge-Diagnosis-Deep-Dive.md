@@ -22,18 +22,7 @@ An uncalibrated `LLM`-as-judge is like a scale you never zeroed against a known 
 
 ---
 
-## 2. Key Terms Explained Simply (Focused on Real Use Cases)
-
-| Term | Plain-English Meaning | Why It Matters in Production |
-|---|---|---|
-| **Golden Set** | A curated, versioned collection of realistic inputs paired with expected outcomes and human-verified labels. | Acts as your regression safety net before any prompt edit or model upgrade ships to users. |
-| **Deterministic Check (Tier 1)** | Fast, zero-cost Python assertions (`json.loads`, Pydantic schema, math tolerance, regex, ID lookup). | Catches structural and factual bugs with `100%` precision before spending tokens on an `LLM` judge. |
-| **`LLM`-as-Judge (Tier 3)** | Using a strong model with an explicit scoring rubric to evaluate nuance such as tone, completeness, or policy adherence. | Scales qualitative grading across thousands of outputs, provided it is calibrated against human reviewers. |
-| **Judge Calibration** | Measuring how closely your `LLM` judge agrees with human domain experts on a labeled subset (and tuning the rubric until they align). | Without calibration, a judge can silently reward polite-sounding hallucinations or penalize terse, accurate answers. |
-| **Position & Verbosity Bias** | Known `LLM` judge flaws: favoring whichever answer appears first (`Option A`) or favoring longer, wordier answers. | Fix position bias by running pairwise evaluations in both orders (`A vs B` and `B vs A`) and keeping only consistent wins. |
-| **`pass@k` vs. `pass^k`** | `pass@k` = probability that *at least 1* of `k` runs passes; `pass^k` = probability that *all `k`* runs pass. | Use `pass@k` for coding assistants where the user picks the best draft; use `pass^k` for automated billing or compliance pipelines. |
-| **Stratified Audit** | Sampling `5–10%` of production outputs *broken down by cohort* (vendor, language, region, document type). | Prevents high-volume easy cohorts from hiding a `0%` pass rate on a smaller critical cohort (**Simpson's Paradox**). |
-| **Integration vs. Model Bug** | Separating bugs in your Python/API wrapper (`HTTP 400`, broken `SSE` loop, strict schema) from model reasoning flaws. | Upgrading from Haiku to Opus will never fix a `content_block_stop` bug or a disallowed assistant prefill. |
+> 📖 **Core Terminology:** See [D4 Study Guide](../Domain-Study-Guides/D4-Eval-Testing-and-Debugging.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
 
 ---
 
@@ -81,11 +70,13 @@ from anthropic import Anthropic
 @dataclass
 class TrialResult:
     """Result of a single evaluation trial."""
+
     deterministic_ok: bool
     judge_verdict: str  # "PASS", "FAIL", or "UNKNOWN"
 
     @property
     def passed(self) -> bool:
+        """Return True only when both deterministic checks and the judge verdict pass."""
         return self.deterministic_ok and self.judge_verdict == "PASS"
 
 
@@ -95,15 +86,17 @@ def check_deterministic(output_text: str, valid_doc_ids: set[str]) -> bool:
         data = json.loads(output_text)
     except json.JSONDecodeError:
         return False
+    # Verify cited IDs exist in the database deterministically instead of paying an LLM judge.
     cited_id = data.get("policy_doc_id")
     return isinstance(data.get("reply"), str) and cited_id in valid_doc_ids
 
 
 def run_calibrated_judge(client: Anthropic, ticket: str, reply: str) -> str:
     """Tier 3: Rubric-based LLM judge with explicit UNKNOWN escape hatch."""
-    resp = client.messages.create(
+    response = client.messages.create(
         model="claude-sonnet-5-5",
         max_tokens=256,
+        # Pin effort and enforce strict JSON schema with an UNKNOWN option for ambiguous cases.
         output_config={
             "effort": "low",
             "format": {
@@ -130,15 +123,15 @@ def run_calibrated_judge(client: Anthropic, ticket: str, reply: str) -> str:
             }
         ],
     )
-    text_blocks = [b.text for b in resp.content if b.type == "text"]
+    text_blocks = [block.text for block in response.content if block.type == "text"]
     return json.loads("".join(text_blocks))["verdict"]
 
 
 def score_item_trials(trials: list[TrialResult]) -> dict[str, bool]:
     """Compute both pass@k (exploratory) and pass^k (production reliability)."""
     return {
-        "pass_at_k": any(t.passed for t in trials),   # At least 1 of k succeeded
-        "pass_hat_k": all(t.passed for t in trials),  # All k succeeded (production SLA)
+        "pass_at_k": any(trial.passed for trial in trials),   # At least 1 of k succeeded
+        "pass_hat_k": all(trial.passed for trial in trials),  # All k succeeded (production SLA)
     }
 ```
 
@@ -172,6 +165,7 @@ def judge_pairwise_unbiased(
     judge_fn: Any,
 ) -> str:
     """Run pairwise comparison in both orders to eliminate A/B position bias."""
+    # Compare (A, B) and then (B, A); only consistent wins count as real preferences.
     first_pass = judge_fn(client, prompt, candidate_a, candidate_b)   # Returns "FIRST", "SECOND", or "TIE"
     second_pass = judge_fn(client, prompt, candidate_b, candidate_a)  # Swapped order
 
@@ -179,6 +173,7 @@ def judge_pairwise_unbiased(
         return "A_WINS"
     if first_pass == "SECOND" and second_pass == "FIRST":
         return "B_WINS"
+    # Conflicting picks (e.g., FIRST both times) indicate position bias rather than quality.
     return "TIE_OR_POSITION_BIASED"
 ```
 

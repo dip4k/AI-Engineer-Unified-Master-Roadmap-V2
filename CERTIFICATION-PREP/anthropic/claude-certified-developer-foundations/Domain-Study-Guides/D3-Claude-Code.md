@@ -47,6 +47,14 @@ With these foundational prerequisites and exam gaps in mind, let's build the men
 
 Claude Code is Anthropic's agentic coding harness operating across **five surfaces**: **Command Line Interface (`CLI`)**, **desktop app**, **Integrated Development Environment (`IDE`) extensions** (VS Code and JetBrains), **web**, and **mobile**.
 
+| Surface | Execution Environment & Local Access | Configuration & MCP Behavior | Best-Fit Workflow & Handoff Pattern |
+|---|---|---|---|
+| **`CLI` (`claude`)** | Runs locally in your terminal with full local filesystem, shell, and `Git` worktree access | Reads all 5 runtime layers (`managed-settings.json` through `~/.claude/settings.json`), `CLAUDE.md`, `.mcp.json` (`stdio` + HTTP), and hooks | Primary surface for local engineering, `CI/CD` (`-p --bare --permission-mode dontAsk`), and `--worktree` parallel branches |
+| **Desktop App** | Local workstation app with visual diff/session management | Shares local repo `.claude/` rules, `CLAUDE.md`, and local/remote `MCP` servers | Interactive multi-session reviews, visual diff inspection, and local non-terminal workflows |
+| **`IDE` (VS Code / JetBrains)** | Embedded inside your editor with live selection, diagnostics, and open-tab context | Inherits repo `CLAUDE.md`, `.claude/settings.json`, and project `MCP` tools | Inline refactoring, fixing editor linter/type errors, and step-by-step code walkthroughs |
+| **Web (`claude.ai/code`)** | Cloud-hosted sandboxed container cloned from your connected `Git` repository | Reads committed repo `CLAUDE.md`, `.claude/settings.json`, and remote HTTP `MCP` servers; cannot reach unexposed `localhost` `stdio` tools or gitignored `.claude/settings.local.json` | Asynchronous background tasks, parallel PR creation, and starting cloud sessions you later pull locally via `claude --resume` |
+| **Mobile** | Companion app connected to your cloud-hosted web sessions | Shares cloud session state and committed repo context; no local workstation filesystem or local `stdio` `MCP` access | Reviewing progress, approving plans, or kicking off cloud tasks on the go before continuing on `CLI` or `IDE` |
+
 Because multiple developers, local preferences, and corporate security teams share the same repository, configuration conflicts are inevitable. Claude Code separates **advisory memory** (`CLAUDE.md` and `.claude/rules/*.md`, which are loaded into the model's context window) from **machine-enforced configuration** (`settings.json`, which the harness enforces deterministically in code).
 
 For **enforced settings** (`settings.json`), Claude Code resolves conflicts across **4 persistent configuration scopes plus CLI session flags (5 runtime layers)** using strict programmatic precedence—Enterprise Managed Policy at the top, User Global Config at the bottom, and single-session `CLI` flags sitting between Managed Policy and Local Project Overrides—combined with a **deny-wins** rule where an explicit `deny` in a higher tier can never be weakened by an `allow` in a lower tier. By contrast, **advisory memory** (`CLAUDE.md`) uses **directory-walk concatenation** (from broadest scope to narrowest scope, with subdirectory `CLAUDE.md` files loaded on demand and soft recency weighting) rather than a hard programmatic override.
@@ -167,6 +175,22 @@ You can set the active permission mode at startup with `--permission-mode <mode>
 # CLI startup flag for unattended CI (denies any tool not in allow rules)
 claude -p "Run unit tests" --permission-mode dontAsk --allowedTools "Bash(python -m unittest)"
 ```
+
+```bash
+# INVALID: uses nonexistent CI flags (--batch, CLAUDE_HEADLESS) and unsafe bypassPermissions in shared CI
+CLAUDE_HEADLESS=true claude \
+  --batch "Audit src/api/orders.py for missing input validation" \
+  --permission-mode bypassPermissions
+
+# VALID: uses official headless -p flag, --bare for reproducible CI, dontAsk least-privilege, and JSON output
+claude -p "Audit src/api/orders.py for missing input validation" \
+  --bare \
+  --permission-mode dontAsk \
+  --allowedTools "Read,Grep,Glob" \
+  --output-format json
+```
+
+**Why valid is better:** `-p` is the only valid non-interactive entrypoint (whereas `--batch` and `CLAUDE_HEADLESS=true` do not exist), `--bare` skips local hooks and `CLAUDE.md` for deterministic CI runs, and `--permission-mode dontAsk` enforces strict allowlist least privilege instead of `bypassPermissions` on shared runners.
 
 #### Surface-Specific Behavior (CLI, Desktop, IDE, Web, Mobile)
 
@@ -379,11 +403,14 @@ import sys
 
 
 def main() -> int:
+    """Block git force-push commands deterministically via exit code 2 and stderr."""
+    # Claude Code pipes the PreToolUse hook event payload as JSON on stdin
     payload = json.load(sys.stdin)
     command = str(payload.get("tool_input", {}).get("command", ""))
     if "push --force" in command or "push -f" in command:
+        # Write the rejection reason to stderr so Claude sees why the call was blocked
         print("Blocked: force-push is prohibited by repository policy.", file=sys.stderr)
-        return 2  # Exit code 2 deterministically blocks the tool call in Claude Code.
+        return 2  # Exit code 2 (not 1) deterministically blocks the tool call in Claude Code
     return 0
 
 

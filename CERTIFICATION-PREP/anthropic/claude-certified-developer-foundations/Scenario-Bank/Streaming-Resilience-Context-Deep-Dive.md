@@ -22,22 +22,7 @@ Treating `content_block_stop` as the end of a streamed response is like walking 
 
 ---
 
-## 2. Key Terms Explained Simply (Focused on Real Use Cases)
-
-Before diving into code, make sure each term below is clear in the context of a live production application:
-
-| Term | Plain-English Meaning | Why It Matters in Production |
-|---|---|---|
-| **Server-Sent Events (`SSE`)** | A one-way streaming protocol where the server pushes small labeled events (`event:` + `data:`) over a single `HTTP` connection as tokens are generated. | Lets a chat `UI` display words in real time instead of making the user wait 15 seconds for a complete response. |
-| **`content_block_stop`** | The `SSE` event that marks the end of **one** content block (for example, `index=0` `thinking`), **not** the end of the whole message. | If your loop breaks on `content_block_stop`, users see blank answers whenever `thinking` or `tool_use` blocks appear. |
-| **`message_delta` & `stop_reason`** | A late-stream `SSE` event carrying the final `stop_reason` (`"end_turn"`, `"max_tokens"`, `"tool_use"`, `"stop_sequence"`, `"refusal"`) and cumulative `output_tokens`. | Tells your application *why* Claude stopped—so you know whether to render the answer, execute a tool, or warn about truncation. |
-| **`message_stop`** | The **true terminal `SSE` event** that confirms the entire response finished cleanly. | Only after receiving `message_stop` should your code mark a streamed response as complete and commit it to state. |
-| **`input_json_delta`** | Streaming chunks of JavaScript Object Notation (`JSON`) arguments (`partial_json`) for a `tool_use` block. | You must buffer these fragments by block `index` and run `json.loads()` **only** when that block's `content_block_stop` arrives. |
-| **Mid-stream `event: error`** | An error event (often `529 overloaded_error`) sent *after* `HTTP 200 OK` headers have already been delivered and tokens have started streaming. | Because the `HTTP` status was already `200`, your stream parser must explicitly catch `event.type == "error"`, discard partial text/JSON, log `request-id`, and retry. |
-| **`enforced_spend_limit_reached`** | A specific `429` error body meaning the workspace hit its hard monthly or configured spend cap. | Unlike transient Requests Per Minute (`RPM`) or Input Tokens Per Minute (`ITPM`) limits, retrying this error wastes compute and creates a retry storm. |
-| **`clear_tool_uses_20250919`** | A server-side context-editing rule (enabled via beta `context-management-2025-06-27`) that strips stale tool outputs while keeping recent turns intact. | Prevents 50-KB log dumps or `pytest` outputs from bloating token costs and degrading attention across a 30-turn agent session. |
-| **`compact-2026-01-12` vs. `compact-2026-09-04`** | Two server-side compaction betas: `compact-2026-01-12` triggers automatically at a token threshold, while `compact-2026-09-04` triggers **on demand**. | `compact-2026-01-12` returns `HTTP 400` if paired with `clear_tool_uses_20250919`; `compact-2026-09-04` can be paired safely with tool-output pruning. |
-| **`/clear` vs. `/compact`** | `/clear` starts a brand-new session with empty history; `/compact` summarizes the current session to free up tokens. | Use `/compact` at phase boundaries within the *same* project, and use `/clear` whenever switching to an *unrelated* task so old assumptions do not leak. |
+> 📖 **Core Terminology:** See [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
 
 ---
 

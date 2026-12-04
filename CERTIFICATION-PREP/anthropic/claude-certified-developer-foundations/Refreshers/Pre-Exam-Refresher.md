@@ -1,6 +1,6 @@
 # 🚀 `CCDV-F` Pre-Exam Refresher (15–30 Minute Rapid Review)
 
-> 🎯 **Before You Sit the Exam:** Read this refresher (and [Exam-Distractors-and-Lookalikes.md](../Cheat-Sheets/Exam-Distractors-and-Lookalikes.md)) 15–30 minutes before starting your Pearson VUE session. It locks in the highest-yield decision rules, numeric thresholds, and trap-elimination filters across all **8 domains (`v1.1`)**.
+> 🎯 **Before You Sit the Exam:** Use this 15-minute rapid drill alongside [Exam-Distractors-and-Lookalikes.md](../Cheat-Sheets/Exam-Distractors-and-Lookalikes.md) right before your Pearson VUE session. For full code/CLI syntax and printable formatting, see [CCDV-F-Complete-Exam-Refresher.md](./CCDV-F-Complete-Exam-Refresher.md) ([Printable PDF](./CCDV-F-Pre-Exam-Refresher-Printable.pdf)).
 
 ---
 
@@ -99,17 +99,8 @@ If you can explain each of these five mechanisms out loud in plain English, you 
 
 ---
 
-## 🧾 6. Last-Minute Code, Response & CLI Pattern Check (2-Minute Scan)
+## 🧾 6. Code, Response & CLI Syntax Check (External Reference)
 
-Before clicking "Start Exam," verify these exact response shapes and CLI session flags in your head:
-
-1. **Messages API Full Response (`D2` / `D5`):** HTTP `200` is **not** enough—verify `response.stop_reason == "end_turn"` (not `"max_tokens"`, `"tool_use"`, `"pause_turn"`, or `"refusal"`), filter `response.content` by `block.type` (because `ThinkingBlock` often sits at index `0`), and sum `input_tokens + cache_creation_input_tokens + cache_read_input_tokens`. In `SSE` streaming, only **`message_stop`** ends the response and **`message_delta`** carries `stop_reason`.
-2. **Multi-Turn Tool & Thinking Invariant (`D1` / `D8`):** Append `{"role": "assistant", "content": resp.content}` verbatim (preserving `ThinkingBlock.signature`), answer **every** `tool_use.id` in the immediate next `user` turn with `tool_result` (`is_error: false` on 0 search hits) before any `text` block, and replay `pause_turn` unchanged.
-3. **`claude-agent-sdk` Stream (`D1`):** `query()` / `ClaudeSDKClient.receive_response()` streams `SystemMessage` -> `AssistantMessage` -> `UserMessage` -> **`ResultMessage`** (check `not msg.is_error`, `msg.num_turns`, `msg.session_id`, `msg.result`).
-4. **Claude Code Session, MCP & CI Commands (`D3`):**
-   - `claude -c` (`--continue`) = resume latest in cwd · `claude -r [id|name|path]` (`--resume`) = picker, ID, `/rename` name, or `.jsonl` path (`--from-pr <num|url>` for PRs; add `--fork-session` to branch without mutating original) · `claude -w <name>` (`--worktree`) = parallel isolated Git worktree.
-   - `/clear` = new unrelated task · `/compact` = summarize same long task · `claude mcp add --scope project|user|local` = `.mcp.json` (`project`) vs. `~/.claude.json` (`user`/`local`).
-   - `claude -p "..." --bare --permission-mode dontAsk --output-format json` = check `is_error == false` and `subtype == "success"` (`stream-json` requires `--verbose` with `-p`).
-5. **Tools, MCP & Context Betas (`D6` / `D8`):**
-   - `MCPServer` (`from mcp.server import MCPServer`) + `streamable_http_client` + `npx @modelcontextprotocol/inspector`; `CallToolResult.isError` (`False` on 0 hits) vs. API `tool_result.is_error`.
-   - `tool_search_tool_bm25_20251119` + `defer_loading: True` (keep `>= 1` non-deferred tool); pair `clear_tool_uses_20250919` with `compact-2026-09-04` (never `compact-2026-01-12`).
+To avoid duplicating code blocks here, do your final 2-minute syntax scan in:
+- [CCDV-F-Complete-Exam-Refresher.md — Section 2](./CCDV-F-Complete-Exam-Refresher.md#2-key-terms-concepts-flows--essential-codeschema-patterns) (complete Messages API, `SSE`, `claude-agent-sdk`, Claude Code CLI, and `MCPServer` patterns + [Printable PDF](./CCDV-F-Pre-Exam-Refresher-Printable.pdf))
+- [Quick-Reference.md — Section 8](../Cheat-Sheets/Quick-Reference.md#-8-high-yield-code-response--cli-patterns-d1d8) (compact 1-page code & flag snippets)

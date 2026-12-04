@@ -22,17 +22,7 @@ If your team references one 12-page HR handbook that changes once a quarter, you
 
 ---
 
-## 2. Key Terms Explained Simply (Focused on Real Use Cases)
-
-| Term | Plain-English Meaning | Why It Matters in Production |
-|---|---|---|
-| **Cached Full-Context (`<= 80K`)** | Putting the entire stable document inside `<document>` tags behind a `cache_control` breakpoint instead of chunking it. | Preserves cross-page exceptions and footnotes while cutting repeat input token cost by up to `90%`. |
-| **Hybrid `RAG` (`BM25` + Vector + Rerank)** | Combining keyword search (`BM25`) with semantic vector search and a reranker for large or fast-changing corpora (`> 100K` tokens). | Scales to millions of documents, supports live updates, and catches exact part numbers or legal codes that pure vector search misses. |
-| **Pre-Filter `ACL`s** | Filtering search candidates by user permissions *before* retrieval/generation, never after Claude has already read restricted text. | Prevents data leaks across departments or tenants even if a user tries prompt injection. |
-| **`"not found"` Abstention** | Explicitly instructing Claude to reply `"not found"` when the provided `<document>` blocks lack evidence for an answer. | Eliminates plausible-sounding hallucinations on missing policies or out-of-scope questions. |
-| **Escaped `<document>` XML Tags** | Wrapping untrusted or external documents in `<document id="...">` tags after `html.escape()` so document text cannot break out of XML boundaries. | Separates trusted `system` rules from untrusted `user` data cleanly. |
-| **Files API (`client.beta.files.upload`)** | Uploading a large Portable Document Format (`PDF`) once on the first-party (`1P`) Anthropic API and referencing it by `file_id` across turns. | Avoids re-uploading multi-megabyte `PDF`s every turn (note: rejected with `HTTP 400` on Microsoft Foundry). |
-| **Citations API (`citations={"enabled": True}`)** | Returns verified character/page spans (`1`-indexed for `PDF`, `0`-indexed for plain text) linking answers back to source documents. | Gives auditors clickable proof, though it cannot be combined with `output_config.format` in a single API call. |
+> 📖 **Core Terminology:** See [D6 Study Guide](../Domain-Study-Guides/D6-Prompt-and-Context-Engineering.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
 
 ---
 
@@ -82,6 +72,7 @@ def ask_handbook_grounded(
     employee_question: str,
 ) -> str:
     """Answer strictly from a cached <document> block with 'not found' abstention."""
+    # Escape XML characters so document text cannot break out of <document> boundaries.
     safe_doc = (
         f'<document id="{html.escape(doc_id, quote=True)}">\n'
         f"{html.escape(handbook_text, quote=True)}\n"
@@ -91,6 +82,7 @@ def ask_handbook_grounded(
     response = client.messages.create(
         model="claude-sonnet-5-5",
         max_tokens=1024,
+        # Keep grounding and abstention rules in system; place the static document in user.
         system=(
             "Answer ONLY using the provided <document> tags. "
             "Cite the exact section header for every claim. "
@@ -103,6 +95,7 @@ def ask_handbook_grounded(
                     {
                         "type": "text",
                         "text": safe_doc,
+                        # Cache the static handbook before the dynamic question to save up to 90% on reads.
                         "cache_control": {"type": "ephemeral"},
                     },
                     {
@@ -113,7 +106,8 @@ def ask_handbook_grounded(
             }
         ],
     )
-    return "".join(b.text for b in response.content if b.type == "text")
+    # Filter by block.type because ThinkingBlock may precede TextBlock.
+    return "".join(block.text for block in response.content if block.type == "text")
 ```
 
 ---
@@ -128,11 +122,13 @@ from anthropic import Anthropic
 
 def query_uploaded_pdf_with_citations(client: Anthropic, pdf_bytes: bytes, question: str) -> list[dict]:
     """Upload a PDF once via Files API and query with span-level Citations."""
+    # Files API avoids re-uploading large PDFs on every turn (1P API only; rejected on Foundry).
     uploaded = client.beta.files.upload(file=("handbook.pdf", pdf_bytes, "application/pdf"))
 
     response = client.beta.messages.create(
         model="claude-sonnet-5-5",
         max_tokens=1024,
+        # The files-api beta header is required to reference file_id in document blocks.
         betas=["files-api-2025-04-14"],
         messages=[
             {
@@ -141,6 +137,7 @@ def query_uploaded_pdf_with_citations(client: Anthropic, pdf_bytes: bytes, quest
                     {
                         "type": "document",
                         "source": {"type": "file", "file_id": uploaded.id},
+                        # Cannot be combined with output_config.format in the same call; split into 2 steps if JSON is needed.
                         "citations": {"enabled": True},
                     },
                     {"type": "text", "text": question},
@@ -149,9 +146,9 @@ def query_uploaded_pdf_with_citations(client: Anthropic, pdf_bytes: bytes, quest
         ],
     )
     return [
-        {"text": b.text, "citations": getattr(b, "citations", [])}
-        for b in response.content
-        if b.type == "text"
+        {"text": block.text, "citations": getattr(block, "citations", [])}
+        for block in response.content
+        if block.type == "text"
     ]
 ```
 

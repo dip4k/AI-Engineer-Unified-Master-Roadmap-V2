@@ -23,17 +23,7 @@ If the kitchen (`Claude`) hands you two numbered tickets (`tool_use_id: "t1"` an
 
 ---
 
-## 2. Key Terms Explained Simply (Focused on Real Use Cases)
-
-| Term | Plain-English Meaning | Why It Matters in Production |
-|---|---|---|
-| **`stop_reason`** | A field on every Messages API response telling you *why* Claude stopped generating (`"end_turn"`, `"tool_use"`, `"max_tokens"`, `"stop_sequence"`, or `"refusal"`). | Drives your `while` loop's next branch; treating `"max_tokens"` like `"end_turn"` causes silent data corruption. |
-| **Parallel `tool_use` Blocks** | When Claude emits two or more `tool_use` blocks in a single assistant turn (for example, `lookup_order` and `get_policy` together). | Cuts round-trip latency in half, but requires your code to execute all requested tools and return all matching `tool_result` blocks in one `user` turn. |
-| **`tool_use_id` Pairing** | The exact 1-to-1 link between `block.id` in an assistant `tool_use` block and `tool_use_id` in the following user `tool_result` block. | Any missing, extra, or mismatched `tool_use_id` triggers an immediate `HTTP 400 BadRequestError`. |
-| **`is_error` (Snake Case)** | The boolean field on a Messages API `tool_result` block (`"is_error": True`) telling Claude a tool execution failed. | Lets Claude recover or explain the failure instead of crashing—note that Model Context Protocol (`MCP`) uses camelCase `isError`, while the Messages API uses snake_case `is_error`. |
-| **`disable_parallel_tool_use`** | An option on `tool_choice` (`{"type": "auto", "disable_parallel_tool_use": True}`) forcing Claude to request at most one tool per turn. | Useful when your downstream runner must execute tools strictly one-by-one (note: `tool_choice` with thinking only allows `"auto"` or `"none"`, not `"any"`). |
-| **Thinking Block Preservation** | Appending `response.content` unchanged when `thinking={"type": "adaptive"}` is enabled so `ThinkingBlock` signatures remain intact. | Stripping or editing `ThinkingBlock`s across tool turns causes `HTTP 400`. |
-| **Human Escalation Handoff** | Terminating the agent loop cleanly and returning a structured payload (`ticket_id`, `reason`, `attempted_tools`) when policy or `max_turns` is hit. | Prevents infinite loops and keeps high-stakes financial or compliance actions under human control. |
+> 📖 **Core Terminology:** See [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
 
 ---
 
@@ -82,8 +72,18 @@ flowchart TD
 {
   "stop_reason": "tool_use",
   "content": [
-    {"type": "tool_use", "id": "toolu_1", "name": "lookup_order", "input": {"order_id": "ORD-101"}},
-    {"type": "tool_use", "id": "toolu_2", "name": "get_policy", "input": {"topic": "refund"}}
+    {
+      "type": "tool_use",
+      "id": "toolu_1",
+      "name": "lookup_order",
+      "input": {"order_id": "ORD-101"}
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_2",
+      "name": "get_policy",
+      "input": {"topic": "refund"}
+    }
   ]
 }
 ```
@@ -101,6 +101,7 @@ def execute_tool_safely(name: str, tool_input: dict[str, Any]) -> tuple[str, boo
     """Execute a tool, returning (output_text, is_error, optional_escalation_handoff)."""
     if name == "issue_refund":
         amount = float(tool_input.get("amount", 0.0))
+        # Enforce deterministic policy boundary: refunds above $500 must escalate to a human.
         if amount > 500.0:
             handoff = {
                 "status": "escalated",
@@ -117,6 +118,7 @@ def execute_tool_safely(name: str, tool_input: dict[str, Any]) -> tuple[str, boo
     if name == "get_policy":
         return json.dumps({"topic": tool_input.get("topic"), "window_days": 30, "auto_limit": 500}), False, None
 
+    # Signal unknown tools with is_error=True so Claude can recover or ask for help.
     return json.dumps({"error": f"Unknown tool: {name}"}), True, None
 
 
@@ -129,17 +131,19 @@ def run_support_loop(
     """Run a bounded Messages API tool loop handling all 5 stop_reason branches."""
     messages: list[dict[str, Any]] = [{"role": "user", "content": user_query}]
 
+    # Cap turns deterministically so a stuck tool loop escalates instead of spinning forever.
     for turn in range(1, max_turns + 1):
         response = client.messages.create(
             model="claude-sonnet-5-5",
             max_tokens=1024,
+            # Adaptive thinking emits ThinkingBlocks that must be preserved verbatim across tool turns.
             thinking={"type": "adaptive"},
             tools=tools,
             messages=messages,
         )
 
         if response.stop_reason in ("end_turn", "stop_sequence"):
-            text = "".join(b.text for b in response.content if b.type == "text")
+            text = "".join(block.text for block in response.content if block.type == "text")
             return {"status": "completed", "turns": turn, "answer": text}
 
         if response.stop_reason == "max_tokens":
@@ -153,11 +157,11 @@ def run_support_loop(
             # 1. Preserve assistant turn verbatim (keeps ThinkingBlock signatures intact).
             messages.append({"role": "assistant", "content": response.content})
 
-            # 2. Execute EVERY tool_use block and pair 1-to-1 in ONE user message.
+            # 2. Execute EVERY tool_use block and pair 1-to-1 in ONE user message (missing IDs return 400).
             tool_results: list[dict[str, Any]] = []
             for block in response.content:
                 if block.type == "tool_use":
-                    output, is_err, handoff = execute_tool_safely(block.name, block.input)
+                    output, is_error, handoff = execute_tool_safely(block.name, block.input)
                     if handoff is not None:
                         return {**handoff, "turns": turn, "attempted_tool": block.name}
                     tool_results.append(
@@ -165,7 +169,7 @@ def run_support_loop(
                             "type": "tool_result",
                             "tool_use_id": block.id,
                             "content": output,
-                            "is_error": is_err,  # snake_case in Messages API
+                            "is_error": is_error,  # snake_case in Messages API (MCP uses isError)
                         }
                     )
             messages.append({"role": "user", "content": tool_results})

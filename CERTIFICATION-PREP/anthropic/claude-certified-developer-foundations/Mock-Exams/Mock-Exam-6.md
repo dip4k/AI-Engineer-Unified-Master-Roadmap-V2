@@ -131,11 +131,11 @@ Which retry policy handles all three correctly?
 - C. Run `pass@10` on auto claims only to verify that the majority class remains above 99% accuracy.
 - D. Disable `strict: true` on the classification schema so ambiguous dental claims can omit optional keys.
 
-**M19 (D4).** A code-review pipeline uses the same model session that generated a patch to review it, and misses a subtle off-by-one bug. Running the review in a **fresh-instance** session catches the bug immediately. Why?
-- A. Fresh-instance review avoids confirmation bias from the author trace and uses a clean context.
-- B. Fresh sessions automatically enable `citations={"enabled": True}` for line-by-line code verification.
-- C. Multi-turn sessions degrade syntax checks once `clear_tool_uses_20250919` prunes earlier tool outputs.
-- D. Fresh sessions bypass `512`-token prompt-cache floors so the model attends more closely to diffs.
+**M19 (D4).** A JSON extraction service periodically fails `json.loads()` in production with `Unterminated string`. Trace inspection shows `stop_reason == "max_tokens"` on every failing trace while `max_tokens` was left at `256`. Which diagnosis and recovery addresses the root cause?
+- A. Integration-layer truncation (`stop_reason == "max_tokens"`); raise `max_tokens` and check `stop_reason` before parsing.
+- B. Model hallucination; add `"Always close JSON braces"` to the system prompt and keep `max_tokens=256`.
+- C. Prompt-cache invalidation; add a second `cache_control` breakpoint after the `user` message.
+- D. Non-determinism; set `temperature=0.0` alongside `thinking={"type": "adaptive"}`.
 
 **M20 (D5).** An engineer sets up layered prompt caching on `claude-opus-4-7` with `Tools` (1,200 tokens), `System` (1,000 tokens), and `Messages` (300 tokens), placing `cache_control` after `Tools` and after `System`. Why does the first breakpoint (`Tools`) **not** create a cache entry while the second breakpoint (`System`) **does**?
 - A. `Tools` blocks cannot be cached independently on any Claude `4.x` or `5.x` model.
@@ -173,11 +173,11 @@ Which retry policy handles all three correctly?
 - C. `FindingList` automatically enables `citations` on `anthropic>=2.14.0`, so passing it explicitly fails.
 - D. `citations` requires trailing assistant prefill, which returns `400` on `claude-sonnet-5-5`.
 
-**M26 (D6).** An older microservice still appends `{"role": "assistant", "content": "{\"status\":"}` to force JSON on `claude-sonnet-4-6`. Why does it return HTTP `400`, and what replaces it?
-- A. `messages` cannot end with raw JSON strings unless wrapped in `<json>` XML tags on `claude-sonnet-4-6`.
-- B. `claude-sonnet-4-6` requires `budget_tokens=512` whenever an assistant turn appears at the end of `messages`.
-- C. `"status"` is a reserved JSON key in `output_config`; rename the field to `"state"` to avoid `400`.
-- D. Assistant prefill returns `400` on `4.6+`/`5.x`; use `output_config.format` / `.parse()` + fallback parsing.
+**M26 (D6).** Regression evals expose that an email-drafting prompt omits mandatory legal disclaimers whenever the user asks for a "brief" reply. How should you revise the prompt so the fix holds across future regressions?
+- A. Append the disclaimer rule to the end of each `user` message without updating the regression suite.
+- B. Remove the word `"brief"` from user inputs using regex before calling Claude.
+- C. Switch from `claude-sonnet-5-5` to `claude-haiku-5-5` with `effort="low"`.
+- D. Clarify the mandatory disclaimer rule in `system` with a concrete `"brief"` few-shot example and add the case to the regression golden set.
 
 **M27 (D6).** A compliance QA system answers questions over 150,000 regulatory filings updated hourly. Why is retrieval better than caching all 150,000 filings in the `system` prompt?
 - A. `system` prompts cannot cache numeric tables or citations across more than 10 `<document>` blocks.
@@ -381,13 +381,13 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **D:** Disabling `strict: true` weakens schema enforcement without addressing dataset stratification.
   - 💡 **When to Pick Which (Exam Hint):** Always enforce per-category accuracy thresholds and targeted failure sampling on imbalanced golden sets.
 
-- **M19: A** — **Domain 4 · Eval, Testing, and Debugging (Fresh-Instance Review Mechanics)**
-  - ✅ **Why Correct:** A fresh-instance review avoids confirmation bias from the author's prior reasoning trace and starts with a clean context window focused solely on inspecting the patch.
+- **M19: A** — **Domain 4 · Eval, Testing, and Debugging (Failure-Mode Diagnosis: Truncation vs. Model Error)**
+  - ✅ **Why Correct:** `stop_reason == "max_tokens"` proves the response was truncated at the integration layer's `256`-token ceiling before closing the JSON object; raise `max_tokens` and explicitly check `stop_reason` before `json.loads()`.
   - ❌ **Why Other Options Are Incorrect:**
-    - **B:** Fresh sessions do not automatically enable `citations={"enabled": True}`.
-    - **C:** `clear_tool_uses_20250919` only runs when configured; the missed bug stems from confirmation bias and context clutter.
-    - **D:** Fresh sessions obey the exact same `512`-token cache floor as multi-turn sessions.
-  - 💡 **When to Pick Which (Exam Hint):** Always separate generation and review into independent sessions (or clean subagents) when catching subtle logic bugs matters.
+    - **B:** Prompt instructions cannot force a response to fit inside an insufficient `max_tokens=256` ceiling.
+    - **C:** Prompt-cache breakpoints affect input billing/latency, not output truncation at `256` tokens.
+    - **D:** `temperature=0.0` with `thinking={"type": "adaptive"}` returns HTTP `400` and does not fix `max_tokens=256`.
+  - 💡 **When to Pick Which (Exam Hint):** When `json.loads()` fails on truncated output, check `stop_reason == "max_tokens"` in the trace before blaming the model or rewriting prompts.
 
 - **M20: D** — **Domain 5 · Model Selection and Optimization (Cumulative Cache Floor Math)**
   - ✅ **Why Correct:** `claude-opus-4-7` has a `2,048`-token minimum cache floor: `Tools` alone (`1,200` tokens) is below `2,048` so the first breakpoint cannot cache, whereas `Tools + System` combined (`2,200` tokens) meets `2,048` and activates the second breakpoint.
@@ -436,13 +436,13 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **D:** `citations` does not require trailing assistant prefill (which returns `400` on `4.6+`/`5.x`).
   - 💡 **When to Pick Which (Exam Hint):** Embed `source_id` + `verbatim_quote` in your Pydantic schema when single-call strict JSON is needed; use a two-step pipeline only if native API `citations` blocks are required.
 
-- **M26: D** — **Domain 6 · Prompt and Context Engineering (Prefill Replacement & Fallback)**
-  - ✅ **Why Correct:** Assistant prefill returns HTTP `400` on Claude `4.6+` and `5.x` models; replace it with `output_config.format` / `.parse()` plus defensive fallback parsing.
+- **M26: D** — **Domain 6 · Prompt and Context Engineering (Prompt Revision & Regression Locking)**
+  - ✅ **Why Correct:** Placing the invariant rule in `system`, adding a concrete `"brief"` few-shot example showing the disclaimer preserved, and locking the case into the regression golden set closes the gap and prevents future regressions.
   - ❌ **Why Other Options Are Incorrect:**
-    - **A:** `messages` can contain raw JSON strings freely; it is the trailing `assistant` prefill turn that triggers `400`.
-    - **B:** `claude-sonnet-4-6` does not require `budget_tokens=512` when an assistant turn ends `messages`.
-    - **C:** `"status"` is not a reserved JSON key in `output_config`; the `400` comes from the trailing `assistant` role message.
-  - 💡 **When to Pick Which (Exam Hint):** Remove all trailing `assistant` prefill turns on `4.6+`/`5.x` and migrate to `output_config.format` / `.parse()`.
+    - **A:** Putting invariant rules in `user` weakens instruction hierarchy and skipping the regression suite risks re-introducing the bug later.
+    - **B:** Stripping `"brief"` breaks legitimate user intent for concise replies.
+    - **C:** Downgrading to Haiku with `effort="low"` does not resolve conflicting `system` vs. `user` instructions.
+  - 💡 **When to Pick Which (Exam Hint):** On `Prompt Revision` items, place invariant constraints in `system`, illustrate edge cases with targeted few-shot examples, and lock the fix into the regression golden set.
 
 - **M27: B** — **Domain 6 · Prompt and Context Engineering (Scale & Freshness Dictate Retrieval)**
   - ✅ **Why Correct:** 150,000 regulatory filings exceed context-window limits and hourly churn busts caches, so ACL-filtered passage retrieval supplying only relevant, fresh `<document>` excerpts is required.

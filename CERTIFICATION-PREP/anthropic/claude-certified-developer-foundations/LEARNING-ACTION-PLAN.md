@@ -13,9 +13,9 @@ The `CCDV-F` directory is **100% aligned to all 8 Domains and 24 Named Skills (`
 | **1. Blueprint & Tracking** | [Exam-Blueprint.md](./Exam-Blueprint.md), [Coverage-Matrix.md](./Coverage-Matrix.md), [Error-Notebook.md](./Error-Notebook.md) | Know the exact `v1.1` weights (`D2 20%`, `D1 17%`, `D6 15%`, `D5 12%` = **64%** of the exam) and track every missed question. |
 | **2. Domain Study Guides (`8` files)** | [D1](./Domain-Study-Guides/D1-Agents-and-Workflows.md)–[D8](./Domain-Study-Guides/D8-Tools-and-MCP.md) | **Canonical rulebook.** Read these first in weight order to learn every API parameter, threshold, and `v1.1` invariant. |
 | **3. Cross-Domain Deep-Dives (`11` guides)** | [Scenario-Bank/*-Deep-Dive.md](./Scenario-Bank/Scenarios.md) | **Plain-English synthesis.** Each guide weaves 2–5 domains into one real architecture with analogies, Mermaid decision trees, and `<details>` self-tests. |
-| **4. Case Bank & Diagnostics** | [Scenarios.md](./Scenario-Bank/Scenarios.md) (`S01`–`S22`), [Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) (`AD01`–`AD12`) | **Trap-spotting drills.** Practice eliminating plausible distractors (`A`/`B`/`C`/`D`) and debugging broken SSE/cache/hook traces. |
+| **4. Case Bank & Diagnostics** | [Scenarios.md](./Scenario-Bank/Scenarios.md) (`S01`–`S24`), [Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) (`AD01`–`AD12`) | **Trap-spotting drills.** Practice eliminating plausible distractors (`A`/`B`/`C`/`D`) and debugging broken SSE/cache/hook traces. |
 | **5. Hands-On Code & Capstone** | [Notebooks/README.md](./Notebooks/README.md) (`D1`–`D8`), [Capstone/README.md](./Capstone/README.md), [cert_diagnostics.py](./cert_diagnostics.py) | **Verify by running.** Run `unittest` offline (zero API spend) or with `.env` live mode to lock in SDK behavior. |
-| **6. Exam Drilling & Final Review** | [Questions.md](./Question-Bank/Questions.md) (`32`), [Mock-Exam-1](./Mock-Exams/Mock-Exam-1.md)–[6](./Mock-Exams/Mock-Exam-6.md) (`210`), [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md), [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) | **Timed stamina & recall.** Simulate exam pacing (`~1.7 min/item`), diagnose weak domains, and lock in 10-second rules before test day. |
+| **6. Exam Drilling & Final Review** | [Questions.md](./Question-Bank/Questions.md) (`32`), [Mock-Exam-1](./Mock-Exams/Mock-Exam-1.md)–[6](./Mock-Exams/Mock-Exam-6.md) (`210`), [Mock-Exam-7-Full-Length.md](./Mock-Exams/Mock-Exam-7-Full-Length.md) (`70`), [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md), [Exam-Distractors-and-Lookalikes.md](./Cheat-Sheets/Exam-Distractors-and-Lookalikes.md), [CCDV-F-Complete-Exam-Refresher.md](./Refreshers/CCDV-F-Complete-Exam-Refresher.md) ([PDF](./Refreshers/CCDV-F-Pre-Exam-Refresher-Printable.pdf)), [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) | **Timed stamina & recall.** Simulate both 60-minute sprints and full 120-minute / 70-item exam pacing (`~1.71 min/item`), eliminate look-alike traps, and lock in 10-second rules. |
 
 ### Content Audit Verdict
 - **Strengths:** Complete `24/24` skill coverage, zero stale `4.5`-era traps (`4.6+`/`5.x` adaptive thinking, `output_config.format`, `MCPServer` v2, and `v1.1` weights are consistent across guides, mocks, and diagnostics), plus `11` cross-domain deep-dives bridging individual rules into end-to-end systems.
@@ -88,17 +88,17 @@ For each domain, read the **Domain Study Guide**, then the paired **Cross-Domain
    - Run [D3-Claude-Code-Practice.ipynb](./Notebooks/D3-Claude-Code-Practice.ipynb) and [D7-Security-and-Safety-Practice.ipynb](./Notebooks/D7-Security-and-Safety-Practice.ipynb)
 
 ### Phase 4: Case Bank, Trace Debugging & Capstone (Day 10)
-8. Work through [Scenario-Bank/Scenarios.md](./Scenario-Bank/Scenarios.md) (`S01`–`S22`), covering the answer first and practicing the **Follow-Up Twisters**.
+8. Work through [Scenario-Bank/Scenarios.md](./Scenario-Bank/Scenarios.md) (`S01`–`S24`), covering the answer first and practicing the **Follow-Up Twisters**.
 9. Solve all 12 cases in [Artifact-Diagnostics/Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) (`AD01`–`AD12`).
 10. Review [Capstone/README.md](./Capstone/README.md) and run its offline verification suite (`python -m unittest discover -s Capstone -t Capstone -v`) to see all 8 domains working together.
 
 ### Phase 5: Timed Mock Exams & Error-Notebook Loop (Days 11–13)
 11. **Day 11:** Complete [Question-Bank/Questions.md](./Question-Bank/Questions.md) (`32` items, untimed focus on distractor analysis) and sit **[Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md)** (`35` items, strict `60`-minute timer). Log every miss in [Error-Notebook.md](./Error-Notebook.md).
 12. **Day 12:** Remediate weak domains using [Coverage-Matrix.md](./Coverage-Matrix.md), then sit **[Mock-Exam-2.md](./Mock-Exams/Mock-Exam-2.md)** and **[Mock-Exam-3.md](./Mock-Exams/Mock-Exam-3.md)** (`60` min each).
-13. **Day 13:** Sit **[Mock-Exam-4.md](./Mock-Exams/Mock-Exam-4.md)**, **[Mock-Exam-5.md](./Mock-Exams/Mock-Exam-5.md)**, and **[Mock-Exam-6.md](./Mock-Exams/Mock-Exam-6.md)**. Target **>= 80% (`>= 28 / 35`)** consistently before exam day.
+13. **Day 13:** Sit **[Mock-Exam-4.md](./Mock-Exams/Mock-Exam-4.md)**, **[Mock-Exam-5.md](./Mock-Exams/Mock-Exam-5.md)**, and **[Mock-Exam-6.md](./Mock-Exams/Mock-Exam-6.md)** (`60` min each), then complete **[Mock-Exam-7-Full-Length.md](./Mock-Exams/Mock-Exam-7-Full-Length.md)** (`70` items, strict `120`-minute full-stamina simulation). Target **>= 80%** consistently before exam day.
 
 ### Phase 6: Final 30 Minutes Before Sitting the Exam (Day 14)
-14. Read [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md), [Cheat-Sheets/Exam-Distractors-and-Lookalikes.md](./Cheat-Sheets/Exam-Distractors-and-Lookalikes.md), and your personal entries in [Error-Notebook.md](./Error-Notebook.md) — nothing else.
+14. Read [Refreshers/Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md), [Cheat-Sheets/Exam-Distractors-and-Lookalikes.md](./Cheat-Sheets/Exam-Distractors-and-Lookalikes.md), and your personal entries in [Error-Notebook.md](./Error-Notebook.md) (or keep [CCDV-F-Pre-Exam-Refresher-Printable.pdf](./Refreshers/CCDV-F-Pre-Exam-Refresher-Printable.pdf) handy for offline review).
 
 ---
 
@@ -108,4 +108,4 @@ If you already build with the Anthropic Messages API and Claude Code daily:
 - **Day 1 (Foundations & Traps):** [Exam-Blueprint.md](./Exam-Blueprint.md) → [Error-Notebook.md](./Error-Notebook.md) → all 5 high-yield Deep-Dives (`Structured-Extraction`, `Prompt-Caching-Cost`, `Streaming-Resilience-Context`, `Surface-Parity-Model-Lifecycle`, `Agent-Runtime-Isolation`).
 - **Day 2 (Remaining Deep-Dives + Diagnostics):** Remaining 6 Deep-Dives → [Diagnostics.md](./Artifact-Diagnostics/Diagnostics.md) (`AD01`–`AD12`) → [Questions.md](./Question-Bank/Questions.md).
 - **Day 3 (Timed Mocks 1–3):** Sit [Mock-Exam-1](./Mock-Exams/Mock-Exam-1.md)–[3](./Mock-Exams/Mock-Exam-3.md) (`60` min each), logging every miss in [Error-Notebook.md](./Error-Notebook.md) and reviewing the exact `Domain-Study-Guides/` section for any domain below `75%`.
-- **Day 4 (Timed Mocks 4–6 + Refresher):** Sit [Mock-Exam-4](./Mock-Exams/Mock-Exam-4.md)–[6](./Mock-Exams/Mock-Exam-6.md) → final pass over [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md).
+- **Day 4 (Timed Mocks 4–7 + Refresher):** Sit [Mock-Exam-4](./Mock-Exams/Mock-Exam-4.md)–[6](./Mock-Exams/Mock-Exam-6.md) (`60` min) + [Mock-Exam-7-Full-Length.md](./Mock-Exams/Mock-Exam-7-Full-Length.md) (`120` min) → final pass over [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md).

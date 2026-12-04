@@ -21,18 +21,7 @@ A general contractor (`orchestrator`) does not personally crawl under every sink
 
 ---
 
-## 2. Key Terms Explained Simply (Focused on Real Use Cases)
-
-| Term | Plain-English Meaning | Why It Matters in Production |
-|---|---|---|
-| **Deterministic Workflow** | A fixed sequence of steps (`extract -> validate -> insert`) controlled by your Python code, where Claude is called at specific steps. | Faster, cheaper, and predictable when every request follows the same path; never use an autonomous loop when steps are known upfront. |
-| **Autonomous Agent** | A dynamic loop where Claude decides which tools to call, inspects results, and chooses the next step until the goal is met. | Essential for open-ended tasks like incident triage or multi-file debugging, where the number of steps depends on what is discovered. |
-| **Claude Managed Agents** | Anthropic's zero-operations hosted sandbox (`managed-agents-2026-04-01`) available on the `1P` API and Amazon Bedrock AgentCore Preview. | Eliminates container and sandbox maintenance, but cannot be used when compliance mandates Vertex AI, Microsoft Foundry, or an air-gapped `VPC`. |
-| **`query()` vs. `ClaudeSDKClient`** | Two entrypoints in `claude-agent-sdk`: `query()` is a stateless one-shot async generator; `ClaudeSDKClient` is a stateful multi-turn client. | Use `query()` for single-turn scripts; use `ClaudeSDKClient` when you need multi-turn memory, custom tools, and `PreToolUse` / `PostToolUse` hooks. |
-| **`HookMatcher` (`on_failure="block"`)** | A deterministic Python guard attached to `ClaudeSDKClient` that inspects tool calls before or after execution. | Stops dangerous actions (like `git push --force`) deterministically in code rather than hoping a prompt instruction is obeyed. |
-| **Subagent Isolation** | Delegating noisy file reads or log searches to a separate worker agent that starts with empty memory `[]` and returns only a short summary. | Prevents 100K tokens of raw search output from drowning out the orchestrator's original instructions (**context rot**). |
-| **Structured Recovery Error** | Returning a machine-readable JSON error with a clear `action` hint (for example, `"Call list_dir instead"`) instead of a vague `"File not found"`. | Stops an agent from blindly retrying the exact same broken tool call until `max_turns` kills the run. |
-| **`memory_20250818`** | Anthropic's persistent Memory tool for storing facts *across* separate sessions. | Use it for cross-session preferences or project notes—not as a substitute for subagent isolation within a single noisy session. |
+> 📖 **Core Terminology:** See [D1 Study Guide](../Domain-Study-Guides/D1-Agents-and-Workflows.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
 
 ---
 
@@ -109,10 +98,15 @@ from claude_agent_sdk import (
 )
 
 
-async def block_unsafe_bash(hook_input: dict[str, Any], _tool_use_id: str | None, _ctx: Any) -> dict[str, Any]:
+async def block_unsafe_bash(
+    hook_input: dict[str, Any],
+    _tool_use_id: str | None,
+    _context: Any,
+) -> dict[str, Any]:
     """Deterministically block destructive shell commands before execution."""
-    cmd = str(hook_input.get("tool_input", {}).get("command", ""))
-    if "rm -rf" in cmd or "git push" in cmd:
+    command = str(hook_input.get("tool_input", {}).get("command", ""))
+    if "rm -rf" in command or "git push" in command:
+        # Return a structured PreToolUse denial so the model sees why it was blocked.
         return {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
@@ -126,32 +120,37 @@ async def block_unsafe_bash(hook_input: dict[str, Any], _tool_use_id: str | None
 async def run_triage_session(prompt: str) -> str:
     """Run a bounded, hook-guarded ClaudeSDKClient session."""
     options = ClaudeAgentOptions(
+        # Bound turns so a stuck investigation fails fast rather than burning tokens.
         max_turns=8,
         tools=["Read", "Glob", "Grep", "Bash", "Agent"],
         allowed_tools=["Read", "Glob", "Grep"],
+        # Fail unattended runs instead of hanging on an interactive permission prompt.
         permission_mode="dontAsk",
+        # Explicitly pass setting_sources so the SDK loads project CLAUDE.md rules.
         setting_sources=["project"],
         hooks={
             "PreToolUse": [
+                # on_failure="block" ensures the hook fails closed if it raises an exception.
                 HookMatcher(matcher="Bash", hooks=[block_unsafe_bash], on_failure="block")
             ]
         },
     )
 
     final_result = ""
+    # ClaudeSDKClient maintains multi-turn session state and active hooks across queries.
     async with ClaudeSDKClient(options=options) as client:
         await client.query(prompt)
-        async for msg in client.receive_response():
-            if isinstance(msg, AssistantMessage):
+        async for message in client.receive_response():
+            if isinstance(message, AssistantMessage):
                 # Always filter by block type because ThinkingBlock may appear at index 0.
-                texts = [b.text for b in msg.content if isinstance(b, TextBlock)]
+                texts = [block.text for block in message.content if isinstance(block, TextBlock)]
                 if texts:
                     print("Intermediate update:", "".join(texts))
-            elif isinstance(msg, ResultMessage):
-                # ResultMessage is the terminal record for the run.
-                if msg.is_error:
-                    raise RuntimeError(f"Agent failed after {msg.num_turns} turns: {msg.result}")
-                final_result = msg.result or ""
+            elif isinstance(message, ResultMessage):
+                # ResultMessage is the terminal record for the run; always inspect is_error.
+                if message.is_error:
+                    raise RuntimeError(f"Agent failed after {message.num_turns} turns: {message.result}")
+                final_result = message.result or ""
     return final_result
 ```
 
@@ -189,6 +188,7 @@ FAILED_CALL_COUNTS: dict[str, int] = {}
 def safe_read_log(path: str) -> dict[str, Any]:
     """Read a log file with a repeated-call circuit breaker and structured recovery error."""
     call_key = hashlib.sha256(f"read_log:{path}".encode()).hexdigest()
+    # Trip the circuit breaker after 2 failed attempts so the agent cannot loop until max_turns.
     if FAILED_CALL_COUNTS.get(call_key, 0) >= 2:
         return {
             "error": "circuit_breaker_tripped",
@@ -196,16 +196,18 @@ def safe_read_log(path: str) -> dict[str, Any]:
             "action": "Stop retrying this path. Ask the user or call list_logs_in_region.",
         }
 
-    target = Path(path)
-    if not target.exists():
+    log_path = Path(path)
+    if not log_path.exists():
         FAILED_CALL_COUNTS[call_key] = FAILED_CALL_COUNTS.get(call_key, 0) + 1
+        # Include a concrete next-step action so the model recovers instead of retrying blindly.
         return {
             "error": "file_not_found",
             "path": path,
             "action": "Call list_logs_in_region(region='us-east-1') to discover valid filenames.",
         }
 
-    return {"path": path, "tail": target.read_text(encoding="utf-8")[-2000:]}
+    # Return only the tail so large log files do not flood the orchestrator's context window.
+    return {"path": path, "tail": log_path.read_text(encoding="utf-8")[-2000:]}
 ```
 
 ---
@@ -237,7 +239,7 @@ A healthcare team requires all inference to stay inside their **Google Cloud Ver
 
 - **A)** Enable Claude Managed Agents and route it through Private Service Connect to Vertex AI.
 - **B)** Switch to the first-party Anthropic API with `ZDR` enabled and mark GCP `VPC` residency as satisfied.
-- **C)** Deploy a **self-hosted agent harness** (`claude-agent-sdk` / `LangGraph`) inside a GCP `VPC` container calling `AnthropicVertex`.
+- **C)** Deploy a **self-hosted agent harness** (`claude-agent-sdk` / custom Python loop) inside a GCP `VPC` container calling `AnthropicVertex`.
 - **D)** Deploy Claude Managed Agents on Microsoft Foundry instead.
 
 <details>

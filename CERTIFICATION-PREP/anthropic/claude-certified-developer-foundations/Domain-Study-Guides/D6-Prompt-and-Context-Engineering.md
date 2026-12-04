@@ -100,8 +100,12 @@ Long-running coding agents and multi-turn support sessions accumulate thousands 
 response = client.beta.messages.create(
     model="claude-sonnet-5-5",
     max_tokens=1024,
+    # On-demand compaction (compact-2026-09-04) avoids the HTTP 400 conflict with context-management-2025-06-27
     betas=["context-management-2025-06-27", "compact-2026-09-04"],
-    context_management={"edits": [{"type": "clear_tool_uses_20250919", "trigger": {"type": "input_tokens", "value": 40_000}}]},
+    context_management={
+        # Clear stale tool outputs once input exceeds 40K tokens to prevent context bloat and TTFT spikes
+        "edits": [{"type": "clear_tool_uses_20250919", "trigger": {"type": "input_tokens", "value": 40_000}}]
+    },
     messages=messages,
 )
 ```
@@ -163,10 +167,12 @@ For official guidance on XML structuring and prompting patterns, see [Claude Pro
 ```python
 import html
 
+# Escape < and > (keeping quotes readable) so untrusted text cannot close </ticket> early
 safe_ticket = html.escape(raw_ticket_text, quote=False)
 response = client.messages.create(
     model="claude-sonnet-5-5",
     max_tokens=256,
+    # Keep durable classification and abstention rules in system (higher trust tier than user)
     system="Classify <ticket> into billing, technical, or other. Return 'not_found' if SLA date is absent.",
     messages=[{"role": "user", "content": f"<ticket>{safe_ticket}</ticket>"}],
 )
@@ -198,12 +204,15 @@ response = client.messages.create(
     messages=[{"role": "user", "content": "Classify ticket #881."}],
     output_config={
         "format": {
-            "type": "json_schema",
+            "type": "json_schema",  # Uses grammar-constrained decoding; replaces deprecated assistant prefill
             "schema": {
                 "type": "object",
-                "properties": {"category": {"type": "string"}, "note": {"type": ["string", "null"]}},
+                "properties": {
+                    "category": {"type": "string"},
+                    "note": {"type": ["string", "null"]},  # Nullable avoids forcing fabricated notes
+                },
                 "required": ["category", "note"],
-                "additionalProperties": False,
+                "additionalProperties": False,  # Required on every object node or API returns HTTP 400
             },
         }
     },
@@ -227,7 +236,9 @@ Instruct Claude to answer **strictly from supplied `<document>` blocks**, cite e
 When you use the native Citations API, pass each source as a `"type": "document"` content block with `"citations": {"enabled": True}`. Plain-text sources emit `char_location` citations (`start_char_index` / `end_char_index`, 0-indexed), PDF sources emit `page_location` citations (`start_page_number` / `end_page_number`, 1-indexed), and custom content-block sources emit `content_block_location` citations (`start_block_index` / `end_block_index`, 0-indexed):
 
 ```python
-response = client.messages.create(
+# INVALID: combining citations with output_config.format triggers HTTP 400,
+# and non-null "string" on optional fields pressures Claude into fabricating values
+invalid_combined_response = client.messages.create(
     model="claude-sonnet-5-5",
     max_tokens=512,
     messages=[{
@@ -239,14 +250,74 @@ response = client.messages.create(
                 "title": "Refund Policy",
                 "citations": {"enabled": True},
             },
-            {"type": "text", "text": "What is the refund window?"},
+            {"type": "text", "text": "Extract the refund window and any exception fee."},
+        ],
+    }],
+    output_config={
+        "format": {
+            "type": "json_schema",
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "refund_window": {"type": "string"},
+                    # Non-null string forces fabrication when the document omits an exception fee
+                    "exception_fee": {"type": "string"},
+                },
+                "required": ["refund_window", "exception_fee"],
+                "additionalProperties": False,
+            },
+        }
+    },
+)
+
+# VALID: 2-step Cite-then-Extract pipeline with nullable optional fields (["string", "null"])
+# Step 1: Grounded generation with Citations API only (no output_config.format)
+cited_answer_response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=512,
+    messages=[{
+        "role": "user",
+        "content": [
+            {
+                "type": "document",
+                "source": {"type": "text", "media_type": "text/plain", "data": "Refunds apply within 30 days."},
+                "title": "Refund Policy",
+                # Emits char_location (0-indexed) for text or page_location (1-indexed) for PDFs
+                "citations": {"enabled": True},
+            },
+            {"type": "text", "text": "What is the refund window and exception fee?"},
         ],
     }],
 )
-# Response text blocks include `citations`:
-# Plain text -> {"type": "char_location", "cited_text": "Refunds apply within 30 days.", "start_char_index": 0, "end_char_index": 29}
-# PDF source -> {"type": "page_location", "cited_text": "...", "start_page_number": 1, "end_page_number": 1}
+
+cited_answer_text = "".join(
+    block.text for block in cited_answer_response.content if block.type == "text"
+)
+
+# Step 2: Constrained JSON extraction from the grounded answer with nullable optional fields
+structured_extraction_response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=256,
+    messages=[{"role": "user", "content": f"Extract fields from:\n{cited_answer_text}"}],
+    output_config={
+        "format": {
+            "type": "json_schema",
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "refund_window": {"type": "string"},
+                    # Nullable type lets Claude return null instead of guessing missing values
+                    "exception_fee": {"type": ["string", "null"]},
+                },
+                "required": ["refund_window", "exception_fee"],
+                "additionalProperties": False,
+            },
+        }
+    },
+)
 ```
+
+**Why valid is better:** Separating citation generation from `output_config.format` avoids the `HTTP 400` incompatibility error while preserving verifiable source offsets, and using `["string", "null"]` lets Claude emit `null` instead of fabricating missing optional fields.
 
 #### Full-Corpus Caching vs. Hybrid RAG Architecture
 Use **`80_000` tokens** as the default engineering threshold within the **`<= 80K–100K` tokens** full-context guidance: above `80K–100K` tokens, Time to First Token (`TTFT`) and prefill latency degrade noticeably even on `1M`-token models, and attention dilution increases retrieval misses. In a **Hybrid RAG** pipeline, top-`k` reranked chunks from lexical and vector retrieval are formatted as individual `<document id="...">` tags (or `"type": "document"` blocks) in the `user` turn so Claude can ground claims and cite specific chunk IDs. See the [Citations API documentation](https://platform.claude.com/docs/en/build-with-claude/citations) for offset and document-block details.
@@ -274,8 +345,10 @@ from pydantic import BaseModel
 
 
 class TicketClassification(BaseModel):
+    """Structured ticket category and optional SLA date."""
+
     category: str
-    sla_date: str | None = None  # Nullable prevents fabricated dates
+    sla_date: str | None = None  # Nullable prevents fabricated dates when SLA is omitted
 
 
 def parse_ticket(ticket_text: str) -> TicketClassification:
@@ -289,7 +362,7 @@ def parse_ticket(ticket_text: str) -> TicketClassification:
             "Extract sla_date only if explicitly stated in <ticket>; otherwise return null."
         ),
         messages=[{"role": "user", "content": f"<ticket>{ticket_text}</ticket>"}],
-        output_format=TicketClassification,
+        output_format=TicketClassification,  # Compiles schema into constrained decoding (no prefill needed)
     )
     return response.parsed_output
 ```
@@ -304,38 +377,43 @@ When integrating with legacy wrappers or two-step cited pipelines where raw text
 
 ```python
 import json
+import re
 from html import escape
 from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 
 class ClaimDecision(BaseModel):
+    """Validated claim extraction result with explicit found/not_found abstention."""
+
     claim_id: str
     status: Literal["found", "not_found"]
-    cited_clause: str | None = None
+    cited_clause: str | None = None  # Nullable so missing clauses return None instead of guesses
 
 
 def build_grounded_user_prompt(doc_id: str, raw_document: str, raw_question: str) -> str:
     """Escape angle brackets so untrusted text cannot close <document> or <question> tags."""
-    safe_doc = escape(raw_document, quote=False)
-    safe_q = escape(raw_question, quote=False)
+    safe_document = escape(raw_document, quote=False)
+    safe_question = escape(raw_question, quote=False)
     return (
-        f'<document id="{escape(doc_id, quote=True)}">\n{safe_doc}\n</document>\n'
-        f"<question>{safe_q}</question>"
+        # Escape quotes in doc_id because it sits inside an XML attribute
+        f'<document id="{escape(doc_id, quote=True)}">\n{safe_document}\n</document>\n'
+        f"<question>{safe_question}</question>"
     )
 
 
 def parse_defensively(raw_text: str) -> ClaimDecision:
     """Validate model JSON output defensively without trusting raw strings."""
-    fence = "`" * 3
     cleaned = raw_text.strip()
-    if cleaned.startswith(fence):
-        lines = cleaned.splitlines()
-        cleaned = "\n".join(lines[1:-1] if lines[-1].strip() == fence else lines[1:]).strip()
+    # Strip optional markdown code fences returned by legacy or non-constrained fallback paths
+    fence_match = re.search(r"`{3}(?:json)?\s*([\s\S]*?)\s*`{3}", cleaned)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
     try:
+        # Validate both JSON syntax and Pydantic field/enum constraints before returning
         return ClaimDecision.model_validate(json.loads(cleaned))
-    except (json.JSONDecodeError, ValidationError) as exc:
-        raise ValueError(f"Malformed structured output: {exc}") from exc
+    except (json.JSONDecodeError, ValidationError) as error:
+        raise ValueError(f"Malformed structured output: {error}") from error
 ```
 
 ✅ **Why this works & edge cases:**
@@ -376,12 +454,14 @@ In polyglot TypeScript services using `@anthropic-ai/sdk`, pass `output_config: 
 ```typescript
 import Anthropic from "@anthropic-ai/sdk";
 
+/** Validated claim extraction payload returned by the structured endpoint. */
 interface ClaimDecision {
   claim_id: string;
   status: "found" | "not_found";
   cited_clause: string | null;
 }
 
+/** Strip optional markdown code fences and parse JSON into the target type. */
 function defensiveJsonParse<T>(rawText: string): T {
   const cleaned = rawText
     .trim()
@@ -390,28 +470,29 @@ function defensiveJsonParse<T>(rawText: string): T {
   return JSON.parse(cleaned) as T;
 }
 
+/** Request grammar-constrained JSON output and parse the text block defensively. */
 async function classifyClaim(client: Anthropic, prompt: string): Promise<ClaimDecision> {
-  const resp = await client.messages.create({
+  const response = await client.messages.create({
     model: "claude-sonnet-5-5",
     max_tokens: 256,
     output_config: {
       format: {
-        type: "json_schema",
+        type: "json_schema", // Constrained decoding eliminates assistant prefill hacks
         schema: {
           type: "object",
           properties: {
             claim_id: { type: "string" },
             status: { type: "string", enum: ["found", "not_found"] },
-            cited_clause: { type: ["string", "null"] },
+            cited_clause: { type: ["string", "null"] }, // Nullable avoids fabricating missing clauses
           },
           required: ["claim_id", "status", "cited_clause"],
-          additionalProperties: false,
+          additionalProperties: false, // Required on every object node or API returns HTTP 400
         },
       },
     },
     messages: [{ role: "user", content: prompt }],
   });
-  const text = resp.content[0].type === "text" ? resp.content[0].text : "";
+  const text = response.content[0].type === "text" ? response.content[0].text : "";
   return defensiveJsonParse<ClaimDecision>(text);
 }
 ```

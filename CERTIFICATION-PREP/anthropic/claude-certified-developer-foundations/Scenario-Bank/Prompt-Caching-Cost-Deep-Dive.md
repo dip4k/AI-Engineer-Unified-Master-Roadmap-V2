@@ -22,17 +22,7 @@ Prompt caching is like pre-inking a shared rubber stamp for the top of 1,000 for
 
 ---
 
-## 2. Key Terms Explained Simply (Focused on Real Use Cases)
-
-| Term | Plain-English Meaning | Why It Matters in Production |
-|---|---|---|
-| **Prefix Order (`Tools -> System -> Messages`)** | The exact sequence Anthropic's cache engine hashes from start to finish. | Placing dynamic user text or changing tool definitions before a breakpoint invalidates every downstream cache block. |
-| **Token Minimum Floor** | The smallest number of tokens required before a `cache_control` breakpoint activates (`512`, `1,024`, `2,048`, or `4,096` depending on model). | A `1,500`-token system prompt gets `0` cache reads on `claude-opus-4-7` (`2,048` floor) regardless of Time-To-Live (`TTL`). |
-| **`5m` vs. `1h` Cache `TTL`** | How long cached blocks stay warm (`5 minutes` at `1.25x` write cost, or `1 hour` at `2.0x` write cost; reads cost `0.1x` or `0.05x`). | Use `5m` for steady traffic; use `1h` for bursty traffic or long batch jobs—but never change `TTL` to fix a broken prefix or sub-floor prompt. |
-| **Cache-Busting Parameters** | Request fields (`output_config.effort`, `citations`, `tool_choice`) that are part of the cache key. | Toggling `effort` from `"low"` to `"high"` mid-session invalidates cached blocks even if the prompt text is identical. |
-| **Layered Breakpoints** | Placing multiple `cache_control` markers (for example, one after `Tools`, one after `System`, one after shared `<document>` blocks). | Lets you update the document layer without re-paying cache writes for your static `Tools + System` prefix. |
-| **Rolling Breakpoint** | Moving a `cache_control` marker forward onto the latest stable turn in a 25-turn conversation. | Prevents re-paying full input price for turns `1–24` on turn `25`. |
-| **Haiku `5.5` `>100K` `5x` Price Cliff** | A pricing tier jump on `claude-haiku-5-5` when total prompt tokens exceed `100,000`. | Sending `130K`-token threads to Haiku `5.5` costs far more than expected; trim context or route `>100K` prompts to `claude-sonnet-5-5`. |
+> 📖 **Core Terminology:** See [D5 Study Guide](../Domain-Study-Guides/D5-Model-Selection-and-Optimization.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
 
 ---
 
@@ -109,13 +99,14 @@ def query_with_layered_cache(
     )
 
     usage = response.usage
+    # Sum all three input counters because Anthropic reports uncached, write, and read tokens separately.
     total_input = (
         usage.input_tokens
         + getattr(usage, "cache_creation_input_tokens", 0)
         + getattr(usage, "cache_read_input_tokens", 0)
     )
     return {
-        "text": "".join(b.text for b in response.content if b.type == "text"),
+        "text": "".join(block.text for block in response.content if block.type == "text"),
         "total_input_tokens": total_input,
         "cache_read_tokens": getattr(usage, "cache_read_input_tokens", 0),
     }

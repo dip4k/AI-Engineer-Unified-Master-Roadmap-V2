@@ -121,17 +121,22 @@ Suppose a single trial succeeds with probability `p = 0.80` across `k = 5` indep
 
 | Metric | Formula | Value (`p = 0.80, k = 5`) | When to Use |
 |---|---|---|---|
-| **`pass@k`** | `$1` - (1 - p)^k$ | `$1` - 0.20^5 = \mathbf{99.97\%}$ | **At least 1 of `k` succeeds.** Good for offline code generation or exploration where a human or test suite picks the winning candidate. |
+| **`pass@k`** | $1 - (1 - p)^k$ | $1 - 0.20^5 = \mathbf{99.97\%}$ | **At least 1 of `k` succeeds.** Good for offline code generation or exploration where a human or test suite picks the winning candidate. |
 | **`pass^k`** | $p^k$ | $0.80^5 = \mathbf{32.77\%}$ | **All `k` attempts succeed.** Critical for customer-facing, financial, or automated multi-turn workflows where *every* live user run must be reliable. |
 
 Notice the dramatic gap: an `80%` per-run success rate looks great under `pass@5` (`99.97%`) but fails two-thirds of the time under `pass^5` (`32.77%`).
 
 ```python
 def pass_at_k(p: float, k: int) -> float:
-    return 1.0 - (1.0 - p) ** k  # At least 1 of k trials succeeds
+    """Compute pass@k: probability that at least 1 of k independent trials succeeds."""
+    # Complement of all k trials failing: 1 - (1 - p)^k
+    return 1.0 - (1.0 - p) ** k
+
 
 def pass_pow_k(p: float, k: int) -> float:
-    return p ** k                # All k trials must succeed
+    """Compute pass^k: probability that all k independent trials succeed."""
+    # Required for automated/customer-facing workflows where every single run must pass
+    return p ** k
 ```
 
 #### Stratified Audits & Simpson's Paradox
@@ -152,13 +157,48 @@ When building a fresh-instance LLM-as-judge or golden-set regression harness, st
 judge_schema = {
     "type": "object",
     "properties": {
+        # Score groundedness and tone separately so fluent prose cannot mask factual errors
         "groundedness": {"type": "string", "enum": ["PASS", "FAIL", "Unknown"]},
-        "tone": {"type": "string", "enum": ["PASS", "FAIL", "Unknown"]},
+        "tone": {"type": "string", "enum": ["PASS", "FAIL", "Unknown"]},  # "Unknown" avoids forced guesses
     },
     "required": ["groundedness", "tone"],
-    "additionalProperties": False,
+    "additionalProperties": False,  # Required by constrained decoding to prevent extra keys
 }
 ```
+
+```python
+# INVALID: same-chat self-review biases the judge, and pass@k hides multi-run production failures
+generator_messages = [
+    {"role": "user", "content": "Draft a refund policy response."},
+    {"role": "assistant", "content": candidate_reply},
+    # Bug: grading inside the same conversation leaks prior reasoning and triggers self-confirmation bias
+    {"role": "user", "content": "Grade your own previous answer for groundedness."},
+]
+trial_success_rate = 0.80
+# Bug: pass@5 (99.97%) only measures whether >= 1 of 5 runs works, not every live customer turn
+misleading_prod_gate = pass_at_k(trial_success_rate, k=5)
+
+# VALID: fresh-instance judge with isolated context, and pass^k for automated production reliability
+judge_messages = [
+    {
+        "role": "user",
+        "content": (
+            f"Evaluate candidate reply against source policy.\n"
+            f"<policy>{policy_excerpt}</policy>\n"
+            f"<candidate>{candidate_reply}</candidate>"
+        ),
+    }
+]
+judge_response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=256,
+    messages=judge_messages,  # Clean context: zero generator scratchpad or self-review bias
+)
+# Automated production workflows require all k=5 runs to succeed (0.80^5 = 32.77% exposes instability)
+production_reliability = pass_pow_k(trial_success_rate, k=5)
+```
+
+**Why valid is better:** Running the judge in a fresh `messages` list eliminates same-chat self-confirmation bias from the generator's own reasoning history, and gating automated workflows on `pass^k` (`p^k`) instead of `pass@k` exposes an `80%` per-run model that would fail two-thirds of five-step production sequences.
 
 #### Classification, Retrieval & Guardrail Metrics: Precision, Recall, and F1
 
@@ -215,8 +255,11 @@ When an evaluation fails, inspect the full request/response trace and **isolate 
 # INVALID: patching the system prompt ("CRITICAL: NEVER HALLUCINATE") before checking trace fields
 # VALID: isolate integration-layer defects BEFORE rewriting prompts
 def diagnose_trace(trace: dict) -> str:
+    """Classify a failed trace as an integration-layer or model-output defect."""
+    # Empty retrieval means the retriever/ACL failed; prompt edits cannot supply missing docs
     if not trace.get("retrieved_chunks"):
         return "integration_defect: empty retrieval (check ACL filter or top_k)"
+    # Truncation at max_tokens causes malformed JSON; raise max_tokens instead of editing instructions
     if trace.get("stop_reason") == "max_tokens":
         return "integration_defect: output truncated (raise max_tokens)"
     return "model_defect: inspect prompt clarity, schema, or grounding rules"
@@ -243,6 +286,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class EvalCase:
+    """Immutable test case for Tier 1 deterministic evaluation assertions."""
+
     case_id: str
     expected_keys: tuple[str, ...]
     valid_doc_ids: frozenset[str]
@@ -251,19 +296,21 @@ class EvalCase:
 
 def grade_deterministic(case: EvalCase) -> tuple[bool, str]:
     """Verify JSON validity, required keys, and grounded citation IDs."""
+    # Tier 1 fails fast in milliseconds at zero token cost before invoking any LLM judge
     try:
         parsed = json.loads(case.raw_output)
     except json.JSONDecodeError as exc:
         return False, f"{case.case_id}: invalid JSON ({exc})"
 
-    missing = [k for k in case.expected_keys if k not in parsed]
-    if missing:
-        return False, f"{case.case_id}: missing keys {missing}"
+    missing_keys = [key for key in case.expected_keys if key not in parsed]
+    if missing_keys:
+        return False, f"{case.case_id}: missing keys {missing_keys}"
 
-    cited = set(parsed.get("citations", []))
-    invented = cited - case.valid_doc_ids
-    if invented:
-        return False, f"{case.case_id}: fabricated citation IDs {sorted(invented)}"
+    # Verify citation-ID validity (set membership); claim-to-source faithfulness still needs Tier 3
+    cited_ids = set(parsed.get("citations", []))
+    invented_ids = cited_ids - case.valid_doc_ids
+    if invented_ids:
+        return False, f"{case.case_id}: fabricated citation IDs {sorted(invented_ids)}"
 
     return True, f"{case.case_id}: PASS"
 ```
@@ -283,16 +330,25 @@ def cohens_kappa(human_labels: list[str], judge_labels: list[str]) -> float:
     if len(human_labels) != len(judge_labels) or not human_labels:
         raise ValueError("Label lists must be non-empty and equal length.")
 
-    n = len(human_labels)
-    observed_agreement = sum(h == j for h, j in zip(human_labels, judge_labels)) / n
+    total_items = len(human_labels)
+    observed_agreement = (
+        sum(
+            human_label == judge_label
+            for human_label, judge_label in zip(human_labels, judge_labels)
+        )
+        / total_items
+    )
 
     human_counts = Counter(human_labels)
     judge_counts = Counter(judge_labels)
     categories = set(human_counts) | set(judge_counts)
+    # Subtract chance agreement so imbalanced datasets (e.g., 90% PASS) do not inflate scores
     expected_agreement = sum(
-        (human_counts[c] / n) * (judge_counts[c] / n) for c in categories
+        (human_counts[category] / total_items) * (judge_counts[category] / total_items)
+        for category in categories
     )
 
+    # Guard against division by zero when both raters assign the exact same single category
     if expected_agreement == 1.0:
         return 1.0
     return (observed_agreement - expected_agreement) / (1.0 - expected_agreement)
@@ -304,6 +360,7 @@ def debiased_pairwise_winner(forward_pick: str, swapped_pick: str) -> str:
     `forward_pick` is 'A' or 'B' in original order.
     `swapped_pick` is 'A' or 'B' mapped back to original candidates after swapping presentation.
     """
+    # Require agreement across both presentation orders; otherwise declare a tie
     if forward_pick == swapped_pick:
         return forward_pick
     return "TIE"
@@ -356,12 +413,21 @@ def classification_metrics(y_true: list[bool], y_pred: list[bool]) -> dict[str, 
     if len(y_true) != len(y_pred) or not y_true:
         raise ValueError("Label lists must be non-empty and equal length.")
 
-    tp = sum(t and p for t, p in zip(y_true, y_pred))
-    fp = sum((not t) and p for t, p in zip(y_true, y_pred))
-    fn = sum(t and (not p) for t, p in zip(y_true, y_pred))
+    true_positives = sum(truth and pred for truth, pred in zip(y_true, y_pred))
+    false_positives = sum((not truth) and pred for truth, pred in zip(y_true, y_pred))
+    false_negatives = sum(truth and (not pred) for truth, pred in zip(y_true, y_pred))
 
-    precision = tp / (tp + fp) if (tp + fp) else 0.0
-    recall = tp / (tp + fn) if (tp + fn) else 0.0
+    # Zero-division guards return 0.0 when no positive predictions or ground-truth positives exist
+    precision = (
+        true_positives / (true_positives + false_positives)
+        if (true_positives + false_positives)
+        else 0.0
+    )
+    recall = (
+        true_positives / (true_positives + false_negatives)
+        if (true_positives + false_negatives)
+        else 0.0
+    )
     f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) else 0.0
     return {
         "precision": round(precision, 3),
@@ -387,20 +453,23 @@ import Anthropic from "@anthropic-ai/sdk";
 
 const client = new Anthropic();
 
+/**
+ * Run Tier 1 citation checks before invoking a pinned Tier 3 LLM judge.
+ */
 async function evalResponse(
   rawJson: string,
   validDocIds: Set<string>,
   question: string
 ): Promise<{ ok: boolean; reason: string }> {
-  // Tier 1: Deterministic structural & citation check
+  // Tier 1: Deterministic structural & citation check (fail fast at zero token cost)
   const parsed = JSON.parse(rawJson) as { answer: string; citations: string[] };
-  const fabricated = parsed.citations.filter((id) => !validDocIds.has(id));
+  const fabricated = parsed.citations.filter((docId) => !validDocIds.has(docId));
   if (fabricated.length > 0) {
     return { ok: false, reason: `Fabricated citations: ${fabricated.join(", ")}` };
   }
 
-  // Tier 3: Pinned fresh-instance LLM judge
-  const judge = await client.messages.create({
+  // Tier 3: Pinned fresh-instance LLM judge (avoid moving aliases to prevent judge drift)
+  const judgeResponse = await client.messages.create({
     model: "claude-haiku-4-5", // Pin exact snapshot in production CI
     max_tokens: 150,
     messages: [
@@ -410,8 +479,10 @@ async function evalResponse(
       },
     ],
   });
-  const text = judge.content[0]?.type === "text" ? judge.content[0].text : "FAIL";
-  return { ok: text.includes("PASS"), reason: text };
+  // Filter by block.type === "text" rather than indexing content[0]
+  const textBlock = judgeResponse.content.find((block) => block.type === "text");
+  const verdictText = textBlock?.type === "text" ? textBlock.text : "FAIL";
+  return { ok: verdictText.includes("PASS"), reason: verdictText };
 }
 ```
 

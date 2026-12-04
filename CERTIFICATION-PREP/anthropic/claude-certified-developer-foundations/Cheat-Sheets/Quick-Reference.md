@@ -1,6 +1,6 @@
 # ⚡ `CCDV-F` Quick-Reference Cheat Sheet (`v1.1`)
 
-> 🎯 **How to Use This Sheet:** Keep this open during practice labs and `Mock-Exam-1`..`6` reviews. **Highlighted terms** (`bold` + `code`) mark exact `CCDV-F v1.1` exam discriminators.
+> 🎯 **How to Use This Sheet:** Keep this open during practice labs and `Mock-Exam-1`..`7` reviews for syntax, thresholds, and code patterns. For side-by-side distractor traps and HTTP error elimination, use [Exam-Distractors-and-Lookalikes.md](./Exam-Distractors-and-Lookalikes.md). For the full printable guide, use [CCDV-F-Complete-Exam-Refresher.md](../Refreshers/CCDV-F-Complete-Exam-Refresher.md).
 
 ---
 
@@ -73,41 +73,23 @@
 
 > 🎯 **Confusing Look-Alikes & Traps:** See [Exam-Distractors-and-Lookalikes.md](./Exam-Distractors-and-Lookalikes.md) for side-by-side distractor elimination tables.
 
----
-
-## 🚨 8. Look-Alike Pairs & Red-Flag Elimination Filters
-
-| 🔍 Look-Alike Pair | 🎯 Exact Difference |
-|---|---|
-| **`isError` (MCP) vs. `is_error` (API)** | MCP uses camelCase (`isError`); Messages API `tool_result` uses snake_case (`is_error`). **0 search hits = `isError: false` (valid empty set), NOT an error.** |
-| **`Glob` vs. `Grep` vs. `Edit` Fallback** | `Glob` = file paths; `Grep` = text inside files; `Edit` requires unique anchor → expand anchor → `Read` + `Write` full file. |
-| **`--allowedTools` vs. `--tools` (CLI)** | `--allowedTools` auto-approves without prompting; `--tools` restricts which built-in tools exist. |
-| **`tool_choice`: `auto` / `any` / `tool`** | With extended thinking active, **only `auto` or `none`** is valid (`any` or forced `tool` returns `400`). Add **`disable_parallel_tool_use: True`** inside `tool_choice` to force at most 1 tool call per turn. |
-| **Fresh Reviewer vs. Same-Chat Review** | Never ask the same chat to review/fix its own code (confirmation bias); send final code + failed tests to a **fresh instance**. |
-
-> [!CAUTION]
-> **Cross Out Immediately (Red-Flag Distractors):**
-> 1. ❌ *"Write `CRITICAL: NEVER DO X` in bold in the prompt"* to enforce security/compliance → Use deterministic **`PreToolUse` hooks** / app code.
-> 2. ❌ *"Use a 2nd LLM call to convert prose to JSON"* or *"Set `temperature: 0` to force JSON"* → Enforce schema on the 1st call via **`output_config.format`** / `strict: true`.
-> 3. ❌ *"Train an ML classifier to route tools"* or *"Merge `get_customer` and `lookup_order`"* → Fix **tool descriptions + formats + examples** first.
-> 4. ❌ *"Return `[]` when an API times out"* or *"Mark 0 search results as `isError: true`"* → Timeouts need **`isError: true`**; 0 hits = **`isError: false`**.
-> 5. ❌ *"Use Batch API `custom_id` for live CRM lookups"* or *"Re-run all 50K items on 20 failures"* → Pre-fetch data; re-submit **only failed `custom_id`s**.
+> 🎯 **Look-Alike Pairs, HTTP Error Matrix & Red-Flag Distractors:** See [Exam-Distractors-and-Lookalikes.md](./Exam-Distractors-and-Lookalikes.md) for the canonical elimination tables.
 
 ---
 
-## 💻 9. High-Yield Code, Response & CLI Patterns (`D1`–`D8`)
+## 💻 8. High-Yield Code, Response & CLI Patterns (`D1`–`D8`)
 
 ### A. Messages API Response, `SSE` Terminal Check & Token Accounting (`D2`, `D5`)
 ```python
 # Non-streaming: branch on stop_reason and filter blocks by type (never content[0].text)
 if response.stop_reason == "tool_use":
-    calls = [b for b in response.content if b.type == "tool_use"]
+    tool_calls = [block for block in response.content if block.type == "tool_use"]
 elif response.stop_reason == "end_turn":
-    text = "".join(b.text for b in response.content if b.type == "text")
+    reply_text = "".join(block.text for block in response.content if block.type == "text")
 
 # Pre-flight token count (zero inference cost) & full usage accounting
-pre_tokens = client.messages.count_tokens(model="claude-sonnet-5-5", messages=messages).input_tokens
-total_in = (
+preflight_tokens = client.messages.count_tokens(model="claude-sonnet-5-5", messages=messages).input_tokens
+total_input_tokens = (
     response.usage.input_tokens
     + (response.usage.cache_creation_input_tokens or 0)
     + (response.usage.cache_read_input_tokens or 0)
@@ -122,18 +104,27 @@ total_in = (
 ```python
 # Full response = terminal ResultMessage (do not stop on first AssistantMessage)
 # Subtypes: "success" | "error_max_turns" | "error_max_budget_usd" | "error_during_execution"
-async for msg in client.receive_response():
-    if isinstance(msg, AssistantMessage):
-        texts = [b.text for b in msg.content if isinstance(b, TextBlock)]
-    elif isinstance(msg, ResultMessage):
-        assert not msg.is_error and msg.subtype == "success", msg.result
+async for message in client.receive_response():
+    if isinstance(message, AssistantMessage):
+        text_blocks = [block.text for block in message.content if isinstance(block, TextBlock)]
+    elif isinstance(message, ResultMessage):
+        assert not message.is_error and message.subtype == "success", message.result
 
 # Tool-less quarantine subagent vs. PreToolUse/Stop hook return shapes:
 quarantine = AgentDefinition(description="...", prompt="...", tools=[])
 # PreToolUse (use on_failure="block" on HookMatcher):
-{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "..."}}
+{
+    "hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": "...",
+    }
+}
 # Stop:
-{"decision": "block", "reason": "Run unit tests before finishing."}
+{
+    "decision": "block",
+    "reason": "Run unit tests before finishing.",
+}
 ```
 
 ### C. Claude Code Session, MCP & Headless `CI` Commands (`D3`)
@@ -152,10 +143,22 @@ claude -p "Stream audit" --permission-mode dontAsk --output-format stream-json -
 ### D. MCP `CallToolResult`, `tool_search` & Context Betas (`D6`, `D8`)
 ```python
 # MCP CallToolResult (camelCase isError) vs. Messages API tool_result (snake_case is_error); 0 hits = false
-{"isError": False, "content": [{"type": "text", "text": "{\"count\": 0, \"orders\": []}"}]}
-{"type": "tool_result", "tool_use_id": "toolu_01N8", "is_error": False, "content": "{\"count\": 0}"}
+{
+    "isError": False,
+    "content": [{"type": "text", "text": "{\"count\": 0, \"orders\": []}"}],
+}
+{
+    "type": "tool_result",
+    "tool_use_id": "toolu_01N8",
+    "is_error": False,
+    "content": "{\"count\": 0}",
+}
 
 # Large tool catalog (45+ tools): defer specialist schemas & keep >= 1 core tool non-deferred
-tools = [{"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"}, core_tool, {**spec_tool, "defer_loading": True}]
+tools = [
+    {"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"},
+    core_tool,
+    {**spec_tool, "defer_loading": True},
+]
 # Test local MCP server interactively: npx @modelcontextprotocol/inspector
 ```

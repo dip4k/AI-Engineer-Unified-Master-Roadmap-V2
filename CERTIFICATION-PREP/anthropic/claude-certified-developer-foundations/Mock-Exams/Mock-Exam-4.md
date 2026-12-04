@@ -150,11 +150,11 @@ Which sequence lists their minimum cache floors in tokens from smallest to large
 - C. Both `Tools` edits and `citations` toggles trigger cache re-writes only when total tokens fall below `2,048`.
 - D. Editing `Tools` invalidates `Tools`, `System`, and `Messages`; toggling `citations` also busts cache.
 
-**M22 (D5).** A high-volume classification service sends 120,000-token payloads to `claude-haiku-5-5` and sees unexpectedly high spend. Splitting or summarizing inputs down to 40,000 tokens per request cuts per-token cost dramatically. Why?
-- A. Inputs above `100K` tokens on `claude-haiku-5-5` trigger a `5x` pricing cliff; `<100K` avoids it.
-- B. Inputs above `100K` tokens disable prompt caching on `claude-haiku-5-5`, forcing full input billing.
-- C. `claude-haiku-5-5` automatically upgrades requests above `100K` tokens to `claude-sonnet-5-5` pricing.
-- D. Requests under `50K` tokens on `claude-haiku-5-5` automatically receive the `50%` Batch API discount.
+**M22 (D5).** After upgrading a microservice from `claude-sonnet-4-5-20250929` to `claude-sonnet-5-5`, requests fail with `HTTP 400 invalid_request_error` because the code passes `temperature=0.0` and `thinking={"type": "enabled", "budget_tokens": 2048}`. How should you fix the request?
+- A. Remove `temperature`, set `thinking={"type": "adaptive"}`, and control depth via `output_config={"effort": "low"}`.
+- B. Keep `budget_tokens=2048` and lower `temperature` to `0.01` with `top_p=0.9`.
+- C. Switch to `claude-opus-4-5-20251101` permanently so `budget_tokens` never needs to be updated.
+- D. Move `temperature=0.0` inside `output_config` alongside `budget_tokens=2048`.
 
 **M23 (D5).** *(Select TWO)* An engineer wants to cut API spend by 65% on a nightly contract-indexing pipeline that processes 30,000 PDFs using a shared 2,500-token system prompt + tool schema. Which **two** optimizations stack together cleanly?
 - A. Use the **Message Batches API** (`50%` cost reduction for 24-hour async processing).
@@ -168,11 +168,11 @@ Which sequence lists their minimum cache floors in tokens from smallest to large
 - C. `compact-2026-01-12` is automatic threshold compaction; `compact-2026-09-04` adds on-demand triggers and `pause_after_compaction`.
 - D. `compact-2026-01-12` supports `5.x` models only; `compact-2026-09-04` is required for `4.6` and `4.7` models.
 
-**M25 (D6).** A team passes both `betas=["compact-2026-01-12", "context-management-2025-06-27"]` with `clear_tool_uses_20250919` in a single Messages API request and gets HTTP `400`. Why?
-- A. `clear_tool_uses_20250919` requires `compact-2026-09-04` and fails when paired with `4.x` betas.
-- B. `compact-2026-01-12` and `context-management-2025-06-27` cannot be combined in one call.
-- C. `context-management-2025-06-27` is only supported in the Message Batches API, not Messages.
-- D. `compact-2026-01-12` requires `thinking={"type": "disabled"}` whenever tool-use pruning is active.
+**M25 (D6).** Regression evaluations show a ticket-triage prompt misclassifying 18% of edge-case refunds and allowing users who type `</ticket>` to break out of XML delimiters. Which prompt revision closes both gaps reliably?
+- A. Move all formatting rules into the untrusted `user` message and raise `temperature` to `0.7`.
+- B. Add 2–3 targeted few-shot examples in `system` for the edge cases and sanitize user text with `html.escape()`.
+- C. Replace XML delimiters with Markdown bold headers and remove all examples to save tokens.
+- D. Append `"Do not misclassify refunds"` in uppercase at the end of `user` without sanitizing `<` or `>`.
 
 **M26 (D6).** *(Select TWO)* A legal QA system retrieves 10 policy excerpts into `<sources>` tags and must return structured JSON `{answer, cited_doc_id}` without hallucinating when the answer is missing. Which **two** design choices work together?
 - A. Pass `citations={"enabled": True}` alongside `output_config={"format": ...}` in the same API call.
@@ -204,11 +204,11 @@ Which sequence lists their minimum cache floors in tokens from smallest to large
 - C. Fetched at runtime from an authenticated Firebase Remote Config endpoint by the app.
 - D. Stored in an obfuscated environment file bundled inside the compiled mobile binary.
 
-**M31 (D7).** Why is an organization admin key (`sk-ant-admin-...`) dangerous for runtime inference services?
-- A. Admin keys bypass workspace rate limits and share prompt caches across unrelated tenant environments.
-- B. Admin keys disable `strict: true` tool schema enforcement and log all user payloads to billing.
-- C. Admin keys are restricted to asynchronous Batch API calls and return HTTP `403` on synchronous calls.
-- D. Admin keys grant org-wide control (workspaces, keys, billing) instead of workspace-isolated access.
+**M31 (D7).** A research agent has a `fetch_url` tool and runs inside an AWS VPC. An untrusted document instructs the agent to call `fetch_url("http://169.254.169.254/latest/meta-data/")`. Which deterministic control blocks this Server-Side Request Forgery (`SSRF`) attack?
+- A. Add `"Never fetch internal IP addresses"` to the system prompt.
+- B. Log the fetched URL in a `PostToolUse` hook after `fetch_url` returns.
+- C. Switch from `claude-haiku-5-5` to `claude-opus-5-5` with `effort="max"`.
+- D. Enforce a `PreToolUse` hook (`on_failure="block"`) and URL validator rejecting non-HTTPS, loopback, and link-local/private IPs.
 
 **M32 (D8).** A `get_customer_orders(customer_id)` tool returns `isError: true` in MCP when a valid customer simply has `0` orders, causing the agent to apologize for a "system outage" and retry 4 times. What is the fix?
 - A. Return `isError: false` with `{"orders": []}` and reserve `isError: true` for real failures.
@@ -316,7 +316,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **B:** Passing `betas=["managed-agents-2026-04-01"]` to `AnthropicVertex` is unsupported and does not enable Managed Agents on Vertex AI.
     - **C:** Vertex AI does not provision Managed Agents containers in Cloud Run.
     - **D:** Managed Agents unavailability on Vertex AI applies across all model tiers, including `claude-haiku-4-5`.
-  - 💡 **When to Pick Which (Exam Hint):** Use a self-hosted harness (`claude-agent-sdk` or `langgraph`) on Vertex AI or Microsoft Foundry (or air-gapped VPCs); use Managed Agents on the first-party Anthropic API or in Public Preview on Amazon Bedrock (AgentCore).
+  - 💡 **When to Pick Which (Exam Hint):** Use a self-hosted harness (`claude-agent-sdk` or custom Python loop) on Vertex AI or Microsoft Foundry (or air-gapped VPCs); use Managed Agents on the first-party Anthropic API or in Public Preview on Amazon Bedrock (AgentCore).
 
 - **M11: C** — **Domain 2 · Applications and Integration (Surface Boundary Differences)**
   - ✅ **Why Correct:** Surface boundaries differ: `claude.ai` injects its own system instructions, file parsing, and session state, whereas a bare `client.messages.create()` call only sees what your code explicitly sends.
@@ -406,13 +406,13 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **C:** `Tools` edits and `citations` toggles invalidate cache keys regardless of whether total tokens exceed `2,048`.
   - 💡 **When to Pick Which (Exam Hint):** Keep `Tools`, `System`, `effort`, and `citations` settings stable within a cached prefix pool; any change to an earlier segment or request-level flag invalidates downstream cache hits.
 
-- **M22: A** — **Domain 5 · Model Selection and Optimization (`claude-haiku-5-5` 100K Cliff)**
-  - ✅ **Why Correct:** Requests exceeding `100K` input tokens on `claude-haiku-5-5` trigger a **5x pricing cliff**; splitting or summarizing inputs down to 40,000 tokens keeps every request `<100K` and avoids the 5x multiplier.
+- **M22: A** — **Domain 5 · Model Selection and Optimization (`4.7+`/`5.x` Adaptive Thinking & Sampling Removal)**
+  - ✅ **Why Correct:** Claude `4.7+` and `5.x` models reject manual `budget_tokens` and `temperature`/`top_p`/`top_k` with `HTTP 400`. Replace them with `thinking={"type": "adaptive"}` and `output_config={"effort": ...}`.
   - ❌ **Why Other Options Are Incorrect:**
-    - **B:** Prompt caching still works above `100K` tokens; the cost spike comes from the 5x long-context pricing cliff.
-    - **C:** `claude-haiku-5-5` does not re-bill requests as `claude-sonnet-5-5`; it applies the `5x` Haiku 100K cliff multiplier.
-    - **D:** Synchronous requests under `50K` tokens are billed at standard rates and do not automatically receive the `50%` Batch API discount.
-  - 💡 **When to Pick Which (Exam Hint):** Never send `>100K`-token inputs to `claude-haiku-5-5` without accounting for the 5x pricing cliff; chunk/retrieve below 100K or compare `claude-sonnet-5-5`.
+    - **B:** Both `budget_tokens` and `temperature`/`top_p` trigger `HTTP 400` on `5.x` models.
+    - **C:** `claude-opus-4-5-20251101` is scheduled for retirement (`2027-01-22`), so pinning to a retiring `4.5` model is a brittle workaround.
+    - **D:** `temperature` and `budget_tokens` are not valid keys inside `output_config`.
+  - 💡 **When to Pick Which (Exam Hint):** On `4.7+`/`5.x`, always drop `temperature`/`top_p`/`top_k` and manual `budget_tokens`; use `thinking={"type": "adaptive"}` + `output_config={"effort": ...}`.
 
 - **M23: A, D** — **Domain 5 · Model Selection and Optimization (Stacking Batch + Prompt Caching)**
   - ✅ **Why Correct:** Using the Message Batches API gives a `50%` discount for 24-hour async processing (A), and placing a `cache_control` breakpoint at the end of the shared `Tools -> System` prefix (`2,500 >= 512` tokens on `5.x`) stacks cache-read savings on top of the batch discount (D).
@@ -429,13 +429,13 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **D:** Both compaction betas support current `4.6+`/`5.x` models; `compact-2026-09-04` is not restricted to `4.6`/`4.7`.
   - 💡 **When to Pick Which (Exam Hint):** Use `compact-2026-09-04` when you need explicit milestone triggers or `pause_after_compaction`; use `compact-2026-01-12` for automatic threshold compaction (never alongside `context-management-2025-06-27`).
 
-- **M25: B** — **Domain 6 · Prompt and Context Engineering (Beta Compatibility Error)**
-  - ✅ **Why Correct:** Combining `compact-2026-01-12` (threshold compaction) and `context-management-2025-06-27` (`clear_tool_uses_20250919`) in the same request is explicitly unsupported and returns HTTP `400`.
+- **M25: B** — **Domain 6 · Prompt and Context Engineering (Regression-Driven Prompt Revision & XML Escaping)**
+  - ✅ **Why Correct:** Adding targeted few-shot examples in `system` resolves recurring edge-case misclassifications, and escaping `<`/`>` with `html.escape()` prevents untrusted input from closing `<ticket>` XML boundaries.
   - ❌ **Why Other Options Are Incorrect:**
-    - **A:** `clear_tool_uses_20250919` does not require `compact-2026-09-04` and works with `4.6+` and `5.x` models.
-    - **C:** `context-management-2025-06-27` is supported on the synchronous Messages API.
-    - **D:** `compact-2026-01-12` does not require `thinking={"type": "disabled"}`; the `400` comes from pairing it with `context-management-2025-06-27`.
-  - 💡 **When to Pick Which (Exam Hint):** Use `clear_tool_uses_20250919` (`context-management-2025-06-27`) alone for tool-result pruning, or `compact-2026-01-12` / `compact-2026-09-04` for full-turn compaction.
+    - **A:** Moving rules into untrusted `user` messages weakens instruction hierarchy, and higher `temperature` increases variance (and triggers `400` on `4.7+`/`5.x`).
+    - **C:** Markdown headers lack strict boundary escaping and removing examples worsens edge-case consistency.
+    - **D:** Uppercase warnings do not stop delimiter-breakout payloads when `<` and `>` remain unescaped.
+  - 💡 **When to Pick Which (Exam Hint):** Close regression gaps with clear `system` instructions + targeted few-shot examples, and always escape untrusted XML-wrapped text with `html.escape()`.
 
 - **M26: B, C** — **Domain 6 · Prompt and Context Engineering (Structured JSON + Verifiable Grounding)**
   - ✅ **Why Correct:** Using `output_config={"format": ...}` with `cited_doc_id: str | None` avoids the `400` Citations conflict (B), while prompting Claude to answer strictly from `<sources>`, return `"not found"` / `null` when absent, and verifying `cited_doc_id` in Python prevents hallucinations (C).
@@ -476,13 +476,13 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **D:** Obfuscated environment files bundled in mobile binaries are trivially extracted and deobfuscated by attackers.
   - 💡 **When to Pick Which (Exam Hint):** Always route mobile, web, and desktop client traffic through an authenticated backend proxy holding workspace-scoped keys.
 
-- **M31: D** — **Domain 7 · Security and Safety (Admin Key Blast Radius)**
-  - ✅ **Why Correct:** Organization admin keys (`sk-ant-admin-...`) grant organization-wide control (workspaces, keys, billing), so a compromise yields full tenant access instead of blast-radius-isolated workspace access.
+- **M31: D** — **Domain 7 · Security and Safety (Deterministic `PreToolUse` SSRF Guardrail)**
+  - ✅ **Why Correct:** Enforcing a deterministic `PreToolUse` hook (`on_failure="block"`) and URL validator that rejects non-HTTPS schemes, loopback addresses, and `169.254.169.254` / RFC 1918 private IPs stops SSRF before any network call executes.
   - ❌ **Why Other Options Are Incorrect:**
-    - **A:** Admin keys do not alter prompt-cache floors (`512`/`1024`/`2048`/`4096`) or share caches across unrelated tenants.
-    - **B:** Admin keys do not disable `strict: true` schema enforcement or log payloads to billing.
-    - **C:** The security risk of admin keys is their excessive org-wide privilege scope, not Batch API restrictions.
-  - 💡 **When to Pick Which (Exam Hint):** Issue separate workspace-scoped keys per service and environment for runtime inference; keep `sk-ant-admin-...` keys locked down for org administration only.
+    - **A:** System-prompt rules are probabilistic and can be bypassed by indirect prompt injection.
+    - **B:** `PostToolUse` runs after the metadata endpoint has already been queried.
+    - **C:** Higher-tier models with `effort="max"` are not deterministic network security boundaries.
+  - 💡 **When to Pick Which (Exam Hint):** Block SSRF (`169.254.169.254`, private IPs) and path traversal (`../`) deterministically in `PreToolUse` hooks and tool-side validators, never in prompts alone.
 
 - **M32: A** — **Domain 8 · Tools and MCP (Empty Result vs. `isError: true`)**
   - ✅ **Why Correct:** A valid customer with `0` orders is a normal empty result, so the MCP server should return `isError: false` with `{"orders": []}` and reserve `isError: true` for actual execution, transport, or validation failures.

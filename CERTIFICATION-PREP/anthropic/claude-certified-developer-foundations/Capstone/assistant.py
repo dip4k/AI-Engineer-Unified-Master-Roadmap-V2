@@ -124,18 +124,20 @@ def validate_layered_cache_plan(
     errors: list[str] = []
 
     for item in sections:
-        sec = item["section"]
-        if sec not in CACHE_SECTION_ORDER:
-            errors.append(f"Invalid cache section: {sec!r}")
+        section_name = item["section"]
+        if section_name not in CACHE_SECTION_ORDER:
+            errors.append(f"Invalid cache section: {section_name!r}")
             continue
-        idx = CACHE_SECTION_ORDER.index(sec)
-        if order_indices and idx < order_indices[-1]:
-            errors.append(f"Out-of-order section {sec!r}; expected Tools -> System -> Messages.")
-        order_indices.append(idx)
+        section_index = CACHE_SECTION_ORDER.index(section_name)
+        # Anthropic's cache engine hashes prefixes strictly in Tools -> System -> Messages order.
+        if order_indices and section_index < order_indices[-1]:
+            errors.append(f"Out-of-order section {section_name!r}; expected Tools -> System -> Messages.")
+        order_indices.append(section_index)
         cumulative_tokens += int(item["tokens"])
+        # Breakpoints only activate once the cumulative prefix meets the model's token floor.
         if item.get("breakpoint") and cumulative_tokens < floor:
             errors.append(
-                f"Breakpoint at {sec!r} has {cumulative_tokens} cumulative tokens, below {model} floor of {floor}."
+                f"Breakpoint at {section_name!r} has {cumulative_tokens} cumulative tokens, below {model} floor of {floor}."
             )
 
     return {
@@ -171,18 +173,19 @@ def assemble_sse_stream(events: list[dict[str, Any]]) -> SSEAssemblyResult:
     error_type: str | None = None
 
     for event in events:
-        etype = event.get("type")
-        if etype == "content_block_delta":
+        event_type = event.get("type")
+        if event_type == "content_block_delta":
             delta = event.get("delta", {})
             if delta.get("type") == "text_delta":
                 chunks.append(str(delta.get("text", "")))
-        elif etype == "message_delta":
+        elif event_type == "message_delta":
             delta = event.get("delta", {})
             if "stop_reason" in delta:
                 stop_reason = delta["stop_reason"]
-        elif etype == "message_stop":
+        elif event_type == "message_stop":
+            # Only message_stop confirms the stream terminated cleanly without mid-stream drop.
             saw_message_stop = True
-        elif etype == "error":
+        elif event_type == "error":
             error_type = str(event.get("error", {}).get("type", "unknown_error"))
 
     return SSEAssemblyResult(
@@ -285,7 +288,9 @@ def parse_and_validate_structured_json(raw_json: str) -> dict[str, Any]:
         raise ValueError(f"Structured output missing required keys: {sorted(missing)}")
     if not isinstance(data["answer"], str):
         raise ValueError("'answer' must be a string.")
-    if not isinstance(data["citations"], list) or not all(isinstance(c, str) for c in data["citations"]):
+    if not isinstance(data["citations"], list) or not all(
+        isinstance(citation, str) for citation in data["citations"]
+    ):
         raise ValueError("'citations' must be a list of document IDs.")
     if not isinstance(data["abstained"], bool):
         raise ValueError("'abstained' must be a boolean.")
@@ -349,12 +354,14 @@ class EnterpriseDocumentAssistant:
         live_mode: bool = False,
         max_subagent_turns: int = 3,
     ) -> None:
+        """Initialize the assistant in offline simulation or live Anthropic API mode."""
         self.mcp = mcp_server or DocsMCPServer()
         self.live_mode = live_mode and HAS_ANTHROPIC and validate_api_key_source()
         self.max_subagent_turns = max_subagent_turns
         self._client = anthropic.Anthropic() if self.live_mode and anthropic is not None else None
 
     def _safe_mcp_call(self, tool_name: str, **kwargs: Any) -> dict[str, Any]:
+        """Run the deterministic PreToolUse hook before dispatching to the MCP server."""
         decision = pre_tool_use_hook(tool_name, kwargs)
         if not decision.allowed:
             return {"isError": True, "blocked_by_hook": True, "error": decision.reason}
@@ -369,15 +376,16 @@ class EnterpriseDocumentAssistant:
         if not docs:
             return ("not found in the provided enterprise documents.", [], True)
 
-        q_tokens = [
-            tok
-            for tok in re.findall(r"[a-z0-9]+", question.lower())
-            if len(tok) > 2 and tok not in {"the", "and", "for", "with", "that", "this", "must", "should", "where", "what", "how", "are"}
+        query_tokens = [
+            token
+            for token in re.findall(r"[a-z0-9]+", question.lower())
+            if len(token) > 2
+            and token not in {"the", "and", "for", "with", "that", "this", "must", "should", "where", "what", "how", "are"}
         ]
         relevant_docs: list[dict[str, str]] = []
         for doc in docs:
             haystack = f"{doc['title']} {doc['content']}".lower()
-            if any(tok in haystack for tok in q_tokens):
+            if any(token in haystack for token in query_tokens):
                 relevant_docs.append(doc)
 
         if not relevant_docs:
@@ -385,20 +393,21 @@ class EnterpriseDocumentAssistant:
 
         if self._client is not None:  # pragma: no cover - live API path
             xml_context = wrap_documents_xml(relevant_docs)
-            msg = self._client.messages.create(
+            response = self._client.messages.create(
                 model=select_model_tier(len(xml_context) // 4),
                 max_tokens=512,
                 system="Answer strictly from the XML <document> blocks. Reply 'not found' if unsupported.",
                 messages=[{"role": "user", "content": f"{xml_context}\n\nQuestion: {question}"}],
             )
-            text = "".join(block.text for block in msg.content if getattr(block, "type", "") == "text")
+            # Filter by block type because ThinkingBlock may appear before TextBlock.
+            text = "".join(block.text for block in response.content if getattr(block, "type", "") == "text")
             if "not found" in text.lower():
                 return ("not found in the provided enterprise documents.", [], True)
-            return (text, [d["doc_id"] for d in relevant_docs], False)
+            return (text, [doc["doc_id"] for doc in relevant_docs], False)
 
         # Deterministic offline synthesis from matched documents
-        citations = [d["doc_id"] for d in relevant_docs]
-        summary_parts = [f"{d['content']} [{d['doc_id']}]" for d in relevant_docs]
+        citations = [doc["doc_id"] for doc in relevant_docs]
+        summary_parts = [f"{doc['content']} [{doc['doc_id']}]" for doc in relevant_docs]
         return (" ".join(summary_parts), citations, False)
 
     def _step2_format_structured_json(
@@ -445,12 +454,12 @@ class EnterpriseDocumentAssistant:
         execution_mode = "bounded_subagent" if delegate_complex else "deterministic_workflow"
         turns_used = min(self.max_subagent_turns, 2) if delegate_complex else 1
 
-        search_res = self._safe_mcp_call("search_docs", query=clean_question, tenant_id=tenant_id, limit=3)
+        search_response = self._safe_mcp_call("search_docs", query=clean_question, tenant_id=tenant_id, limit=3)
         retrieved_docs: list[dict[str, str]] = []
-        for hit in search_res.get("results", []):
-            doc_res = self._safe_mcp_call("get_document", doc_id=hit["doc_id"], tenant_id=tenant_id)
-            if doc_res.get("found") and doc_res.get("document"):
-                retrieved_docs.append(doc_res["document"])
+        for hit in search_response.get("results", []):
+            doc_response = self._safe_mcp_call("get_document", doc_id=hit["doc_id"], tenant_id=tenant_id)
+            if doc_response.get("found") and doc_response.get("document"):
+                retrieved_docs.append(doc_response["document"])
 
         # Wrap XML with html.escape for prompt safety / inspection
         _ = wrap_documents_xml(retrieved_docs)
@@ -500,7 +509,7 @@ def evaluate_golden_dataset(
     if trials < 1:
         raise ValueError("trials must be >= 1")
 
-    tp = fp = fn = 0
+    true_positives = false_positives = false_negatives = 0
     all_trials_passed = 0
     case_results: list[dict[str, Any]] = []
 
@@ -508,10 +517,10 @@ def evaluate_golden_dataset(
         trial_passes: list[bool] = []
         last_citations: set[str] = set()
         for _ in range(trials):
-            resp = assistant.answer_question(case.question, tenant_id=case.tenant_id)
-            predicted = set(resp.citations)
+            response = assistant.answer_question(case.question, tenant_id=case.tenant_id)
+            predicted = set(response.citations)
             last_citations = predicted
-            abstain_ok = resp.abstained == case.expect_abstain
+            abstain_ok = response.abstained == case.expect_abstain
             citations_ok = predicted == set(case.expected_citations)
             trial_passes.append(abstain_ok and citations_ok)
 
@@ -519,9 +528,9 @@ def evaluate_golden_dataset(
         if passed_all:
             all_trials_passed += 1
 
-        tp += len(last_citations & case.expected_citations)
-        fp += len(last_citations - case.expected_citations)
-        fn += len(case.expected_citations - last_citations)
+        true_positives += len(last_citations & case.expected_citations)
+        false_positives += len(last_citations - case.expected_citations)
+        false_negatives += len(case.expected_citations - last_citations)
 
         case_results.append(
             {
@@ -532,8 +541,16 @@ def evaluate_golden_dataset(
             }
         )
 
-    precision = tp / (tp + fp) if (tp + fp) > 0 else 1.0
-    recall = tp / (tp + fn) if (tp + fn) > 0 else 1.0
+    precision = (
+        true_positives / (true_positives + false_positives)
+        if (true_positives + false_positives) > 0
+        else 1.0
+    )
+    recall = (
+        true_positives / (true_positives + false_negatives)
+        if (true_positives + false_negatives) > 0
+        else 1.0
+    )
     f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
     pass_pow_k = all_trials_passed / len(cases) if cases else 0.0
 

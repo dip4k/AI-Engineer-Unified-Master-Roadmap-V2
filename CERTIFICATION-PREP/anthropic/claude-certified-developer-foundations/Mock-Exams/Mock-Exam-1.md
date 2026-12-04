@@ -246,7 +246,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **B:** `FastMCP` is a legacy `mcp 1.x` server class, and running a self-managed VPC container is not zero-ops Anthropic-hosted sandboxed execution (while Managed Agents is in Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway, a self-managed `FastMCP` container does not provide it).
     - **C:** A self-hosted `ClaudeSDKClient` loop inside AWS Lambda with no sandbox requires self-managed infrastructure and lacks Anthropic-hosted container isolation.
     - **D:** The Messages API with `thinking={"type": "adaptive"}` performs single-turn reasoning without an Anthropic-hosted sandboxed execution runtime.
-  - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents for zero-ops sandboxed execution on the 1P Anthropic API (or in Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway); pick a self-hosted harness (`claude-agent-sdk` or `langgraph`) when running on Google Vertex AI, Microsoft Foundry, or inside an air-gapped custom VPC.
+  - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents for zero-ops sandboxed execution on the 1P Anthropic API (or in Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway); pick a self-hosted harness (`claude-agent-sdk` or custom Python loop) when running on Google Vertex AI, Microsoft Foundry, or inside an air-gapped custom VPC.
 
 - **M03: C** — **Domain 1 · Agents and Workflows (Deterministic Hooks & Safety)**
   - ✅ **Why Correct:** A `PreToolUse` hook (`on_failure="block"`) inspects tool arguments in Python code and deterministically rejects production S3 delete operations regardless of prompt injection or user persuasion.

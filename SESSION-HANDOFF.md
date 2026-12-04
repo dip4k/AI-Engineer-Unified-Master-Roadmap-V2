@@ -1,7 +1,7 @@
 # Session Handoff & Repository Fact File
 
-**Generated:** 2026-12-01  
-**Current Stage:** `stage_5.5_complete` (Core `M00`–`M14` + Stage 5/5.5 Certification Prep Overlay `CCDV-F`, `CCDV-P`, `CCAR-P` with 6 full mock exams each, deep case studies, and 4-part rationales/hints complete) → **Next Up: Stage 6 — Integrated Capstone (`CAPSTONE/Enterprise-Insurance-Claims-AI/`) & Portfolio (`PORTFOLIO/`)**  
+**Generated:** 2026-12-04  
+**Current Stage:** `stage_5.5_complete` (Core `M00`–`M14` + Stage 5/5.5 Certification Prep Overlay `CCDV-F`, `CCDV-P`, `CCAR-P` with full mock exams, deep case studies, and 4-part rationales/hints complete) → **Next Up: Stage 6 — Integrated Capstone (`CAPSTONE/Enterprise-Insurance-Claims-AI/`) & Portfolio (`PORTFOLIO/`)**  
 **Scope Lock Status:** `curriculum_locked: true` ([CURRICULUM-MANIFEST.yaml](./CURRICULUM-MANIFEST.yaml))
 
 Use this file to resume curriculum generation in a fresh Antigravity (Gemini) or Claude Code session without re-auditing the repository or repeating Stage 0–2 research.
@@ -79,7 +79,7 @@ Use this file to resume curriculum generation in a fresh Antigravity (Gemini) or
 | [CERTIFICATION-PREP/README.md](./CERTIFICATION-PREP/README.md) | Semantic `<provider>/<cert-slug>/` convention (`anthropic/`, reserved `openai/`, `gemini/`, `github-copilot/`) | `Complete` |
 | [CERTIFICATION-PREP/BLUEPRINT-VERSION-LOG.md](./CERTIFICATION-PREP/BLUEPRINT-VERSION-LOG.md) | Exact blueprint dates, weights, and PDF SHA-256 records | `Complete` |
 | [CERTIFICATION-PREP/anthropic/official-guides/](./CERTIFICATION-PREP/anthropic/official-guides/README.md) | All 5 official Anthropic PDFs downloaded and verified locally (`CCDV-F` v1.0 & v1.1, `CCDV-P` v1.0, `CCAR-P` Nov & Dec 7) | **`archived_local`** |
-| `CERTIFICATION-PREP/anthropic/claude-certified-developer-foundations/` (`CCDV-F`) | Strictly post-Dec-7 `v1.1` (`70` items, `$125`, `17/20/8/10/12/15/8/10`; 26 files incl. `Mock-Exam-1..6`, 22 deep scenarios, 242 items w/ 4-part rationales+hints, `13/13` `unittest` passing) | **`complete`** |
+| `CERTIFICATION-PREP/anthropic/claude-certified-developer-foundations/` (`CCDV-F`) | Strictly post-Dec-7 `v1.1` (`70` items, `$125`, `17/20/8/10/12/15/8/10`; `Mock-Exam-1..6` rebalanced + `Mock-Exam-7-Full-Length.md` 70-item/120-min simulation, 24 deep scenarios `S01`–`S24`, 312 items w/ 4-part rationales+hints, `13/13` `unittest` + `7/7` Capstone tests passing) | **`complete`** |
 | `CERTIFICATION-PREP/anthropic/claude-certified-developer-professional/` (`CCDV-P`) | `v1.0` Nov 2026 (`70` items, `$175`, `17/20/12/10/12/8/11/10`; 26 files incl. `Mock-Exam-1..6`, 20 deep scenarios, 242 items w/ 4-part rationales+hints, `12/12` `unittest` passing) | **`complete`** |
 | `CERTIFICATION-PREP/anthropic/claude-certified-architect-professional/` (`CCAR-P`) | Strictly post-Dec-7 `v1.1` (`70` items, `$175`, `18/13/21/17/16/7/8`; 25 files incl. `Mock-Exam-1..6`, 21 deep scenarios, 240 items w/ 4-part rationales+hints, `12/12` `unittest` passing) | **`complete`** |
 | `CAPSTONE/Enterprise-Insurance-Claims-AI/` & `PORTFOLIO/` | Integrated Python Capstone (`P0`–`P6`) + ADRs/Reports | `not_started` (Stage 6) |
@@ -124,4 +124,4 @@ $env:NO_PROXY="127.0.0.1,localhost"; python scripts/verify-labs.py
 ```
 
 **Copy-paste prompt to resume in a new session:**
-> Read `AGENTS.md`, `SESSION-HANDOFF.md`, `CURRICULUM-MANIFEST.yaml`, and `WORKLOG.md`. All 15 core modules (`M00`–`M14`) and Stage 5/5.5 Certification Prep (`CCDV-F`, `CCDV-P`, `CCAR-P`; 6 mock exams each, 724 items with 4-part rationales/hints, `1027` links, `221/221` passing `unittest` tests) are complete. Continue with **Stage 6 — Integrated Capstone (`CAPSTONE/Enterprise-Insurance-Claims-AI/`) & Portfolio (`PORTFOLIO/`)** in Python 3.12+ (`unittest`-compatible), followed by independent reviews and `validate-links.py` / `validate-curriculum.py` / `verify-labs.py` verification.
+> Read `AGENTS.md`, `SESSION-HANDOFF.md`, `CURRICULUM-MANIFEST.yaml`, and `WORKLOG.md`. All 15 core modules (`M00`–`M14`) and Stage 5/5.5 Certification Prep (`CCDV-F`, `CCDV-P`, `CCAR-P`; 794 items with 4-part rationales/hints, `1,647` links, `221/221` passing `unittest` tests) are complete. Continue with **Stage 6 — Integrated Capstone (`CAPSTONE/Enterprise-Insurance-Claims-AI/`) & Portfolio (`PORTFOLIO/`)** in Python 3.12+ (`unittest`-compatible), followed by independent reviews and `validate-links.py` / `validate-curriculum.py` / `verify-labs.py` verification.

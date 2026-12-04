@@ -21,17 +21,7 @@ A procedural checklist (`SKILL.md`) is a paper instruction manual. A custom tool
 
 ---
 
-## 2. Key Terms Explained Simply (Focused on Real Use Cases)
-
-| Term | Plain-English Meaning | Why It Matters in Production |
-|---|---|---|
-| **`MCPServer` (`mcp>=2.0.0`)** | The modern Python `MCP` server class (`from mcp.server import MCPServer`) replacing legacy `FastMCP`. | Lets you expose tools, resources, and prompts once so any `MCP`-compatible Claude app can connect. |
-| **`stdio` vs. Streamable HTTP** | `stdio` runs a local Command-Line Interface (`CLI`) subprocess on one machine; Streamable HTTP (`streamable_http_client`) serves remote shared services over Hypertext Transfer Protocol (`HTTP`). | Pick `stdio` for local developer tools (like a local Git helper) and Streamable HTTP for shared team/cloud services. |
-| **`OAuth 2.1` + `Origin` Check** | Standard authentication (`RFC 8707`/`9207`) plus `Origin` header validation on remote Streamable HTTP `MCP` servers. | Blocks unauthorized callers, DNS rebinding, and Cross-Site Request Forgery (`CSRF`) attacks. |
-| **`isError` vs. `is_error`** | `MCP` tool results use camelCase `isError`; Messages API `tool_result` blocks use snake_case `is_error`. | Returning `isError: False` on `0` search hits tells Claude the search succeeded with an empty set instead of crashing. |
-| **Response Shaping** | Filtering a `45-KB` raw API payload down to the 3–5 fields Claude actually needs (for example, `sku_id`, `available_qty`, `warehouse_code`). | Keeps context lean, lowers token cost, and prevents irrelevant fields from distracting the model. |
-| **`tool_search` (`_regex` / `_bm25`)** | On-demand tool discovery (`tool_search_tool_regex_20251119` or `_bm25_20251119`) for catalogs with `20–45+` tools. | Avoids loading dozens of unused JSON schemas into every request's prompt-cache prefix. |
-| **`ToolAnnotations` (Untrusted)** | Advisory metadata hints on `MCP` tools (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). | Useful for User Interface (`UI`) hints, **never** a security boundary—always enforce real gates in `PreToolUse` hooks or server auth. |
+> 📖 **Core Terminology:** See [D8 Study Guide](../Domain-Study-Guides/D8-Tools-and-MCP.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
 
 ---
 

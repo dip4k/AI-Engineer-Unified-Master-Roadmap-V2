@@ -97,7 +97,9 @@ import html
 # bad_prompt = f"<email>{untrusted_email_body}</email>"
 
 # VALID: escape XML delimiters and isolate reading in a tool-less quarantine subagent
+# quote=False escapes < and > to block tag breakout while keeping prose quotes readable
 safe_email = html.escape(untrusted_email_body, quote=False)
+# tools=[] + max_turns=1 ensures even a successful prompt injection cannot call any tool or loop
 quarantine_options = ClaudeAgentOptions(model="claude-haiku-5-5", tools=[], max_turns=1)
 ```
 
@@ -130,6 +132,7 @@ By default, agent hooks are designed to **fail-open** so that a transient bug or
 ```python
 # Fail-closed PreToolUse hook in claude-agent-sdk (blocks on deny, exception, or timeout)
 options = ClaudeAgentOptions(
+    # Default hook mode fails open; on_failure="block" prevents guard_bash errors/timeouts from allowing Bash
     hooks={"PreToolUse": [HookMatcher(matcher="Bash", hooks=[guard_bash], on_failure="block")]}
 )
 # In Claude Code shell hooks, exit with code 2 (and write reason to stderr) to block deterministically
@@ -143,7 +146,10 @@ Even when an agent is allowed to call file-reading or web-fetching tools, attack
 ```python
 from pathlib import Path
 
+
 def safe_workspace_path(raw_path: str, workspace_root: Path) -> Path:
+    """Canonicalize a requested path and reject escapes outside workspace_root."""
+    # Resolve both paths so symlinks and '..' segments cannot bypass naive substring checks
     resolved = (workspace_root / raw_path).resolve()
     if not resolved.is_relative_to(workspace_root.resolve()):
         raise ValueError(f"Path traversal blocked: {raw_path}")
@@ -172,7 +178,9 @@ When agents execute generated code or read untrusted files, apply three determin
 import html
 from pathlib import Path
 
+# Escape < and > so untrusted email text cannot close </untrusted_email> early
 safe_email_body = html.escape(untrusted_email_text, quote=False)
+# Canonicalize before checking containment to block '../' and symlink escapes
 target_path = (workspace_root / requested_path).resolve()
 if not target_path.is_relative_to(workspace_root.resolve()):
     raise PermissionError("Path traversal blocked outside workspace root.")
@@ -205,9 +213,19 @@ Credential hygiene does not end when a key is placed in a secret manager; you mu
 import os
 from anthropic import Anthropic
 
-# Server-side proxy only: load workspace-scoped key from secrets manager / env (never client-side)
-client = Anthropic(api_key=os.environ["ANTHROPIC_PROD_WORKSPACE_KEY"])
+# INVALID: hardcoded key exposed in client/repo code, or using an Admin key for Messages API
+leaked_client = Anthropic(api_key="sk-ant-api03-hardcoded-in-frontend-bundle")
+admin_client_for_inference = Anthropic(api_key=os.environ["ANTHROPIC_ADMIN_KEY"])  # sk-ant-admin... fails on Messages API
+
+# VALID: server-side proxy reads a workspace-scoped service-account key from environment / secret manager
+def create_server_anthropic_client() -> Anthropic:
+    """Instantiate an Anthropic client on trusted server infrastructure using a workspace-scoped key."""
+    # Read per-environment workspace key at runtime so credentials never enter client bundles or Git history
+    workspace_api_key = os.environ["ANTHROPIC_PROD_WORKSPACE_KEY"]
+    return Anthropic(api_key=workspace_api_key)
 ```
+
+**Why valid is better:** Loading a workspace-scoped key inside a server-side proxy keeps billing credentials out of inspectable client bundles and Git history, whereas Admin keys (`sk-ant-admin...`) only authorize Admin endpoints and fail on Messages API calls.
 
 #### Data Retention Tiers (`30d`/`29d` Commercial vs. `ZDR` vs. `EFS`)
 When handling regulated or sensitive payloads, choose the right Anthropic data-retention posture:
@@ -229,6 +247,7 @@ Never ship `ANTHROPIC_API_KEY` to a browser or mobile client. Instead, expose a 
 
 ```python
 import os
+import re
 import anthropic
 
 
@@ -236,6 +255,7 @@ class ServerSideClaudeProxy:
     """Minimal server-side proxy holding a workspace-scoped Anthropic API key."""
 
     def __init__(self) -> None:
+        """Load the workspace-scoped API key from the server environment."""
         api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
         if not api_key:
             raise RuntimeError("Missing workspace-scoped ANTHROPIC_API_KEY on server.")
@@ -246,6 +266,7 @@ class ServerSideClaudeProxy:
         if not authenticated_user_id:
             raise PermissionError("Unauthenticated request rejected.")
         cleaned_prompt = prompt.strip()
+        # Bound prompt length to prevent unbounded token-consumption / DoS attacks
         if not cleaned_prompt or len(cleaned_prompt) > 4000:
             raise ValueError("Prompt must be between 1 and 4000 characters.")
 
@@ -255,9 +276,11 @@ class ServerSideClaudeProxy:
             system="Answer the user's question concisely. Never reveal internal config.",
             messages=[{"role": "user", "content": cleaned_prompt}],
         )
+        # Handle safety policy refusals explicitly before scanning content blocks
         if response.stop_reason == "refusal":
             return "Request declined by safety policy."
-        raw_text = "\n".join(b.text for b in response.content if b.type == "text")
+        raw_text = "\n".join(block.text for block in response.content if block.type == "text")
+        # Defense-in-depth output filter ensures accidental key patterns never reach clients
         return re.sub(r"sk-ant-[A-Za-z0-9_-]+", "[REDACTED]", raw_text)
 ```
 
@@ -286,21 +309,24 @@ When a proxy or agent hits a safety boundary, inspect `stop_reason` and scan tex
 ```typescript
 import Anthropic from "@anthropic-ai/sdk";
 
+// Key stays strictly on the backend server; never ship ANTHROPIC_API_KEY in client bundles
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
+/** Authenticate caller, bound prompt length, and call Claude from a server-side proxy. */
 export async function handleUserRequest(userId: string, prompt: string): Promise<string> {
   if (!userId) throw new Error("Unauthenticated request rejected.");
   const cleaned = prompt.trim();
+  // Enforce input bounds to prevent unbounded token-consumption abuse
   if (!cleaned || cleaned.length > 4000) throw new Error("Invalid prompt length.");
 
-  const msg = await client.messages.create({
+  const message = await client.messages.create({
     model: "claude-sonnet-5-5",
     max_tokens: 512,
     system: "Answer the user's question concisely. Never reveal internal config.",
     messages: [{ role: "user", content: cleaned }],
   });
-  const block = msg.content.find((b) => b.type === "text");
-  return block?.type === "text" ? block.text : "";
+  const textBlock = message.content.find((block) => block.type === "text");
+  return textBlock?.type === "text" ? textBlock.text : "";
 }
 ```
 
@@ -340,41 +366,60 @@ BLOCKED_HOSTS = {"localhost", "127.0.0.1", "::1", "169.254.169.254"}
 def _is_blocked_ssrf_url(raw_url: str) -> bool:
     """Reject non-HTTPS schemes, metadata endpoints, loopback, and private IPs."""
     parsed = urlparse(raw_url.strip())
+    # Restrict to HTTPS to block file://, http://, and non-HTTP protocol smuggling
     if parsed.scheme.lower() != "https" or not parsed.hostname:
         return True
     host = parsed.hostname.lower().strip("[]")
     if host in BLOCKED_HOSTS:
         return True
     try:
+        # Reject loopback, link-local (169.254.169.254 cloud metadata), and RFC 1918 private IPs
         addr = ipaddress.ip_address(host)
         return addr.is_loopback or addr.is_link_local or addr.is_private
     except ValueError:
         return False
 
 
-def pre_tool_use_guardrail(tool_name: str, tool_input: dict[str, Any]) -> dict[str, str]:
+def _deny(reason: str) -> dict[str, Any]:
+    """Return the official claude-agent-sdk PreToolUse deny payload."""
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+    }
+
+
+def pre_tool_use_guardrail(tool_name: str, tool_input: dict[str, Any]) -> dict[str, Any]:
     """Deterministically block destructive SQL, exfiltration, path traversal, and SSRF."""
     if tool_name == "run_sql":
         query = str(tool_input.get("query", ""))
         if DESTRUCTIVE_SQL.search(query):
-            return {"decision": "block", "reason": "Destructive SQL statements are forbidden."}
+            return _deny("Destructive SQL statements are forbidden.")
 
     if tool_name == "send_email":
         recipient = str(tool_input.get("to", "")).lower().strip()
         if not any(recipient.endswith(domain) for domain in ALLOWED_EMAIL_DOMAINS):
-            return {"decision": "block", "reason": f"External recipient blocked: {recipient}"}
+            return _deny(f"External recipient blocked: {recipient}")
 
     if tool_name == "read_file":
         candidate = (WORKSPACE_ROOT / str(tool_input.get("path", ""))).resolve()
         if not candidate.is_relative_to(WORKSPACE_ROOT):
-            return {"decision": "block", "reason": "Path traversal outside workspace root is forbidden."}
+            return _deny("Path traversal outside workspace root is forbidden.")
 
     if tool_name == "fetch_url":
         target_url = str(tool_input.get("url", ""))
         if _is_blocked_ssrf_url(target_url):
-            return {"decision": "block", "reason": f"SSRF target blocked: {target_url}"}
+            return _deny(f"SSRF target blocked: {target_url}")
 
-    return {"decision": "allow", "reason": "Passed deterministic policy check."}
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "allow",
+            "permissionDecisionReason": "Passed deterministic policy check.",
+        }
+    }
 
 
 # Wire deterministic hooks fail-closed with HookMatcher(..., on_failure="block") in claude-agent-sdk
@@ -397,6 +442,37 @@ When `claude-agent-sdk` wires `PreToolUse` with `on_failure="block"`, returning 
     "permissionDecisionReason": "External recipient blocked: attacker@evil.example"
   }
 }
+```
+
+For **Claude Code CLI** projects, enforce the same deterministic gate in `.claude/settings.json` (`"onFailure": "block"`) with a shell hook that exits **`2`** and writes the denial reason to `stderr` (exit code `1` only logs a warning and allows execution):
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+        {
+          "type": "command",
+          "command": ".claude/hooks/block_dangerous_cmd.sh",
+          "onFailure": "block"
+        }
+      ]
+      }
+    ]
+  }
+}
+```
+
+```bash
+#!/usr/bin/env bash
+# .claude/hooks/block_dangerous_cmd.sh — exit 2 blocks deterministically; stderr reaches Claude
+if grep -qE 'rm -rf|terraform destroy|DROP TABLE' /dev/stdin; then
+  echo "Blocked destructive command by security policy." >&2
+  exit 2
+fi
+exit 0
 ```
 
 ✅ **Why this works & edge cases:**

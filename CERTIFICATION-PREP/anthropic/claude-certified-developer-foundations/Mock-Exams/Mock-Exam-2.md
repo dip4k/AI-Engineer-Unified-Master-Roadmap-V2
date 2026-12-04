@@ -168,11 +168,11 @@
 - C. `claude-sonnet-4-6` requires XML `<json>` output tags instead of raw JSON braces.
 - D. Unescaped `{` characters are rejected in `messages` unless `strict: true` is set.
 
-**M26 (D6).** In Python `anthropic>=2.14.0`, which call validates a non-streaming response directly into a Pydantic model `OrderExtract`?
-- A. `client.messages.parse(..., output_format=OrderExtract)` reading `.parsed_output`.
-- B. `client.messages.create(..., prefill=OrderExtract)` reading `.content[0].text`.
-- C. `client.messages.create(..., citations=OrderExtract)` reading `.parsed_output`.
-- D. `client.messages.stream(..., tool_choice={"type": "any"})` reading `.content`.
+**M26 (D6).** A compliance QA assistant must answer questions strictly from 35 KB of supplied policy PDFs (~10,000 tokens), cite exact source clauses, and return `"not found"` when a policy is silent. Which approach best satisfies all three requirements?
+- A. Supply the cached policy documents in context with `citations={"enabled": True}` and instruct Claude to return `"not found"` when unsupported.
+- B. Raise `output_config={"effort": "max"}` and ask Claude to answer from its pretraining knowledge whenever the PDFs are silent.
+- C. Combine `citations={"enabled": True}` and `output_config={"format": ...}` in a single `messages.create()` call.
+- D. Build a full vector-database Hybrid RAG pipeline so 10,000 tokens are chunked into 200-token fragments.
 
 **M27 (D6).** A customer-support prompt places 3,000 tokens of few-shot examples in the `user` message after the customer's question, and users occasionally override the formatting rules via clever phrasing in their question. What prompt revision fixes both consistency and boundary clarity?
 - A. Remove all few-shot examples and rely on `output_config={"effort": "high"}`.
@@ -210,11 +210,11 @@
 - C. Raise an unhandled Python exception so `ClaudeSDKClient` aborts the turn.
 - D. Return the top 5 closest low-similarity documents so the list is non-empty.
 
-**M33 (D8).** What is the difference between `isError` and `is_error` in Anthropic tool-use integrations?
-- A. `isError` is used in `CLAUDE.md` rules, while `is_error` is used in `settings.json`.
-- B. They are interchangeable aliases accepted identically by `anthropic>=2.14.0`.
-- C. MCP responses use `isError`; Messages API `tool_result` blocks use `is_error`.
-- D. `isError` applies only to `claude-haiku-5-5`, while `is_error` applies to `5.x` Opus.
+**M33 (D8).** A team exposes an internal billing `MCPServer` (`mcp>=2.3.0`) over Streamable HTTP (`streamable_http_client`) for multiple web-backed Claude services. Which security and transport setup is required?
+- A. Use `stdio` transport over public HTTPS and import `FastMCP` from `mcp.server.fastmcp`.
+- B. Disable authentication because `Origin` headers are encrypted automatically by `streamablehttp_client`.
+- C. Enforce OAuth 2.1 (`RFC 8707`/`9207`) and validate the HTTP `Origin` header to block DNS rebinding.
+- D. Rely on client-side `CLAUDE.md` rules to prevent unauthorized callers from reaching the MCP endpoint.
 
 **M34 (D8).** You are defining an `update_order_status` tool with `strict: true` in the Messages API. Which schema pattern is required for `strict: true` to be accepted without HTTP `400`?
 - A. Set `"additionalProperties": false`, list `required`, and drop `minLength`/`maximum`.
@@ -248,7 +248,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **B:** Passing the `managed-agents-2026-04-01` header on `AnthropicVertex()` does not enable Managed Agents on Vertex AI.
     - **C:** `FastMCP` is a legacy `mcp 1.x` server library and does not unlock Managed Agents inside Cloud Run.
     - **D:** `claude-haiku-4-5` is a model tier, not a Vertex AI Managed Agents runtime.
-  - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents only on the **1P Anthropic API** or **Amazon Bedrock (Public Preview via AgentCore)**; pick a self-hosted harness (`claude-agent-sdk` or `langgraph`) whenever **Vertex AI** or **Microsoft Foundry** is required.
+  - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents only on the **1P Anthropic API** or **Amazon Bedrock (Public Preview via AgentCore)**; pick a self-hosted harness (`claude-agent-sdk` or custom Python loop) whenever **Vertex AI** or **Microsoft Foundry** is required.
 
 - **M03: D** — **Domain 1 · Agents and Workflows (`tool_choice` with Thinking)**
   - ✅ **Why Correct:** The Messages API returns HTTP `400` when `tool_choice` `"any"` or `"tool"` is combined with extended or adaptive thinking, because only `"auto"` and `"none"` are supported with thinking enabled.
@@ -431,13 +431,13 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **D:** Curly braces `{` are allowed in message content; it is the trailing `assistant` role turn that triggers HTTP `400`.
   - 💡 **When to Pick Which (Exam Hint):** Remove all trailing `{"role": "assistant", ...}` prefill messages when upgrading to `4.6+` or `5.x`, and switch to `output_config.format` or `.parse()`.
 
-- **M26: A** — **Domain 6 · Prompt and Context Engineering (SDK `.parse()` Structured Output)**
-  - ✅ **Why Correct:** In Python `anthropic>=2.14.0`, `client.messages.parse(..., output_format=OrderExtract)` enforces the schema and returns the validated Pydantic instance at `response.parsed_output`.
+- **M26: A** — **Domain 6 · Prompt and Context Engineering (Grounding, Citations & `"not found"` Abstention)**
+  - ✅ **Why Correct:** For a small static corpus (~10,000 tokens, well below the `<= 80,000`-token threshold), supplying the cached documents directly in context with `citations={"enabled": True}` and an explicit `"not found"` abstention rule maximizes recall and source grounding.
   - ❌ **Why Other Options Are Incorrect:**
-    - **B:** `prefill` is not a valid `messages.create()` parameter and assistant prefill returns `400` on `4.6+`/`5.x`.
-    - **C:** `citations` expects `{"enabled": True}`, not a Pydantic model class.
-    - **D:** `tool_choice="any"` forces tool invocation rather than validating a response directly into `OrderExtract`.
-  - 💡 **When to Pick Which (Exam Hint):** Use `client.messages.parse(..., output_format=Model)` for non-streaming Pydantic validation and `client.messages.stream(..., output_format=Model)` for streaming validation.
+    - **B:** Answering from pretraining knowledge when documents are silent causes ungrounded hallucinations.
+    - **C:** Enabling `citations` and `output_config.format` in a single `messages.create()` call returns HTTP `400`; use a two-step pipeline if strict JSON is also required.
+    - **D:** Chunking a tiny 10,000-token corpus into a vector database adds unnecessary retrieval complexity and can drop cross-clause context.
+  - 💡 **When to Pick Which (Exam Hint):** Use cached full-context + `citations={"enabled": True}` + explicit `"not found"` abstention for small static corpora (`<= 80K` tokens); switch to Hybrid RAG only when corpus size or freshness demands retrieval.
 
 - **M27: C** — **Domain 6 · Prompt and Context Engineering (System Placement & Input Sanitization)**
   - ✅ **Why Correct:** Moving instructions and few-shot examples into the `system` prompt, wrapping untrusted customer text in XML tags (`<customer_query>`), and enforcing the output shape via `output_config.format` fixes both consistency and prompt-boundary clarity.
@@ -486,13 +486,13 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
     - **D:** Returning low-similarity unrelated documents pollutes context and induces hallucinations.
   - 💡 **When to Pick Which (Exam Hint):** Return `isError: false` for valid empty search results; reserve `isError: true` (MCP) / `is_error: true` (API) for genuine execution failures or invalid parameters.
 
-- **M33: C** — **Domain 8 · Tools and MCP (`isError` vs. `is_error` Naming)**
-  - ✅ **Why Correct:** MCP tool-call responses use camelCase `isError` in the MCP protocol payload, whereas the Anthropic Messages API `tool_result` content block uses snake_case `is_error`.
+- **M33: C** — **Domain 8 · Tools and MCP (MCP Server Streamable HTTP Auth & `Origin` Security)**
+  - ✅ **Why Correct:** Remote Streamable HTTP `MCPServer` deployments (`mcp>=2.0.0`, `streamable_http_client`) must enforce OAuth 2.1 (`RFC 8707` resource indicators / `RFC 9207`) and validate the HTTP `Origin` header to defend against DNS rebinding and CSRF attacks.
   - ❌ **Why Other Options Are Incorrect:**
-    - **A:** Neither `isError` nor `is_error` is a `CLAUDE.md` or `settings.json` configuration key.
-    - **B:** They are distinct protocol field names across MCP vs. the Messages API, not interchangeable aliases in `anthropic>=2.14.0`.
-    - **D:** `isError` is part of the MCP specification across all models, not specific to `claude-haiku-5-5`.
-  - 💡 **When to Pick Which (Exam Hint):** Remember the boundary: camelCase `isError` on the MCP wire protocol, snake_case `is_error` in Messages API `tool_result` blocks.
+    - **A:** `FastMCP` and `streamablehttp_client` are legacy `mcp 1.x` names, and `stdio` is for local subprocesses rather than remote multi-service HTTP servers.
+    - **B:** Authentication must never be disabled, and `Origin` headers are not automatically validated without server-side checks.
+    - **D:** `CLAUDE.md` is advisory model context, not a network authentication or authorization boundary.
+  - 💡 **When to Pick Which (Exam Hint):** Use `stdio` only for local single-machine subprocesses; for remote shared `MCPServer` endpoints, use `streamable_http_client` with OAuth 2.1 and strict `Origin` header validation.
 
 - **M34: A** — **Domain 8 · Tools and MCP (`strict: true` Tool Schema Rules)**
   - ✅ **Why Correct:** `strict: true` requires `"additionalProperties": false` on object schemas, all required properties listed explicitly, and omitting unsupported JSON Schema keywords such as `minLength` or `maximum`.
