@@ -1,28 +1,43 @@
 # 💻 Deep-Dive Scenario: Claude Code, SDLC Config & Team Extensions (`CCDV-F v1.1`)
 
-> 🔗 **Cross-Domain Synthesis:** Covers **Domain 2 (`D2.3`: Configuration & SDLC)** and **Domain 3 (`D3.1`–`D3.2`: Claude Code Operation & Customization)**—pairing `CLAUDE.md` / `settings.json` precedence with Skills, Rules, Plugins, Hooks, and headless CI.
+> 🔗 **Cross-Domain Synthesis:** Covers **Domain 2 (`D2.3`: Configuration & Software Development Lifecycle (`SDLC`))** and **Domain 3 (`D3.1`–`D3.2`: Claude Code Operation & Customization)**—pairing `CLAUDE.md` / `settings.json` precedence with Rules, Skills, Plugins, Hooks, and headless Continuous Integration (`CI`) examples.
 
 ---
 
 ## 1. The Big Picture (In Plain English)
 
-Teams using Claude Code across laptops and CI pipelines constantly trip over two questions: **which config file wins when settings conflict**, and **which extension mechanism (`CLAUDE.md`, `.claude/rules/`, `SKILL.md`, Hook, Subagent, or Plugin) fits the workflow**. On `CCDV-F v1.1`, Domain 3 (`8%`) and `D2.3` test exact precedence order and mechanism fit.
+Teams using Claude Code across developer laptops and `CI` pipelines constantly trip over two practical questions: **which configuration file wins when settings conflict**, and **which extension mechanism (`CLAUDE.md`, `.claude/rules/`, `SKILL.md`, Hook, Subagent, or Plugin) fits the job**. On `CCDV-F v1.1`, Domain 3 (`8%`) and `D2.3` test the exact precedence order, command-line flags, and mechanism boundaries.
 
-**Everyday Analogy — Company Policy vs. Sticky Note on Your Monitor:**
-Enterprise Managed Policy (`settings.json`) is the company's legal compliance lock—nobody's local repo config can override it. A project `.claude/rules/*.md` file with `paths:` is a lab-door sign that only applies when you walk into the chemistry room (`src/payments/**`), whereas a `SKILL.md` is a laminated step-by-step recipe card you pull out only when needed.
+**Everyday Analogy — Company Legal Policy vs. A Sticky Note on Your Monitor:**
+Enterprise Managed Policy (`settings.json`) is the company's legal compliance lock—no developer's local repository configuration can override it. A `.claude/rules/*.md` file with `paths:` frontmatter is a lab-door sign that only applies when you walk into the chemistry room (`src/payments/**`), whereas a `SKILL.md` is a laminated step-by-step recipe card you pull out only when you need to run that specific workflow.
 
 - **Domains Tested (`CCDV-F v1.1`):**
-  - **Domain 2 (`20%`):** `D2.3` (SDLC config: `CLAUDE.md`, `settings.json`, model pinning, prompt versioning, CI)
+  - **Domain 2 (`20%`):** `D2.3` (`SDLC` configuration: `CLAUDE.md`, `settings.json`, model pinning, prompt versioning, `CI`)
   - **Domain 3 (`8%`):** `D3.1` (Precedence, permission modes, `--allowedTools` vs. `--tools`, `/compact` vs. `/clear`, headless `-p`), `D3.2` (Skill, Plugin, Rules, Hook, Subagent, Slash Command)
 
 ### Top 3 `CCDV-F v1.1` Mistakes to Watch Out For
-1. **Putting security blocks in `CLAUDE.md` instead of `settings.json` / Hooks:** `CLAUDE.md` is prompt guidance; **Enterprise Managed `settings.json`** (`deny > ask > allow`) and **`PreToolUse` hooks (exit code `2`)** are deterministic enforcement.
-2. **Confusing `--allowedTools` with `--tools` in headless CI:** `--allowedTools` pre-approves tools without prompts (other tools still exist if permitted); `--tools` restricts the **entire set of tools available** to the session.
-3. **Loading huge playbooks into `CLAUDE.md`:** Bloats every single turn's context. Move path-specific rules to `.claude/rules/*.md` (`paths:`) and on-demand workflows to `SKILL.md` (with `context: fork` when isolation is needed).
+1. **Putting security blocks in `CLAUDE.md` instead of `settings.json` or Hooks:** `CLAUDE.md` is probabilistic prompt guidance that the model can overlook; **Enterprise Managed `settings.json`** (`deny > ask > allow`) and **`PreToolUse` hooks (exit code `2`)** are deterministic enforcement.
+2. **Confusing `--allowedTools` with `--tools` in headless `CI`:** `--allowedTools` pre-approves tools without prompting (other tools still exist if permitted); `--tools` restricts the **entire set of built-in tools** exposed to the session.
+3. **Loading huge playbooks into root `CLAUDE.md`:** Dumping every team checklist into `CLAUDE.md` bloats every turn's context. Move path-specific standards to `.claude/rules/*.md` (`paths:`) and on-demand workflows to `SKILL.md` (with `context: fork` when isolation is needed).
 
 ---
 
-## 2. Precedence & Extension Selection
+## 2. Key Terms Explained Simply (Focused on Real Use Cases)
+
+| Term | Plain-English Meaning | Why It Matters in Production |
+|---|---|---|
+| **`settings.json` Precedence** | The strict hierarchy deciding which settings file wins: `Enterprise Managed > CLI flags > Local (.claude/settings.local.json) > Project (.claude/settings.json) > User (~/.claude/settings.json)`. | Guarantees that organization-wide security rules (`deny`) can never be weakened by a developer's personal config. |
+| **`deny > ask > allow`** | The evaluation order inside permission rules: any matching `deny` rule overrides `ask` and `allow`. | Prevents an overly broad `allow` rule from accidentally permitting a dangerous command like `git push --force`. |
+| **`CLAUDE.md` Hierarchy** | Always-loaded project instructions (`Enterprise > ./CLAUDE.md > ./CLAUDE.local.md > ~/.claude/CLAUDE.md`), plus subdirectory `CLAUDE.md` files loaded on demand. | Keeps shared repo conventions in Git while letting individuals keep personal preferences in gitignored `CLAUDE.local.md`. |
+| **`.claude/rules/*.md` (`paths:`)** | Modular Markdown rules scoped to specific file globs using `paths:` YAML frontmatter. | Ensures payment rules only load when editing `src/payments/**`, saving tokens during unrelated frontend edits. |
+| **`SKILL.md` (`context: fork`)** | An on-demand, reusable workflow recipe. Setting `context: fork` runs it in an isolated subagent context. | Keeps noisy multi-file code reviews from polluting the main coding session's context window. |
+| **Plugin (`.claude-plugin/plugin.json`)** | A versioned bundle packaging Skills, Hooks, Slash Commands, Subagents, and `.mcp.json` into one installable unit. | Lets platform teams distribute and upgrade standardized workflows across 10+ repositories cleanly. |
+| **Headless Mode (`claude -p`)** | Non-interactive Command-Line Interface (`CLI`) execution designed for `CI` pipelines and automation scripts. | Enables automated pull-request security audits with `--permission-mode dontAsk` and `--output-format json`. |
+| **`--tools` vs. `--allowedTools`** | `--tools` limits which tools exist in the session; `--allowedTools` auto-approves listed tools without prompting. | In read-only `CI`, pass `--tools "Read,Grep,Glob"` so write/shell tools are completely removed from the model's schema. |
+
+---
+
+## 3. How the System Works (Extension Selection Flow)
 
 ```mermaid
 ---
@@ -44,54 +59,119 @@ flowchart TD
     Share -->|"Yes"| Plugin["Versioned Plugin\n(.claude-plugin/plugin.json)"]
 ```
 
----
-
-## 3. Core Design Rules (`D2.3`, `D3.1`, `D3.2`)
-
-1. **Know exact `settings.json` precedence (highest to lowest):**
-   `Enterprise Managed Policy` → `CLI flags` → `Local project (.claude/settings.local.json)` → `Shared project (.claude/settings.json)` → `User (~/.claude/settings.json)`. Within permission rules, **`deny` always beats `ask`, which beats `allow`**.
-2. **Know `CLAUDE.md` hierarchy & size discipline:**
-   Enterprise/organization policy → Project root `./CLAUDE.md` (shared in Git) → `./CLAUDE.local.md` (gitignored personal overrides) → User `~/.claude/CLAUDE.md` → subdirectory `CLAUDE.md` (loaded on demand when reading files in that directory).
-3. **Use `.claude/rules/*.md` with `paths:` for scoped standards:**
-   ```markdown
-   ---
-   paths:
-     - "src/api/**/*.py"
-   ---
-   All API handlers must validate Pydantic models and return RFC 7807 errors.
-   ```
-4. **Package team workflows as a Plugin (`.claude-plugin/plugin.json`):**
-   When 10 squads need the same `SKILL.md` (with `context: fork` when noisy exploration should stay isolated), slash commands, hooks, and `.mcp.json`, bundle them into a versioned **Plugin** rather than copy-pasting files into every repo:
-   ```yaml
-   # .claude/skills/pr-review/SKILL.md frontmatter
-   ---
-   name: pr-review
-   description: Run structured security and test review on changed files.
-   context: fork
-   ---
-   ```
-5. **Pin model versions & run headless CI & session commands safely (`D2.3`, `D3.1`):**
-   In CI, pin an explicit dated model ID (never a floating alias) so silent model updates don't break regression gates, and use explicit session flags for resuming, forking, or isolating worktrees:
-   ```bash
-   # Headless CI audit with tool restriction and strict JSON schema
-   claude -p "Review diff for auth regressions" --model claude-sonnet-5-5 \
-     --tools "Read,Grep,Glob" --allowedTools "Read,Grep,Glob" --permission-mode dontAsk \
-     --output-format json --json-schema '{"type":"object","properties":{"issues":{"type":"array"}}}'
-
-   # Session management scenarios:
-   claude -c                                    # Continue most recent session in current directory
-   claude -r [id|name|path]                     # Resume via picker (no arg), session ID, /rename name, or .jsonl path (--from-pr for PRs)
-   claude -r "auth-refactor" --fork-session     # Branch resumed session into a new ID without mutating baseline
-   claude -w feature-oauth                      # Launch isolated Git worktree for parallel work
-   ```
-   ```json
-   // Sample headless JSON output (--output-format json): check is_error & subtype before passing CI
-   {"type": "result", "subtype": "success", "is_error": false, "num_turns": 2, "session_id": "sess_01J9", "result": "{\"issues\": []}"}
-   ```
+### Step-by-Step Walkthrough of Choosing the Right Mechanism
+1. **Ask if it is a hard security or compliance gate:** If the answer is yes (for example, *"never allow `git push`"* or *"block `.env` reads"*), use **Enterprise Managed `settings.json`** (`deny`) or a **`PreToolUse` hook** returning exit code `2`.
+2. **Ask if it only applies to specific directories or file types:** If yes (for example, *"API handlers in `src/api/**/*.py` must use Pydantic"*), place it in **`.claude/rules/*.md`** with `paths:`.
+3. **Ask if it is an on-demand workflow:** If it is a multi-step checklist (such as a pull-request security review), put it in **`SKILL.md`**, and add `context: fork` if it reads many files.
+4. **Ask if it must be shared across many teams:** Bundle Skills, Hooks, and Commands into a **Plugin** (`.claude-plugin/plugin.json`) so teams get versioned updates.
 
 ---
 
-## 4. Practice Questions (Try Before Peeking!)
+## 4. Usage Flow 1: Scoping Rules, Skills & Hooks in a Repository (`D3.2`)
+
+**Use Case:** A payments engineering team wants: (1) an API coding standard that only loads for `src/api/**/*.py`, (2) an isolated PR-review Skill, and (3) a deterministic `PreToolUse` hook that blocks edits to `.env` files.
+
+### Step 1: Path-Scoped Rule (`.claude/rules/api-handlers.md`)
+```markdown
+---
+paths:
+  - "src/api/**/*.py"
+---
+All API handlers must validate inputs with Pydantic v2 models and return RFC 7807 Problem Details errors.
+```
+
+### Step 2: Isolated On-Demand Skill (`.claude/skills/pr-review/SKILL.md`)
+```yaml
+---
+name: pr-review
+description: Run a structured security and test-coverage review on changed files.
+context: fork
+---
+1. Run `git diff --name-only origin/main...HEAD` to list changed files.
+2. Check for missing input validation, hardcoded secrets, and untested edge cases.
+3. Return a concise bulleted report grouped by severity (Blocker, Major, Minor).
+```
+
+### Step 3: Deterministic `PreToolUse` Hook (`.claude/hooks/block_env_edits.py`)
+In Claude Code hooks, **exit code `2`** blocks the tool call and sends `stderr` back to Claude as a clear explanation:
+
+```python
+import json
+import sys
+
+payload = json.load(sys.stdin)
+tool_input = payload.get("tool_input", {})
+file_path = str(tool_input.get("file_path", ""))
+
+if file_path.endswith(".env") or "/.env." in file_path:
+    print("Blocked: Editing .env files is forbidden by security policy.", file=sys.stderr)
+    sys.exit(2)
+
+sys.exit(0)
+```
+
+---
+
+## 5. Usage Flow 2: Headless `CI` Audits, Model Pinning & Sessions (`D2.3`, `D3.1`)
+
+**Use Case:** Run an automated, read-only pull-request security audit in `CI` with strict JavaScript Object Notation (`JSON`) output, pinned model version, and zero interactive prompts—plus manage local developer sessions cleanly.
+
+### Step-by-Step `CLI` & `CI` Commands
+
+```bash
+# 1. Headless CI audit: pin exact model ID, restrict toolset, forbid prompts, enforce JSON schema
+claude -p "Review the git diff for authentication regressions" \
+  --model claude-sonnet-5-5 \
+  --tools "Read,Grep,Glob" \
+  --allowedTools "Read,Grep,Glob" \
+  --permission-mode dontAsk \
+  --output-format json \
+  --json-schema '{"type":"object","properties":{"issues":{"type":"array"}},"required":["issues"]}'
+
+# 2. Local developer session lifecycle commands:
+claude -c                                    # Continue the most recent session in this directory
+claude -r "auth-refactor"                    # Resume a named session by ID, /rename label, or .jsonl path
+claude -r "auth-refactor" --fork-session     # Branch into a new session ID without mutating the original
+claude -w feature-oauth                      # Launch an isolated Git worktree for parallel feature work
+```
+
+**Sample headless `JSON` output (`--output-format json`):**
+Always verify `is_error` is `false` and `subtype == "success"` before letting your `CI` job pass:
+
+```json
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "num_turns": 2,
+  "session_id": "sess_01J9...",
+  "result": "{\"issues\": []}"
+}
+```
+
+---
+
+## 6. Decision Tree: Spotting the Exam Trap Fast
+
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    Q{"What config or SDLC\nissue appears in stem?"} -->|"Security ban placed in\nCLAUDE.md or User config"| S1["D3.1: Move to Enterprise\nManaged settings.json (deny)\nor PreToolUse hook (exit 2)"]
+    Q -->|"CI passes --allowedTools\nonly, expects tool removal"| S2["D3.1: Use --tools to\nrestrict available toolset;\ndontAsk for unattended CI"]
+    Q -->|"500-line playbook bloats\nroot CLAUDE.md"| S3["D3.2: Split into .claude/rules\n(paths:) and SKILL.md\n(context: fork)"]
+    Q -->|"10 squads copy-pasting\nhooks, skills, commands"| S4["D3.2: Package as a versioned\nClaude Code Plugin"]
+    Q -->|"CI fails after floating\nmodel alias updates"| S5["D2.3: Pin explicit model ID\nin CI and evals"]
+```
+
+---
+
+## 7. Practice Questions (Try Before Peeking!)
 
 ### Q1. Enforcing a Repo-Wide `git push` Block Across All Developer Laptops
 Security requires that `git push` be blocked on every developer's laptop regardless of what a local repository's `.claude/settings.json` or `CLAUDE.md` says. Where must the rule live?
@@ -104,7 +184,7 @@ Security requires that `git push` be blocked on every developer's laptop regardl
 <details>
 <summary>Show Answer & Explanation</summary>
 
-- **Domain & Main Topic:** `D3.1` & `D2.3` (Claude Code Precedence & SDLC Config)
+- **Domain & Main Topic:** `D3.1` & `D2.3` (Claude Code Precedence & `SDLC` Config)
 - **Why Correct (`C`):** Enterprise Managed Policy sits at the top of the `settings.json` precedence hierarchy and cannot be overridden by project or user settings (`deny > ask > allow`).
 - **Why Other Options Are Incorrect:**
   - **A is wrong:** `CLAUDE.md` is probabilistic prompt guidance, not a hard block.
@@ -122,27 +202,50 @@ Ten engineering squads want to adopt a standardized PR review workflow consistin
 - **A)** Copy-paste all instructions into every repo's `CLAUDE.md`.
 - **B)** Package the hook, slash commands, and Skill into a versioned **Claude Code Plugin** (`.claude-plugin/plugin.json`).
 - **C)** Put the checklist inside `.claude/settings.local.json`.
-- **D)** Build a custom `MCPServer` just to serve markdown text.
+- **D)** Build a custom `MCPServer` just to serve Markdown text.
 
 <details>
 <summary>Show Answer & Explanation</summary>
 
 - **Domain & Main Topic:** `D3.2` (Claude Code Customization and Extension)
-- **Why Correct (`B`):** Plugins bundle Skills, slash commands, hooks, subagents, and MCP configs into a single installable, versioned unit across teams.
+- **Why Correct (`B`):** Plugins bundle Skills, slash commands, hooks, subagents, and Model Context Protocol (`MCP`) configs into a single installable, versioned unit across teams.
 - **Why Other Options Are Incorrect:**
   - **A is wrong:** Copy-pasting bloats `CLAUDE.md` and has no versioned upgrade path.
   - **C is wrong:** `settings.local.json` is gitignored and for personal overrides, not team distribution.
-  - **D is wrong:** MCP servers are for live external I/O, not packaging Claude Code extensions.
+  - **D is wrong:** `MCP` servers are for live external input/output (`I/O`), not packaging Claude Code extensions.
 - **When to Pick Which (Exam Hint):** Package a reusable bundle of Skills, Hooks, and Commands across teams as a **Plugin**.
 
 </details>
 
 ---
 
-## 5. Self-Check & Exam-Day Memory Hook
+### Q3. Restricting Tools in Unattended `CI` Audits
+A `CI` pipeline runs `claude -p "..." --allowedTools "Read,Grep"` assuming `Bash` and `Write` are removed from the session. During a run, the agent still attempts to call `Bash` and hangs waiting for approval. What two flags fix this?
+
+- **A)** Add `--tools "Read,Grep"` to restrict available tools and `--permission-mode dontAsk` for unattended `CI`.
+- **B)** Remove `--allowedTools` and move the restriction into `CLAUDE.local.md`.
+- **C)** Pass `--fork-session` so `Bash` runs in a different branch.
+- **D)** Set `temperature=0.0` so Claude only calls `Read`.
+
+<details>
+<summary>Show Answer & Explanation</summary>
+
+- **Domain & Main Topic:** `D3.1` & `D2.3` (Headless `CI` & Tool Restriction)
+- **Why Correct (`A`):** `--tools` restricts which built-in tools exist in the session, while `--permission-mode dontAsk` ensures unattended `CI` never hangs on an interactive permission prompt.
+- **Why Other Options Are Incorrect:**
+  - **B is wrong:** `CLAUDE.local.md` is gitignored and only prompt guidance.
+  - **C is wrong:** `--fork-session` branches conversation history, not tool permissions.
+  - **D is wrong:** `temperature=0.0` is invalid on `4.7+`/`5.x` and does not remove tools.
+- **When to Pick Which (Exam Hint):** Pair **`--tools`** (toolset restriction) with **`--permission-mode dontAsk`** for safe, unattended headless `CI`.
+
+</details>
+
+---
+
+## 8. Self-Check & Exam-Day Memory Hook
 
 - [ ] I know `settings.json` precedence (`Managed > CLI > Local > Project > User`) and `deny > ask > allow`.
 - [ ] I know when to pick `CLAUDE.md` vs. `.claude/rules/*.md` (`paths:`) vs. `SKILL.md` (`context: fork`) vs. Hook (`exit 2`) vs. Plugin.
-- [ ] I know `--allowedTools` (auto-approve) vs. `--tools` (restrict available toolset) and why CI pins exact model IDs.
+- [ ] I know `--allowedTools` (auto-approve) vs. `--tools` (restrict available toolset) and why `CI` pins exact model IDs and uses `--permission-mode dontAsk`.
 
-**Exam-Day Memory Hook:** *"Enterprise Managed Policy overrides Local, which overrides User, and `deny` always overrides `allow`; use Rules for `paths:` filtering, Skills for reusable recipes, Hooks (`exit 2`) for deterministic gates, and Plugins to share bundles across teams."*
+**Exam-Day Memory Hook:** *"Enterprise Managed Policy overrides Local, which overrides User, and `deny` always overrides `allow`; use Rules for `paths:` filtering, Skills (`context: fork`) for reusable recipes, Hooks (`exit 2`) for deterministic gates, `--tools` + `dontAsk` in `CI`, and Plugins to share bundles across teams."*
