@@ -17,19 +17,19 @@ Every `CCAR-P` scenario question has **one binding constraint** and **two or thr
 
 | Domain (Weight) | Question Prompt | Instant Architect Answer |
 |---|---|---|
-| **D1 (18%)** | Cloud-boundary residency vs. day-one features & Managed Agents? | Residency is binding -> **Bedrock / Vertex / Foundry**; accept feature lag + self-hosted `Agent SDK` / loop. |
-| **D1 (18%)** | Microsoft Foundry returns `400` on which features? | `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API` (plus no Managed Agents). |
-| **D2 (13%)** | Prompt cache hit rate is `0%` despite `cache_control`? | Dynamic tokens appeared *before* static tokens, or prefix is below the model floor (`512`/`1,024`/`2,048`/`4,096`). |
-| **D2 (13%)** | `4.7+`/`5.x` returns `400` on `budget_tokens` or prefill? | Use `thinking={"type": "adaptive"}` + `output_config={"effort": ...}` and `output_config={"format": ...}`. |
+| **D1 (18%)** | Cloud-boundary residency vs. day-one features & Managed Agents? | Cloud residency is the binding constraint, so choose **Amazon Bedrock, Google Vertex AI, or Microsoft Foundry**, and accept marketplace feature lag alongside a self-hosted `Agent SDK` or custom loop. |
+| **D1 (18%)** | Microsoft Foundry returns `400` on which features? | Microsoft Foundry returns `400` on `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API`, and it does not support `Claude Managed Agents`. |
+| **D2 (13%)** | Prompt cache hit rate is `0%` despite `cache_control`? | Dynamic tokens appeared *before* static tokens, or the prefix is below the model floor (`512`, `1,024`, `2,048`, or `4,096` tokens). |
+| **D2 (13%)** | `4.7+`/`5.x` returns `400` on `budget_tokens` or prefill? | Use `thinking={"type": "adaptive"}` with `output_config={"effort": ...}` for reasoning, and use `output_config={"format": ...}` for structured outputs. |
 | **D3 (21%)** | Client retries after timeout cause duplicate payments? | Attach deterministic **idempotency keys** on the side-effecting tool endpoint. |
-| **D3 (21%)** | `4M` docs, `< 2 s` SLA, daily updates? | **Pre-Built Hybrid RAG + Contextual Retrieval** + abstention fallback. |
-| **D3 (21%)** | `65` tools bloating every turn's input tokens? | **Progressive Discovery** + least-privilege tool scoping per subagent. |
-| **D4 (17%)** | Pairwise LLM-as-judge disagrees with human SMEs? | Randomize A/B order (**position**), use length-neutral rubric (**verbosity**), pin & calibrate (**drift** / **self-preference**). |
-| **D4 (17%)** | Comparing Config A vs. Config B reliably within budget? | Paired multi-trial runs (`pass@k` / variance-aware trials per case), not 1 trial per case. |
-| **D5 (16%)** | 6-step workflow with 1 irreversible billing step is too slow? | Pre-execution HITL gate **only** on the billing step; deterministic constraint on email; audit log on reversible edit. |
-| **D5 (16%)** | Indirect prompt injection from RAG docs / MCP responses? | Delimit untrusted data + least-privilege tools + deterministic parameter validation + output sanitization. |
-| **D6 (7%)** | Draft SLA promises "100% accuracy at 300 ms" or ADR hides risk? | Flag unsupportable commitment; revise `ADR` to state binding constraints, trade-offs, and residual risk explicitly. |
-| **D7 (8%)** | Rolling out Claude Code org-wide + unattended CI? | **Versioned plugin + marketplace** for workflows; **managed settings** for security; **`dontAsk`** (not `bypassPermissions`) in CI + human PR ownership. |
+| **D3 (21%)** | `4M` docs, `< 2 s` SLA, daily updates? | Use **Pre-Built Hybrid RAG with Contextual Retrieval** and an explicit abstention fallback. |
+| **D3 (21%)** | `65` tools bloating every turn's input tokens? | Apply **Progressive Discovery** and least-privilege tool scoping per subagent. |
+| **D4 (17%)** | Pairwise LLM-as-judge disagrees with human SMEs? | Randomize A/B order for position bias, use length-neutral rubrics for verbosity bias, and pin and calibrate the judge for drift and self-preference. |
+| **D4 (17%)** | Comparing Config A vs. Config B reliably within budget? | Run paired multi-trial evaluations (`pass@k` or variance-aware trials per case) rather than a single trial per case. |
+| **D5 (16%)** | 6-step workflow with 1 irreversible billing step is too slow? | Place a pre-execution `HITL` gate **only** on the billing step, enforce a deterministic code constraint on the email step, and record an audit log for the reversible edit. |
+| **D5 (16%)** | Indirect prompt injection from RAG docs / MCP responses? | Delimit untrusted data, enforce least-privilege tools, validate parameters deterministically, and sanitize outputs. |
+| **D6 (7%)** | Draft SLA promises "100% accuracy at 300 ms" or ADR hides risk? | Flag the unsupportable commitment and revise the `ADR` to state binding constraints, trade-offs, and residual risk explicitly. |
+| **D7 (8%)** | Rolling out Claude Code org-wide + unattended CI? | Distribute workflows via **versioned plugins in a private marketplace**, lock security via **managed settings**, run CI with **`dontAsk`** (never `bypassPermissions`), and require human `PR` ownership. |
 
 ---
 
@@ -68,10 +68,10 @@ Before sitting the exam, explain each prompt out loud in 60 seconds without look
 <details>
 <summary>Self-Check Cues (Verify After Speaking Out Loud)</summary>
 
-- **Prompt 1:** `ZDR` governs retention duration (`0`), not processing geography/cloud boundary. Marketplace surfaces (`Bedrock`, `Vertex`, `Foundry`) have no `Claude Managed Agents` (self-host `Agent SDK` / loop), and `Foundry` returns HTTP `400` on `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API`.
-- **Prompt 2:** Prefix matching starts at token `0`; any early dynamic token invalidates the entire tail. Floors: `5.2`/`5.5` = `512`, `sonnet-4-6`/`4-8` = `1,024`, `opus-4-7` = `2,048`, `haiku-4-5`/`opus-4-5` = `4,096`.
-- **Prompt 3:** Retries replay side effects executed before the client saw a response—only deterministic **idempotency keys** on the endpoint prevent duplicates. Progressive Discovery loads a compact index first and fetches full schemas/Skills on demand, cutting input tokens and `TTFT`.
-- **Prompt 4:** Fix judges by randomizing `A`/`B` order, using length-neutral rubrics, pinning models, and calibrating Cohen's kappa against human `SME`s (plus deterministic assertions for compliance). Gate `HITL` by reversibility: read-only = no gate, reversible = audit log, irreversible/high-stakes = pre-execution `HITL`.
+- **Prompt 1:** `ZDR` governs retention duration (`0`), not processing geography/cloud boundary. `Google Vertex AI` and `Microsoft Foundry` have no `Claude Managed Agents` (self-host `Agent SDK` / loop; Bedrock offers Managed Agents in public preview only), and `Foundry` returns HTTP `400` on `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API`.
+- **Prompt 2:** Prefix matching starts at token `0`, so any early dynamic token invalidates the entire tail. Minimum cacheable prefix floors are `512` tokens for `5.2`/`5.5` models, `1,024` tokens for `sonnet-4-6`/`4-8`, `2,048` tokens for `opus-4-7`, and `4,096` tokens for `haiku-4-5`/`opus-4-5`.
+- **Prompt 3:** Retries replay side effects executed before the client saw a response, so only deterministic **idempotency keys** on the endpoint prevent duplicates. Progressive Discovery loads a compact index first and fetches full schemas or Skills on demand, cutting input tokens and `TTFT`.
+- **Prompt 4:** Fix judges by randomizing `A`/`B` order, using length-neutral rubrics, pinning models, and calibrating Cohen's kappa against human `SME`s alongside deterministic assertions for compliance. Gate `HITL` strictly by reversibility: read-only actions need no gate, reversible actions need an audit log, and irreversible or high-stakes actions require a pre-execution `HITL` gate.
 - **Prompt 5:** Replace unsupportable `SLA`s with measurable engineering targets (retrieval recall, abstention rate, tiered latency) and document residual risk in the `ADR`. Distribute workflows via **versioned plugins**, lock permissions via **managed settings**, use **`dontAsk`** in unattended `CI`, and enforce human `PR` code ownership.
 
 </details>

@@ -96,7 +96,9 @@ def solve_deployment_architecture(
 
     Hard cloud-residency obligations eliminate the first-party Anthropic API
     (because Zero-Data Retention governs retention duration, not processing
-    location). Managed Agents is available only on the Anthropic API.
+    location). First-party GA Managed Agents runs on the Anthropic API;
+    Amazon Bedrock offers Managed Agents in public preview (with feature lag),
+    whereas Google Vertex AI and Microsoft Foundry do not support it.
     """
     rejected: dict[str, str] = {}
     warnings: list[str] = []
@@ -107,8 +109,9 @@ def solve_deployment_architecture(
             "retention duration, not where inputs are processed."
         )
         rejected["claude_managed_agents"] = (
-            "Claude Managed Agents is unavailable on Bedrock, Vertex AI, and "
-            "Microsoft Foundry."
+            "First-party GA Claude Managed Agents is unavailable on Vertex AI "
+            "and Microsoft Foundry (and is public-preview-only on Amazon Bedrock "
+            "with marketplace feature lag)."
         )
 
         cloud_map: dict[str, DeploymentSurface] = {
@@ -146,8 +149,9 @@ def solve_deployment_architecture(
             )
         if constraints.prefer_managed_agent_runtime:
             warnings.append(
-                "Conflict: hosted Managed Agents cannot be used inside a "
-                "cloud-marketplace residency boundary."
+                "Conflict: first-party GA Managed Agents cannot be used inside a "
+                "cloud-marketplace residency boundary (Bedrock offers public "
+                "preview only; Vertex AI and Foundry do not support it)."
             )
 
         return ArchitectureRecommendation(

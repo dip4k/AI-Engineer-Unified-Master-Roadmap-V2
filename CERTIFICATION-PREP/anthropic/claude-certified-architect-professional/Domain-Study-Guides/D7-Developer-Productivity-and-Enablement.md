@@ -15,9 +15,9 @@ Domain 7 (`8%`) tests how an architect scales **Claude Code** and the **Claude A
 
 | Official Named Skill (`v1.1`) | Guide Section | Scenarios | Diagnostics | Question Bank |
 |---|---|---|---|---|
-| **1. Packaging and Distributing Claude Code Workflows** | [§3](#3-core-mental-model), [§4.1](#41-packaging-and-distributing-claude-code-workflows), [§5.1](#51-minimal-example-plugin-marketplace--managed-settings-json) | `S19` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q28` ([Questions](../Question-Bank/Questions.md)) |
-| **2. Agent SDK and Claude Code Configuration** | [§4.2](#42-agent-sdk-and-claude-code-configuration), [§5.2](#52-production-example-headless-claude--p-ci-workflow--python-agent-sdk-runner) | `S20` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 10` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q29` ([Questions](../Question-Bank/Questions.md)) |
-| **3. Accountability for AI-Generated Code** | [§4.3](#43-accountability-for-ai-generated-code), [§5.3](#53-accountability-for-ai-generated-code-ci-pr-policy-gate), [§6](#6-decision-frameworks--constraint-flip-scenarios) | `S21` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q30` ([Questions](../Question-Bank/Questions.md)) |
+| **1. Packaging and Distributing Claude Code Workflows** | [Section 3](#3-core-mental-model), [Section 4.1](#41-packaging-and-distributing-claude-code-workflows), [Section 5.1](#51-minimal-example-plugin-marketplace--managed-settings-json) | `S19` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q28` ([Questions](../Question-Bank/Questions.md)) |
+| **2. Agent SDK and Claude Code Configuration** | [Section 4.2](#42-agent-sdk-and-claude-code-configuration), [Section 5.2](#52-production-example-headless-claude--p-ci-workflow--python-agent-sdk-runner) | `S20` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 10` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q29` ([Questions](../Question-Bank/Questions.md)) |
+| **3. Accountability for AI-Generated Code** | [Section 4.3](#43-accountability-for-ai-generated-code), [Section 5.3](#53-accountability-for-ai-generated-code-ci-pr-policy-gate), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | `S21` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q30` ([Questions](../Question-Bank/Questions.md)) |
 
 ---
 
@@ -47,7 +47,7 @@ config:
     padding: 16
 ---
 flowchart TD
-    Org["Central Platform Team\n(Managed Settings + Store)"] --> Enforced["Centrally Enforced:\nMCP allowlist, blocked\ncommands, audit hooks"]
+    Org["Central Platform Team\n(Managed Settings)"] --> Enforced["Centrally Enforced:\nMCP allowlist, blocked\ncommands, audit hooks"]
     Org --> Plugin["Versioned Plugin:\nSkills, Subagents, Cmds"]
     Plugin --> Team["Product Team Repo:\nLocal CLAUDE.md + CI"]
     Enforced --> Team
@@ -73,6 +73,32 @@ flowchart TD
 
 **When to use / When NOT to use:** Use a versioned plugin + internal marketplace as soon as **two or more teams** share a workflow or when security requires centralized `MCP` and command controls. Do **not** put team-specific repo build instructions inside global managed settings.
 
+**Settings-Precedence & Plugin Rollout Hierarchy:**
+
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    subgraph Precedence["Settings Precedence"]
+        Managed["Managed Settings\n(Org-Enforced, Highest)"] -->|"Overrides"| CLI["CLI Flags / Session\n(Run Overrides)"]
+        CLI -->|"Overrides"| Local["Local Repo\n(.claude/\nsettings.local.json)"]
+        Local -->|"Overrides"| Shared["Shared Repo\n(.claude/settings.json)"]
+        Shared -->|"Overrides"| User["User\n(~/.claude/settings.json)"]
+    end
+
+    subgraph Rollout["Plugin Distribution"]
+        Marketplace["Internal Marketplace\n(Versioned Catalog)"] -->|"Distributes\nsemver pin"| Plugin["Versioned Plugin\n(Skills, Hooks, Agents,\nCmds, MCP Configs)"]
+    end
+
+    Plugin -->|"Installed into"| Shared
+    Managed -.->|"Blocks unapproved\nMCP & cmds"| Plugin
+```
+
 ---
 
 ### 4.2 Agent SDK and Claude Code Configuration
@@ -85,17 +111,50 @@ flowchart TD
 
 | Permission Mode | Behavior | Safe Use Case |
 |---|---|---|
-| `default` | Prompts user before file edits and tool/shell execution | Interactive local development on unfamiliar codebases |
-| `acceptEdits` | Auto-approves file edits; still prompts on shell/external tools | Trusted local refactoring with human oversight on commands |
-| `plan` | Read-only exploration and planning; no edits or writes | Architecture review, incident triage, pre-change analysis |
-| `auto` | Classifier-assisted automated approvals within policy bounds | Guided automation where a policy classifier screens actions |
-| `dontAsk` | Denies any tool not explicitly pre-approved in `allowed_tools` / allowlist | **Recommended for unattended `CI`/headless workflows** with tight allowlists |
-| `bypassPermissions` | Skips all permission prompts | **Only inside isolated, ephemeral sandboxes** with zero production secrets |
+| `default` | Prompts the user before performing file edits or executing shell and external tools. | Use this mode for interactive local development on unfamiliar codebases. |
+| `acceptEdits` | Automatically approves file edits while still prompting the user before running shell commands or external tools. | Use this mode for trusted local refactoring where a human still supervises command execution. |
+| `plan` | Restricts the agent to read-only exploration and planning without permitting any file edits or writes. | Use this mode for architecture reviews, incident triage, and pre-change impact analysis. |
+| `auto` | Delegates approval decisions to a policy classifier that screens actions automatically within configured bounds. | Use this mode for guided automation where a classifier evaluates action safety. |
+| `dontAsk` | Denies any tool that is not explicitly pre-approved in the `allowed_tools` list or settings allowlist. | Recommended for unattended Continuous Integration and headless workflows that use tight tool allowlists. |
+| `bypassPermissions` | Skips all permission prompts and allows every tool execution without confirmation. | Use this mode only inside isolated, ephemeral sandboxes that contain zero production secrets. |
+
+**Headless & SDK Configuration Comparison:**
+
+| Mechanism | Use Case | Statefulness | Safety Enforcement |
+|---|---|---|---|
+| **`claude -p` (`dontAsk`)** | Run single-command headless automation in Continuous Integration pipelines, such as pull request pre-reviews or diff checks. | Stateless per Command Line Interface invocation unless a session identifier is explicitly resumed. | Denies any tool not listed in `--allowedTools` and inherits centrally enforced managed settings. |
+| **`claude-agent-sdk` `query()`** | Execute single-shot programmatic tasks in Python through an asynchronous generator that streams messages to completion. | Stateless across calls because each `query()` call starts a fresh session without retained turn history. | Enforces `permission_mode="dontAsk"` and an explicit `allowed_tools` list on every tool call. |
+| **`claude-agent-sdk` `ClaudeSDKClient`** | Orchestrate multi-turn programmatic workflows that send follow-up prompts and inspect responses within one session. | Stateful across turns because the client preserves conversation context between `await client.query(...)` calls. | Applies `ClaudeAgentOptions` allowlists and permission modes consistently across all turns in the session. |
+| **`PreToolUse` Exit-Code-`2` Hooks** | Run deterministic policy checks such as secret scanning, branch protection, or command validation before any tool executes. | Stateless script execution triggered deterministically before matching tool invocations. | Blocks the tool call unconditionally when the hook exits with code `2`, regardless of model intent or permission mode. |
 
 **Key Configuration Mechanisms:**
 - **Hooks (Deterministic Enforcement):** Pre-tool and post-tool scripts run deterministically around Claude's actions. In Claude Code, a pre-tool hook returning **exit code `2`** blocks the tool call before execution—ideal for secret scanning, branch-protection checks, or enforcing formatting regardless of model intent.
 - **Subagent Definitions:** Isolate noisy codebase exploration or log triage into a separate subagent context (`[]` initial memory) so raw search output does not pollute the main coding context.
 - **Headless / `CI` Operation (`claude -p` & `claude-agent-sdk`):** Use `claude -p "<prompt>"` with `--permission-mode dontAsk` and an explicit `--allowedTools` list in `CI`, or `ClaudeAgentOptions(permission_mode="dontAsk", allowed_tools=[...])` in Python. Note also that in `claude-agent-sdk` (`0.2.x`), `query()` is an async generator for single-shot tasks while `ClaudeSDKClient` supports stateful multi-turn sessions (`await client.query(...)` + `client.receive_response()`).
+
+```yaml
+# VALID SKILL.md frontmatter for noisy log/test execution:
+---
+name: run-integration-suite
+description: Run full integration tests and return a concise failure summary.
+context: fork
+---
+```
+
+```json
+// INVALID .mcp.json (hardcoded secret committed to Git) vs. VALID .mcp.json (${ENV_VAR} expansion)
+// INVALID: { "mcpServers": { "jira": { "env": { "JIRA_TOKEN": "sk-secret-12345" } } } }
+// VALID:
+{
+  "mcpServers": {
+    "jira": {
+      "command": "uvx",
+      "args": ["mcp-jira"],
+      "env": { "JIRA_TOKEN": "${JIRA_TOKEN}" }
+    }
+  }
+}
+```
 
 ---
 
@@ -111,7 +170,31 @@ flowchart TD
 3. **Deterministic Static Analysis & Test Gates:** Gate every `PR` on automated Static Application Security Testing (`SAST`), dependency/secret scanning, and `unittest` / integration test suites in `CI`.
 4. **Human Comprehension & Attribution Checklists:** Require the sponsoring engineer to verify *why* the change works, confirm edge cases, and attach test evidence in the `PR` description.
 
-**Anti-Pattern (Guaranteed Exam Distractor):** Allowing an autonomous coding agent to open *and* auto-merge `PR`s to `main` without human review, or treating an AI self-review (`"LGTM"`) as equivalent to a human approval.
+**Anti-Pattern (Guaranteed Exam Distractor):** Allowing an autonomous coding agent to open *and* auto-merge `PR`s to `main` without human review, or treating an AI self-review (`"LGTM"`) as equivalent to a human approval. Always route AI-generated diffs to a **fresh-context reviewer instance** (never same-chat self-review) plus a named human `PR` owner.
+
+**PR Accountability & Merge-Gate Flow:**
+
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    Draft["AI Drafts PR\n(Bot Author)"] --> PreReview["Fresh-Context AI\nPre-Review"]
+    PreReview --> Checks["Deterministic SAST\nand unittest Suite"]
+    Checks --> Gate{"Named Human and\nCODEOWNERS Sign-Off?"}
+    Draft -.->|"Bot Self-Approval\nBlocked"| Gate
+    Gate -->|"Approved"| Merge["Merge to main"]
+    Gate -->|"Missing Approval"| Block["Merge Blocked"]
+```
+
+| Control Layer | Centrally Enforced (`managed-settings.json`) | Team-Owned (`plugin.json` / `.mcp.json`) |
+|---|---|---|
+| **Security & Secret Boundaries** | Deny rules for `./.env*`, `rm -rf`, untrusted `curl \| bash`, and approved marketplaces | Cannot weaken or override centrally denied tools or endpoints |
+| **Workflow & Domain Automation** | Baseline `CI` `dontAsk` policy and audit logging | Versioned Skills (`context: fork` for noisy logs), slash commands, subagents, `.mcp.json` (`${ENV_VAR}`) |
 
 ---
 
@@ -339,9 +422,9 @@ if __name__ == "__main__":
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **`dontAsk` Mode** | **`bypassPermissions` Mode** | `dontAsk` **denies** any unapproved tool (safe deny-by-default for `CI`); `bypassPermissions` **allows everything** without prompting | Scenario mentions unattended `CI` on shared runners vs. isolated ephemeral sandbox with zero secrets | "`dontAsk` = deny unlisted; `bypass` = sandbox only" |
-| **Managed Settings** | **Plugin / Marketplace** | Managed settings **enforce** central security boundaries; plugins **distribute** reusable workflows | Scenario asks what stays locked centrally vs. what teams install and version | "Managed = guardrails; Plugin = capabilities" |
-| **AI Pre-Review** | **Human `PR` Accountability** | AI pre-review surfaces hints faster; human review + `CODEOWNERS` owns the merge decision | Scenario describes auto-merging when Claude says `LGTM` | "AI assists review; Humans own `main`" |
+| **`dontAsk` Mode** | **`bypassPermissions` Mode** | `dontAsk` **denies** any unapproved tool (safe deny-by-default for `CI`); `bypassPermissions` **allows everything** without prompting | Scenario mentions unattended `CI` on shared runners versus an isolated ephemeral sandbox with zero secrets | Choose `dontAsk` with an explicit allowlist for unattended `CI`, and reserve `bypassPermissions` strictly for isolated ephemeral sandboxes. |
+| **Managed Settings** | **Plugin / Marketplace** | Managed settings **enforce** central security boundaries; plugins **distribute** reusable workflows | Scenario asks what stays locked centrally versus what teams install and version | Use managed settings for non-overridable security guardrails, and use versioned plugins to distribute shared team workflows. |
+| **AI Pre-Review** | **Human `PR` Accountability** | AI pre-review surfaces hints faster; human review plus `CODEOWNERS` owns the merge decision | Scenario describes auto-merging when Claude says `LGTM` | Let AI assist with pre-review in a fresh context, while named human engineers retain merge ownership over `main`. |
 
 ---
 
@@ -379,9 +462,9 @@ Explain in 3–4 plain sentences to a DevOps lead why `dontAsk` with an explicit
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] **Plugin & Managed Settings Separation:** I can package Skills, hooks, subagents, commands, and `MCP` configs into a versioned plugin while enforcing `MCP` allowlists, blocked commands, and audit hooks in `managed-settings.json`. *(If not, review [§4.1](#41-packaging-and-distributing-claude-code-workflows) & [§5.1](#51-minimal-example-plugin-marketplace--managed-settings-json).)*
-- [ ] **Claude Code & Agent SDK Configuration:** I can choose among all 6 permission modes (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) and configure headless `claude -p` or `claude-agent-sdk` `CI` jobs safely. *(If not, review [§4.2](#42-agent-sdk-and-claude-code-configuration) & [§5.2](#52-production-example-headless-claude--p-ci-workflow--python-agent-sdk-runner).)*
-- [ ] **Human Accountability for AI Code:** I can design `PR` gates with named human reviewers, `CODEOWNERS`, blocked bot self-approval, `SAST`, and `unittest` checks. *(If not, review [§4.3](#43-accountability-for-ai-generated-code) & [§5.3](#53-accountability-for-ai-generated-code-ci-pr-policy-gate).)*
+- [ ] **Plugin & Managed Settings Separation:** I can package Skills, hooks, subagents, commands, and `MCP` configs into a versioned plugin while enforcing `MCP` allowlists, blocked commands, and audit hooks in `managed-settings.json`. *(If not, review [Section 4.1](#41-packaging-and-distributing-claude-code-workflows) & [Section 5.1](#51-minimal-example-plugin-marketplace--managed-settings-json).)*
+- [ ] **Claude Code & Agent SDK Configuration:** I can choose among all 6 permission modes (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`) and configure headless `claude -p` or `claude-agent-sdk` `CI` jobs safely. *(If not, review [Section 4.2](#42-agent-sdk-and-claude-code-configuration) & [Section 5.2](#52-production-example-headless-claude--p-ci-workflow--python-agent-sdk-runner).)*
+- [ ] **Human Accountability for AI Code:** I can design `PR` gates with named human reviewers, `CODEOWNERS`, blocked bot self-approval, `SAST`, and `unittest` checks. *(If not, review [Section 4.3](#43-accountability-for-ai-generated-code) & [Section 5.3](#53-accountability-for-ai-generated-code-ci-pr-policy-gate).)*
 
 ---
 
@@ -389,6 +472,6 @@ Explain in 3–4 plain sentences to a DevOps lead why `dontAsk` with an explicit
 
 *Verified `2026-12-01` against `RESEARCH/SOURCE-LEDGER.md` and `CCAR-P v1.1` (Effective December 7, 2026).*
 
-- **Official requirement (`CCAR-P v1.1` Blueprint):** Domain 7 weight (`8%`) and all 3 named skills — [Claude Certified Architect – Professional Exam Guide (Updated Dec 7)](https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946420/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf).
+- **Official requirement (`CCAR-P v1.1` Blueprint):** Domain 7 weight (`8%`) and all 3 named skills — [Exam Blueprint](../Exam-Blueprint.md) and the [Claude Certified Architect – Professional Exam Guide (Updated Dec 7)](https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946420/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf).
 - **Officially documented behavior (Claude Code):** Settings precedence (`managed-settings`), 6 permission modes (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`), exit-code-`2` hooks, Skills, plugins, marketplaces, and `-p` headless mode — [Claude Code Official Documentation](https://code.claude.com/docs/en/).
 - **Officially documented behavior (Claude Agent SDK):** Python `claude-agent-sdk` (`0.2.x`) `ClaudeAgentOptions`, `query()`, `ClaudeSDKClient`, and `allowed_tools` — [anthropics/claude-agent-sdk-python](https://github.com/anthropics/claude-agent-sdk-python).

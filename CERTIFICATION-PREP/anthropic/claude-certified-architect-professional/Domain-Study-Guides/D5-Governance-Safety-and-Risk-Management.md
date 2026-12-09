@@ -18,12 +18,12 @@ Domain 5 tests whether you can design layered, enforceable defenses around a Cla
 
 | Official Named Skill (`v1.1`) | Guide Section | Scenarios | Diagnostics | Question Bank |
 |---|---|---|---|---|
-| **1. Guardrail Placement** | [§4.1](#41-guardrail-placement-precision-over-blanket-blocking), [§5.1](#51-minimal-example-pre-inference-pii-redactor--structural-delimiter-wrapper), [§6](#6-decision-frameworks--constraint-flip-scenarios) | `S13` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 8` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q21` ([Questions](../Question-Bank/Questions.md)) |
-| **2. Prompt Injection Surface and Controls** | [§4.2](#42-prompt-injection-surface-and-controls), [§5.2](#52-production-example-least-privilege-tool-validator-hitl-gate--audit-logger) | `S14` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 8` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q22` ([Questions](../Question-Bank/Questions.md)) |
-| **3. Risk Assessment and Ranking** | [§4.3](#43-risk-assessment-and-ranking-by-exposure), [§6](#6-decision-frameworks--constraint-flip-scenarios) | `S14`, `S15` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 8` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q24` ([Questions](../Question-Bank/Questions.md)) |
-| **4. Human-in-the-Loop Checkpoints** | [§3](#3-core-mental-model), [§4.4](#44-human-in-the-loop-hitl-checkpoints), [§5.2](#52-production-example-least-privilege-tool-validator-hitl-gate--audit-logger) | `S13` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q21` ([Questions](../Question-Bank/Questions.md)) |
-| **5. Architectural Controls for Compliance Obligations** | [§4.5](#45-architectural-controls-for-compliance-obligations), [§5.1](#51-minimal-example-pre-inference-pii-redactor--structural-delimiter-wrapper), [§5.2](#52-production-example-least-privilege-tool-validator-hitl-gate--audit-logger) | `S15` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q23` ([Questions](../Question-Bank/Questions.md)) |
-| **6. Bias Source Identification and Mitigation** | [§4.6](#46-bias-source-identification-and-mitigation), [§6](#6-decision-frameworks--constraint-flip-scenarios) | `S15` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q25` ([Questions](../Question-Bank/Questions.md)) |
+| **1. Guardrail Placement** | [Section 4.1](#41-guardrail-placement-precision-over-blanket-blocking), [Section 5.1](#51-minimal-example-pre-inference-pii-redactor--structural-delimiter-wrapper), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | `S13` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 8` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q21` ([Questions](../Question-Bank/Questions.md)) |
+| **2. Prompt Injection Surface and Controls** | [Section 4.2](#42-prompt-injection-surface-and-controls), [Section 5.2](#52-production-example-least-privilege-tool-validator-hitl-gate--audit-logger) | `S14` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 8` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q22` ([Questions](../Question-Bank/Questions.md)) |
+| **3. Risk Assessment and Ranking** | [Section 4.3](#43-risk-assessment-and-ranking-by-exposure), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | `S14`, `S15` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 8` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q24` ([Questions](../Question-Bank/Questions.md)) |
+| **4. Human-in-the-Loop Checkpoints** | [Section 3](#3-core-mental-model), [Section 4.4](#44-human-in-the-loop-hitl-checkpoints), [Section 5.2](#52-production-example-least-privilege-tool-validator-hitl-gate--audit-logger) | `S13` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q21` ([Questions](../Question-Bank/Questions.md)) |
+| **5. Architectural Controls for Compliance Obligations** | [Section 4.5](#45-architectural-controls-for-compliance-obligations), [Section 5.1](#51-minimal-example-pre-inference-pii-redactor--structural-delimiter-wrapper), [Section 5.2](#52-production-example-least-privilege-tool-validator-hitl-gate--audit-logger) | `S15` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q23` ([Questions](../Question-Bank/Questions.md)) |
+| **6. Bias Source Identification and Mitigation** | [Section 4.6](#46-bias-source-identification-and-mitigation), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | `S15` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q25` ([Questions](../Question-Bank/Questions.md)) |
 
 ---
 
@@ -84,6 +84,14 @@ Why does this separation matter? Because if you gate *every* tool call—includi
 - **Use a lightweight classifier or model-based check** only for semantic policy violations that regex or schema rules cannot express (for example, subtle policy abuse in open-ended text).
 - **Do NOT use** broad keyword blocklists on domain-specific workflows (healthcare, legal, security triage) where legitimate inputs naturally contain sensitive vocabulary.
 
+**Guardrail Placement Matrix:**
+
+| Pipeline Stage | Misuse Path Closed | Deterministic vs. Model Control | Impact on Legitimate Domain Traffic |
+|---|---|---|---|
+| **Pre-Inference (Ingress)** | Stops raw `PII`, unauthenticated callers, and cross-tenant requests before any prompt leaves your trust boundary | Deterministic code handles regex or Named Entity Recognition (`NER`) `PII` redaction, authentication, and tenant resolution; lightweight classifiers are reserved for nuanced abuse | Preserves legitimate domain traffic when targeted `PII` masking is used instead of broad keyword blocklists |
+| **Tool-Execution Boundary** | Blocks injection-hijacked tool calls, unauthorized parameters, cross-tenant writes, and unapproved external recipients | Strictly deterministic application code validates tool allowlists, argument schemas, rate limits, and `HITL` approval tokens | Zero false-positive friction on normal domain questions because controls only inspect concrete side-effect invocations |
+| **Post-Inference (Egress)** | Prevents leaked secrets, malformed schemas, and browser-based Markdown image exfiltration from reaching end users | Deterministic parsers strip unapproved external URLs and validate output schemas, optionally backed by a semantic policy check | Allows rich domain vocabulary in model prose while sanitizing only dangerous links or schema violations |
+
 ---
 
 ### 4.2 Prompt Injection Surface and Controls
@@ -101,6 +109,26 @@ Why does this separation matter? Because if you gate *every* tool call—includi
 
 **Trade-offs:** Structural XML delimiters reduce injection success rates at near-zero latency cost, whereas splitting read-only ingestion and privileged writes across isolated subagents adds orchestration latency but eliminates whole classes of data exfiltration.
 
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    R["RAG Docs"] --> U["Unified Token Stream\n(No Hardware Isolation)"]
+    T["Tool Results"] --> U
+    M["MCP Responses"] --> U
+    S["Third-Party Skills"] --> U
+    U --> C1["1. XML Delimiters\n(Isolate Data vs. Rules)"]
+    C1 --> C2["2. Least-Privilege\nTool Scopes"]
+    C2 --> C3["3. Pre-Execution\nParameter Validation"]
+    C3 --> C4["4. Egress & Markdown\nURL Sanitization"]
+    C4 --> C5["5. Supply-Chain Pinning\n& Sandboxed Servers"]
+```
+
 ---
 
 ### 4.3 Risk Assessment and Ranking by Exposure
@@ -114,6 +142,22 @@ Why does this separation matter? Because if you gate *every* tool call—includi
 4. **Dependency and Supply-Chain Risk:** Compromised third-party `MCP` servers, unpinned Skills, or upstream model deprecations.
 
 **Mechanism for Ranking:** Never rank solely by how scary a scenario sounds. An unlikely edge case with a `$10` blast radius ranks below a high-likelihood indirect injection path that has access to a customer-refund tool or an unpinned `MCP` server handling `PII`. Always mitigate **high-likelihood, high-blast-radius** paths with deterministic controls first.
+
+| Risk Category | Exposure Driver | Primary Deterministic Mitigation |
+|---|---|---|
+| **Attack Surface (`High` Priority)** | Untrusted `RAG` or `MCP` data enters the context alongside write tools | Wrap untrusted text in XML delimiters, enforce least-privilege tool scopes, and validate all parameters before execution |
+| **Operational Failure (`High` Priority)** | Non-idempotent retries fire repeatedly during `429` or `529` rate-limit bursts | Require an `idempotency_key` on the tool server and propagate typed subagent errors cleanly |
+| **Token & Quota Exhaustion (`Medium`)** | Unbounded agent loops or missing prompt cache prefixes exhaust budgets | Enforce `max_steps` and `max_turns` caps alongside `Tools -> System` prompt cache breakpoints |
+| **Supply-Chain Risk (`Medium–High`)** | Unpinned third-party `MCP` servers or Agent Skills introduce tampered behavior | Pin exact dependency versions, enforce `OAuth 2.1` with `RFC 8707` resource indicators, and maintain an allowlist in managed settings |
+
+**Worked Exposure-Ranking Table (`Exposure = Likelihood x Blast Radius`):**
+
+| Risk Scenario | Likelihood | Blast Radius | Exposure Rank | First Deterministic Control |
+|---|---|---|---|---|
+| Indirect prompt injection in customer emails triggers a refund tool | High (untrusted external text enters every ticket) | High (direct financial loss and unauthorized account changes) | `1` (Critical) | Isolate email reading into a read-only subagent and require a pre-execution `HITL` gate on refunds |
+| Unpinned third-party `MCP` server handles `PII` across tenants | Medium (requires upstream compromise or malicious update) | High (cross-tenant `PII` exposure and compliance breach) | `2` (High) | Pin exact server digests, enforce `OAuth 2.1` with `RFC 8707`, and sandbox network egress |
+| Non-idempotent billing retry runs twice during a `429` burst | Medium (occurs naturally under peak traffic spikes) | Medium (duplicate charge requiring manual reconciliation) | `3` (Medium-High) | Attach a deterministic `idempotency_key` per logical transaction on the tool server |
+| Rare malformed user query triggers an extra clarification turn | Low (edge-case phrasing on a read-only path) | Low (minor token cost of roughly `$0.01` per occurrence) | `4` (Low) | Enforce standard `max_turns` session caps without adding heavy manual review gates |
 
 ---
 
@@ -148,6 +192,17 @@ Compliance obligations are distinct legal and contractual requirements. A recurr
 - **Zero-Data Retention (`ZDR`):** Removes standard prompt/response retention on covered first-party endpoints, *except* Batch API payloads (retained up to 29 days) and specific safety mandates such as Covered Models (30-day safety retention) or Enterprise Frontier Safeguards (`EFS`).
 - **Cloud Marketplace Surfaces:** Amazon Bedrock, Google Vertex AI, and Microsoft Foundry keep inference inside your cloud boundary, but note that **Microsoft Foundry** returns HTTP `400` on `Agent Skills`, `Programmatic Tool Calling`, `Files API`, and `Dynamic Filtering`, and **Claude Managed Agents** is unavailable on all three cloud marketplaces.
 
+```python
+# INVALID: shared vector query without mandatory tenant_id ACL filter (cross-tenant leak risk)
+# chunks = vector_db.query(query_embedding, top_k=5)
+
+# VALID: mandatory query-time tenant_id ACL filter + isolated cache key
+def query_tenant_rag(vector_db, query_embedding: list[float], tenant_id: str) -> list[dict]:
+    if not tenant_id:
+        raise ValueError("tenant_id is required for multi-tenant RAG isolation.")
+    return vector_db.query(query_embedding, top_k=5, filter={"tenant_id": {"$eq": tenant_id}})
+```
+
 ---
 
 ### 4.6 Bias Source Identification and Mitigation
@@ -164,6 +219,16 @@ Compliance obligations are distinct legal and contractual requirements. A recurr
 3. **Evaluation-Design Bias:** The underlying model output is actually valid, but an `LLM`-as-judge or rubric penalizes legitimate regional phrasing, dialect, or formatting differences.
    - *Evidence:* Diverse human reviewers rate the outputs as accurate, while the automated judge scores them lower.
    - *Fix:* Recalibrate the judge rubric against diverse human raters and anchor grading criteria on factual correctness rather than stylistic conformity.
+
+**The 4D Fairness & Transparency Diagnostic Lens:** Before shipping a mitigation, audit all four dimensions together: **(1) Data** (corpus representation and label balance), **(2) Design** (prompt framing and neutral few-shot examples), **(3) Detection** (stratified subgroup evaluation and human-calibrated judges), and **(4) Disclosure** (user-facing transparency, abstention cues, and appeal/escalation paths).
+
+**3-Source Bias Diagnostic Table:**
+
+| Bias Source | Observable Evidence | Root Layer | Correct Mitigation |
+|---|---|---|---|
+| **Data Bias** | Stratified evaluation shows high retrieval miss rates or skewed ground-truth labels for an underrepresented customer segment | Retrieval corpus, few-shot pool, or evaluation dataset | Rebalance the retrieval corpus, correct skewed historical labels, and stratify evaluation sets across all segments |
+| **Prompt-Framing Bias** | Retrieval is balanced across groups, yet model phrasing or decisions shift when demographic cues or dialects change | System prompt instructions, persona definitions, or few-shot examples | Rewrite system instructions in neutral, objective language and supply balanced, representative few-shot examples |
+| **Evaluation-Design Bias** | Diverse human experts rate the model outputs as accurate, while the automated `LLM`-as-judge scores one dialect or style lower | Automated judge prompt, scoring rubric, or grading criteria | Recalibrate the judge rubric against diverse human raters and anchor grading on factual correctness over stylistic conformity |
 
 ---
 
@@ -396,10 +461,10 @@ if __name__ == "__main__":
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **Zero-Data Retention (`ZDR`)** | **Cloud Data Residency** | `ZDR` governs *how long* inputs/outputs are stored; residency governs *where* inference runs | Scenario mentions `GDPR` regional boundary, `AWS`/`GCP`/`Azure` VPC, or data sovereignty | "`ZDR` = time; Residency = place" |
-| **Data Bias** | **Evaluation-Design Bias** | Data bias skews the corpus or eval set; evaluation-design bias means the *judge/rubric* penalizes valid outputs | Scenario shows human reviewers agree the output is good, but the automated judge fails one group | "Good output + bad score = Judge (Eval-Design) Bias" |
-| **Reversible Action** | **Constrainable Action** | Reversible actions can be rolled back via audit log; constrainable actions have deterministic target rules in code | Updating a phone number (reversible) vs. sending an email only to the verified address on file (constrainable) | "Undoable = Log it; Rule-bound = Constrain it; Irreversible = Gate it" |
-| **System Prompt Rule** | **Deterministic Guardrail** | Prompt rules are probabilistic guidance; deterministic guardrails are code/infra checks that cannot be talked past | Scenario asks how to *guarantee* `PII` never leaks or an unauthorized tool never runs | "Prompts advise; Code enforces" |
+| **Zero-Data Retention (`ZDR`)** | **Cloud Data Residency** | `ZDR` governs *how long* inputs and outputs are stored; residency governs *where* inference runs | Scenario mentions `GDPR` regional boundary, `AWS`/`GCP`/`Azure` VPC, or data sovereignty | Remember that `ZDR` controls storage duration, whereas residency controls the physical and cloud processing boundary. |
+| **Data Bias** | **Evaluation-Design Bias** | Data bias skews the corpus or eval set; evaluation-design bias means the *judge or rubric* penalizes valid outputs | Scenario shows human reviewers agree the output is good, but the automated judge fails one group | When human experts confirm the output is accurate yet the automated judge scores it low, investigate evaluation-design bias first. |
+| **Reversible Action** | **Constrainable Action** | Reversible actions can be rolled back via audit log; constrainable actions have deterministic target rules in code | Updating a phone number (reversible) versus sending an email only to the verified address on file (constrainable) | Audit-log reversible edits, constrain routine targets in code, and reserve synchronous `HITL` gates for irreversible high-stakes actions. |
+| **System Prompt Rule** | **Deterministic Guardrail** | Prompt rules are probabilistic guidance; deterministic guardrails are code and infrastructure checks that cannot be talked past | Scenario asks how to *guarantee* `PII` never leaks or an unauthorized tool never runs | Treat system prompts as advisory guidance, and enforce security, `PII`, and `HITL` boundaries in deterministic application code. |
 
 ---
 
@@ -437,12 +502,12 @@ Explain in 3–4 plain sentences to a skeptical security VP why removing `HITL` 
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] **Guardrail Placement:** I can place pre-inference, tool-boundary, and egress guardrails without over-blocking legitimate domain queries. *(If not, review [§4.1](#41-guardrail-placement-precision-over-blanket-blocking) & [§5.1](#51-minimal-example-pre-inference-pii-redactor--structural-delimiter-wrapper).)*
-- [ ] **Prompt Injection Defense:** I can identify all indirect injection surfaces (`RAG`, tool outputs, `MCP`, third-party Skills) and layer structural delimiters, least-privilege tools, and egress sanitization. *(If not, review [§4.2](#42-prompt-injection-surface-and-controls) & [§5.2](#52-production-example-least-privilege-tool-validator-hitl-gate--audit-logger).)*
-- [ ] **Risk Ranking:** I can rank deployment risks by exposure (`likelihood × blast radius`) across all four exam categories. *(If not, review [§4.3](#43-risk-assessment-and-ranking-by-exposure).)*
-- [ ] **HITL Placement:** I can separate irreversible high-stakes actions (gate), reversible writes (log), and constrainable actions (code rule). *(If not, review [§3](#3-core-mental-model) & [§4.4](#44-human-in-the-loop-hitl-checkpoints).)*
-- [ ] **Compliance Controls:** I never confuse `ZDR` with cloud data residency, and I map `PII`, auditability, and multi-tenant isolation to concrete technical controls. *(If not, review [§4.5](#45-architectural-controls-for-compliance-obligations) & [§8](#8-what-candidates-commonly-confuse).)*
-- [ ] **Bias Diagnosis:** I can distinguish data bias, prompt-framing bias, and evaluation-design bias from evidence. *(If not, review [§4.6](#46-bias-source-identification-and-mitigation) & [§6](#6-decision-frameworks--constraint-flip-scenarios).)*
+- [ ] **Guardrail Placement:** I can place pre-inference, tool-boundary, and egress guardrails without over-blocking legitimate domain queries. *(If not, review [Section 4.1](#41-guardrail-placement-precision-over-blanket-blocking) & [Section 5.1](#51-minimal-example-pre-inference-pii-redactor--structural-delimiter-wrapper).)*
+- [ ] **Prompt Injection Defense:** I can identify all indirect injection surfaces (`RAG`, tool outputs, `MCP`, third-party Skills) and layer structural delimiters, least-privilege tools, and egress sanitization. *(If not, review [Section 4.2](#42-prompt-injection-surface-and-controls) & [Section 5.2](#52-production-example-least-privilege-tool-validator-hitl-gate--audit-logger).)*
+- [ ] **Risk Ranking:** I can rank deployment risks by exposure (`likelihood × blast radius`) across all four exam categories. *(If not, review [Section 4.3](#43-risk-assessment-and-ranking-by-exposure).)*
+- [ ] **HITL Placement:** I can separate irreversible high-stakes actions (gate), reversible writes (log), and constrainable actions (code rule). *(If not, review [Section 3](#3-core-mental-model) & [Section 4.4](#44-human-in-the-loop-hitl-checkpoints).)*
+- [ ] **Compliance Controls:** I never confuse `ZDR` with cloud data residency, and I map `PII`, auditability, and multi-tenant isolation to concrete technical controls. *(If not, review [Section 4.5](#45-architectural-controls-for-compliance-obligations) & [Section 8](#8-what-candidates-commonly-confuse).)*
+- [ ] **Bias Diagnosis:** I can distinguish data bias, prompt-framing bias, and evaluation-design bias from evidence. *(If not, review [Section 4.6](#46-bias-source-identification-and-mitigation) & [Section 6](#6-decision-frameworks--constraint-flip-scenarios).)*
 
 ---
 
@@ -450,7 +515,7 @@ Explain in 3–4 plain sentences to a skeptical security VP why removing `HITL` 
 
 *Verified `2026-12-01` against `RESEARCH/SOURCE-LEDGER.md` and `CCAR-P v1.1` (Effective December 7, 2026).*
 
-- **Official requirement (`CCAR-P v1.1` Blueprint):** Domain 5 weight (`16%`) and all 6 named skills — [Claude Certified Architect – Professional Exam Guide (Updated Dec 7)](https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946420/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf).
+- **Official requirement (`CCAR-P v1.1` Blueprint):** Domain 5 weight (`16%`) and all 6 named skills — [Claude Certified Architect – Professional Exam Guide (Updated Dec 7)](https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946420/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf) and the local [CCAR-P v1.1 Exam Blueprint](../Exam-Blueprint.md).
 - **Officially documented behavior (Data Retention & `ZDR`):** Zero-Data Retention (`ZDR`), 29-day Batch API exclusion, Covered Models 30-day safety mandate, and Enterprise Frontier Safeguards (`EFS`) — [Anthropic Data Retention & Privacy Controls](https://privacy.anthropic.com/en/articles/10023548-how-long-do-you-store-personal-data).
 - **Officially documented behavior (Cloud Parity & Exclusions):** Bedrock, Vertex AI, and Microsoft Foundry residency boundaries and HTTP `400` exclusions — [Claude on Amazon Bedrock / Cloud Docs](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock).
 - **Engineering best practice (Prompting, Delimiters & Context Isolation):** Structural XML delimiters and agent safety boundaries — [Claude Prompting Best Practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices).

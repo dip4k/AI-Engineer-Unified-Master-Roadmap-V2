@@ -20,12 +20,12 @@ Domain 1 tests whether you can translate messy enterprise requirements into a de
 
 | # | Official Named Skill (`CCAR-P v1.1`) | Guide Section | Scenarios | Diagnostics | Practice Questions |
 |---|---|---|---|---|---|
-| 1.1 | **Task Delegation Between Claude and Humans** | [§4.1](#41-task-delegation-between-claude-and-humans) | [Scenarios S1–S3](../Architecture-Scenarios/Scenarios.md) | — | [Questions.md](../Question-Bank/Questions.md) |
-| 1.2 | **End-to-End Architecture Evaluation** | [§4.2](#42-end-to-end-architecture-evaluation) | [Scenarios S1–S3](../Architecture-Scenarios/Scenarios.md) | [Diag D1](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
-| 1.3 | **Architectural Pattern Selection** | [§4.3](#43-architectural-pattern-selection) | [Scenarios S1–S3](../Architecture-Scenarios/Scenarios.md) | — | [Q1–Q5](../Question-Bank/Questions.md) |
-| 1.4 | **Orchestrator and Subagent Decomposition** | [§4.4](#44-orchestrator-and-subagent-decomposition) | [Scenarios S1–S3](../Architecture-Scenarios/Scenarios.md) | [Diag D2](../Decision-Tradeoffs/Diagnostics.md) | [Q1–Q5](../Question-Bank/Questions.md) |
-| 1.5 | **Value-Based Architectural Decisions** | [§4.5](#45-value-based-architectural-decisions) | [Scenarios S2–S3](../Architecture-Scenarios/Scenarios.md) | — | [Questions.md](../Question-Bank/Questions.md) |
-| 1.6 | **Deployment Surface and Agent Runtime Selection** | [§4.6](#46-deployment-surface-and-agent-runtime-selection) | [Scenarios S1–S3](../Architecture-Scenarios/Scenarios.md) | [cert_diagnostics.py](../cert_diagnostics.py) | [Q1–Q5](../Question-Bank/Questions.md) |
+| 1.1 | **Task Delegation Between Claude and Humans** | [Section 4.1](#41-task-delegation-between-claude-and-humans) | [Scenarios S1–S3](../Architecture-Scenarios/Scenarios.md) | — | [Questions.md](../Question-Bank/Questions.md) |
+| 1.2 | **End-to-End Architecture Evaluation** | [Section 4.2](#42-end-to-end-architecture-evaluation) | [Scenarios S1–S3](../Architecture-Scenarios/Scenarios.md) | [Diag D1](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| 1.3 | **Architectural Pattern Selection** | [Section 4.3](#43-architectural-pattern-selection) | [Scenarios S1–S3](../Architecture-Scenarios/Scenarios.md) | — | [Q1–Q5](../Question-Bank/Questions.md) |
+| 1.4 | **Orchestrator and Subagent Decomposition** | [Section 4.4](#44-orchestrator-and-subagent-decomposition) | [Scenarios S1–S3](../Architecture-Scenarios/Scenarios.md) | [Diag D2](../Decision-Tradeoffs/Diagnostics.md) | [Q1–Q5](../Question-Bank/Questions.md) |
+| 1.5 | **Value-Based Architectural Decisions** | [Section 4.5](#45-value-based-architectural-decisions) | [Scenarios S2–S3](../Architecture-Scenarios/Scenarios.md) | — | [Questions.md](../Question-Bank/Questions.md) |
+| 1.6 | **Deployment Surface and Agent Runtime Selection** | [Section 4.6](#46-deployment-surface-and-agent-runtime-selection) | [Scenarios S1–S3](../Architecture-Scenarios/Scenarios.md) | [cert_diagnostics.py](../cert_diagnostics.py) | [Q1–Q5](../Question-Bank/Questions.md) |
 
 ---
 
@@ -97,6 +97,23 @@ Notice the core discipline in that flow: you never get cloud-boundary residency,
 
 **Trade-offs:** Adding synchronous validation layers (guardrail classifiers, cross-encoder rerankers, human approval queues) improves safety and maintainability but adds tail latency and operational complexity. Always verify whether the added stage keeps the critical path inside the stated `SLA`.
 
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    I["1. Input Ingestion\n(Untrusted Payloads)"] --> P["2. Processing &\nTool Execution"]
+    P --> O["3. Output Validation\n(& Action Gate)"]
+    O --> F["4. Feedback &\nRecovery Path"]
+    I -. "Fails First:\nPrompt Injection" .-> T1["Trust Gap: Missing\nPer-Caller AuthZ"]
+    P -. "Fails Second:\nScale Bottleneck" .-> L1["Load Gap: Uncached\nITPM Saturation"]
+    O -. "Fails First:\nUnchecked Action" .-> T2["Safety Gap: Missing\nHITL Approval Gate"]
+```
+
 ---
 
 ### 4.3 Architectural Pattern Selection
@@ -106,9 +123,26 @@ Notice the core discipline in that flow: you never get cloud-boundary residency,
 | Pattern | When to Use | Delegation Boundary | Failure Mode if Misused |
 |---|---|---|---|
 | **Augmented LLM** | Single-turn enrichment, extraction, or classification backed by retrieval or a deterministic tool | Deterministic code owns all control flow; Claude performs one bounded inference step | Fails on multi-step tasks requiring iterative verification or tool-driven branching |
-| **Workflow (Deterministic DAG)** | Predictable multi-step processes (for example, claims intake -> classify -> route -> draft) modeled as a Directed Acyclic Graph (`DAG`) | Code owns every branch and retry; Claude executes bounded reasoning nodes | Brittle when input paths cannot be enumerated upfront |
+| **Workflow (Deterministic DAG)** | Predictable multi-step processes (for example, claims intake, classification, routing, and drafting) modeled as a Directed Acyclic Graph (`DAG`) | Code owns every branch and retry; Claude executes bounded reasoning nodes | Brittle when input paths cannot be enumerated upfront |
 | **Agentic Loop** | Open-ended investigation where the next step genuinely depends on intermediate tool outputs | Claude owns step selection inside strict tool, turn, and budget guardrails | Unpredictable tail latency, runaway token spend, and harder auditability |
 | **Skills-Based Architecture** | Reusable domain playbooks packaged with progressive disclosure across multiple teams | Central domain team owns Skill definitions; runtime loads instructions on demand | Bloats context and degrades tool selection if all Skills are loaded monolithically up front |
+
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    Q1{"Reusable Playbook\nAcross Teams?"}
+    Q1 -- "Yes" --> SK["Skills-Based\nArchitecture"]
+    Q1 -- "No" --> Q2{"Are Steps Known\nUpfront?"}
+    Q2 -- "Single Step" --> AU["Augmented LLM"]
+    Q2 -- "Multi-Step" --> WG["Workflow\n(Deterministic DAG)"]
+    Q2 -- "Open-Ended" --> AG["Agentic Loop"]
+```
 
 **When to combine patterns:** Hybrid designs are often optimal. Keep a deterministic `DAG` workflow for the predictable 90%+ fast path and route only genuine unstructured exceptions to a bounded subagent, rather than turning the entire pipeline into an open-ended agentic loop.
 
@@ -126,6 +160,41 @@ Notice the core discipline in that flow: you never get cloud-boundary residency,
 5. **Typed Contracts & History Invariants:** Require workers to return structured outputs (for example, Pydantic-validated JSON via `output_config={"format": ...}` or `.parse()`) so the coordinator does not misparse free-form prose. Preserve `ThinkingBlock` signatures verbatim across tool turns (stripping them causes HTTP `400`), handle `stop_reason == "pause_turn"` by passing the assistant turn back unchanged, and use **two-pass decomposition** (Pass 1 per-file finding cards -> Pass 2 cross-file contract checks) for large codebase reviews.
 6. **Session Lifecycle:** Use `fork_session=True` (`--fork-session`) to branch cleanly from a shared baseline when comparing designs. After major repository rewrites (such as a `git rebase`), carry a structured summary into a fresh session rather than resuming stale line numbers.
 
+```python
+# VALID: coordinator enables "Agent" in allowed_tools and echoes ThinkingBlock / pause_turn unchanged
+coordinator_options = {
+    "allowed_tools": ["Agent", "Read", "Grep"],
+    "permission_mode": "dontAsk",
+}
+
+def resume_turn_safely(messages: list[dict], assistant_msg: dict, stop_reason: str) -> list[dict]:
+    # Preserve ThinkingBlock signatures verbatim; never strip or summarize pause_turn blocks.
+    messages.append(assistant_msg)
+    if stop_reason == "pause_turn":
+        return messages  # Re-send immediately without injecting a synthetic user turn
+    return messages
+
+# INVALID (causes HTTP 400 or silent sequential bottleneck):
+# 1) Stripping block["signature"] from ThinkingBlock before appending assistant_msg
+# 2) Omitting "Agent" from allowed_tools or dispatching one subagent per turn
+```
+
+```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
+sequenceDiagram
+    participant C as "Coordinator<br/>(Hub)"
+    participant W1 as "Worker 1<br/>(Memory: [])"
+    participant W2 as "Worker 2<br/>(Memory: [])"
+    C->>W1: "Analyze Policy Slice A<br/>(Typed Schema)"
+    C->>W2: "Analyze Policy Slice B<br/>(Typed Schema)"
+    W1-->>C: "OK: JSON Finding Card"
+    W2-->>C: "ERR: Timeout (Coverage Note)"
+    C->>C: "Synthesize + Surface<br/>Partial Coverage Gap"
+```
+
 ---
 
 ### 4.5 Value-Based Architectural Decisions
@@ -141,6 +210,14 @@ Notice the core discipline in that flow: you never get cloud-boundary residency,
 
 **How to apply it:** When two proposals both work functionally, reject the one that violates the binding `SLA` or unit-economics ceiling, and reject "gold-plated" architectures (such as running Opus 5.5 with full agentic search for a simple classification step) when a deterministic workflow or Haiku 5.5 tier achieves the required business outcome at a fraction of the cost.
 
+| Value Pillar | Primary Question to Ask | Typical Architectural Lever | Exam Trap to Avoid |
+|---|---|---|---|
+| **Efficiency** | Does this lower unit cost or handling time per case? | Enable prompt caching, route triage to Haiku, and batch offline jobs | Using Opus for high-volume mechanical classification |
+| **Transformation** | Does this unlock coverage previously impossible manually? | Automate 100% audit sampling while routing exceptions to a Human-in-the-Loop (`HITL`) gate | Over-gating low-risk paths until throughput collapses |
+| **Productivity** | Does this accelerate human analyst or engineer cycle time? | Use collaborative drafting with inline source citations so reviewers verify claims quickly | Forcing humans to verify ungrounded prose from scratch |
+| **Solution Cost** | What is the total cost including inference, infrastructure, and review? | Load small static corpora directly into context instead of operating a vector database | Building a managed vector pipeline for 150 KB of static policy |
+| **Performance SLAs** | Does `p95` latency and accuracy hold under peak load? | Combine pre-built Hybrid Retrieval-Augmented Generation (`RAG`) with cache-aware `ITPM` routing | Multi-turn agentic search on a strict sub-2-second `SLA` |
+
 ---
 
 ### 4.6 Deployment Surface and Agent Runtime Selection
@@ -149,15 +226,27 @@ Notice the core discipline in that flow: you never get cloud-boundary residency,
 
 **Verified Surface Parity & Constraints:**
 - **Anthropic API (First-Party):** Immediate access to new Claude models and features, **Claude Managed Agents** (`managed-agents-2026-04-01`), `Files API`, `Agent Skills`, `Programmatic Tool Calling (PTC)`, and `Dynamic Filtering`. Supports Zero-Data Retention (`ZDR`), **but** inference is processed on Anthropic-managed infrastructure, not inside your AWS, GCP, or Azure cloud boundary.
-- **Amazon Bedrock & Google Vertex AI:** Keep model inputs inside your AWS or GCP cloud boundary to satisfy cloud data-residency attestations. **Trade-offs:** marketplace feature lag relative to the Anthropic API, **no Claude Managed Agents**, and your engineering team owns the self-hosted agent loop and session state.
+- **Amazon Bedrock & Google Vertex AI:** Keep model inputs inside your AWS or GCP cloud boundary to satisfy cloud data-residency attestations. **Trade-offs:** marketplace feature lag relative to the Anthropic API, **no Claude Managed Agents on Google Vertex AI** (Amazon Bedrock supports Managed Agents in public preview, while GA day-one parity remains on the first-party API), and your engineering team owns any self-hosted agent loop and session state.
 - **Microsoft Foundry:** Keeps model inputs inside your Azure cloud boundary, **but** enforces **hard HTTP `400` exclusions** on `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and the `Files API`, and does not support Claude Managed Agents.
 
 > **Critical Exam Rule:** Never confuse **Zero-Data Retention (`ZDR`)** with **data residency**. `ZDR` governs *how long* Anthropic retains payloads after inference; it does **not** keep processing inside your AWS, GCP, or Azure cloud boundary.
 
 **Runtime Selection:**
 - **Messages API Loop:** Best when you need total control over custom state, custom durability (such as Temporal or LangGraph), or a simple deterministic workflow.
-- **Self-Hosted Agent SDK (`claude-agent-sdk`):** Best when you need built-in subagent orchestration, hooks, and tool loops while keeping execution inside your own Virtual Private Cloud (`VPC`) or cloud boundary (Bedrock, Vertex AI, Foundry, or Anthropic API).
-- **Claude Managed Agents:** Best when you want zero-operations hosted loop execution, sandboxing, and session state—**only** available when first-party Anthropic API processing is permitted.
+- **Self-Hosted Agent SDK (`claude-agent-sdk`) or Headless Claude Code:** Best when you need built-in subagent orchestration, hooks, and tool loops while keeping execution inside your own Virtual Private Cloud (`VPC`), CI/CD runner, or cloud boundary (Bedrock, Vertex AI, Foundry, or Anthropic API).
+- **Claude Managed Agents:** Best when you want zero-operations hosted loop execution, sandboxing, and session state—GA on the first-party Anthropic API (and in public preview on Amazon Bedrock), while unavailable on Google Vertex AI and Microsoft Foundry.
+
+### Multi-Axis Surface & Runtime Trade-Off Matrix
+
+| Option (Surface or Runtime) | Latency | Feature Availability | Hosting | Session State | Sandboxing | Data Custody |
+|---|---|---|---|---|---|---|
+| **Anthropic API** *(Surface)* | Direct first-party routing delivers the lowest platform overhead and full prompt caching support. | Provides day-one access to new models, `Files API`, `Agent Skills`, `PTC`, `Dynamic Filtering`, and Managed Agents. | Hosted by Anthropic on first-party infrastructure outside your cloud account. | Stateless at the raw Messages API layer unless paired with Managed Agents or your own store. | Available via Anthropic-hosted containers when using code execution or Managed Agents. | Supports `ZDR` for retention duration, yet inference runs outside your AWS, Google Cloud Platform (`GCP`), or Azure boundary. |
+| **Amazon Bedrock** *(Surface)* | Delivers low regional latency inside AWS with cross-region inference profiles and prompt caching. | Experiences marketplace feature lag relative to the first-party API; supports Managed Agents in public preview. | Managed AWS endpoints accessed inside your AWS account and `VPC`. | Stateless model endpoint; your application or self-hosted runtime manages conversation state. | Your team provisions and isolates tool execution environments inside AWS compute services. | Inference and payloads remain inside your AWS cloud boundary to satisfy AWS data-residency requirements. |
+| **Google Vertex AI** *(Surface)* | Delivers low regional latency inside `GCP` with regional and global endpoint options. | Experiences marketplace feature lag relative to the first-party API and offers no Managed Agents. | Managed `GCP` endpoints accessed inside your `GCP` project and `VPC`. | Stateless model endpoint; your application or self-hosted runtime manages conversation state. | Your team provisions and isolates tool execution environments inside `GCP` compute services. | Inference and payloads remain inside your `GCP` cloud boundary to satisfy `GCP` data-residency requirements. |
+| **Microsoft Foundry** *(Surface)* | Delivers low regional latency inside Azure, while unsupported beta parameters fail fast with HTTP `400`. | Enforces hard HTTP `400` exclusions on `Dynamic Filtering`, `Agent Skills`, `PTC`, and `Files API`, with no Managed Agents. | Managed Azure endpoints deployed inside your Azure subscription and virtual network. | Stateless model endpoint; your application or self-hosted runtime manages conversation state. | Your team provisions and isolates tool execution environments inside Azure compute resources. | Inference and payloads remain inside your Azure cloud boundary to satisfy Azure data-residency requirements. |
+| **Messages API Loop** *(Runtime)* | Adds minimal runtime overhead because your code calls the model endpoint directly. | Supports every feature exposed by the underlying surface with complete control over tool loops. | Self-hosted by your team on any compute platform or durable engine such as Temporal. | Owned completely by your application database, checkpoint store, or workflow engine. | Your team implements all tool-execution isolation, filesystem limits, and egress controls. | Follows the deployment surface you call, while all loop logs and state remain in your infrastructure. |
+| **Self-Hosted Agent SDK / Headless Claude Code** *(Runtime)* | Adds light local orchestration overhead for subagent dispatch, hooks, and tool loops. | Provides built-in subagents, hooks, `allowed_tools`, and `fork_session` across all four deployment surfaces. | Self-hosted inside your own `VPC`, container orchestrator, or headless CI/CD runner. | Persisted in your own storage via session files and explicit `fork_session` branching. | Controlled by your container boundaries, OS permissions, and `allowed_tools` configuration. | Loop execution and session artifacts stay inside your `VPC`, while inference follows your chosen surface. |
+| **Claude Managed Agents** *(Runtime)* | Managed orchestration removes self-hosted setup, though container startup adds initial session latency. | Exposes the full first-party feature set (`managed-agents-2026-04-01`) on the Anthropic API (with public-preview support on Amazon Bedrock), and is **unavailable** on Vertex AI or Foundry. | Zero-operations runtime hosted and scaled by Anthropic (or AWS Bedrock in preview). | Built-in durable server-side session state managed automatically. | Isolated execution containers with built-in tool sandboxing. | First-party GA requires Anthropic API processing; AWS boundary residency requires Bedrock public preview or self-hosted `Agent SDK`. |
 
 ---
 
@@ -283,10 +372,10 @@ if __name__ == "__main__":
 
 | Baseline Scenario | Flipped Constraint | Architectural Shift Required | Why the Naive Option Fails |
 |---|---|---|---|
-| **Flip 1: Predictable 4-stage claims `DAG` workflow** | 8% of incoming claims arrive as unstructured multi-document exceptions | Keep the deterministic `DAG` for the 92% fast path; route only the 8% exceptions to a bounded subagent | Converting the entire pipeline into an open-ended agentic loop blows latency and cost on the 92% predictable traffic |
-| **Flip 2: First-party Anthropic API with `Agent Skills` and `Files API`** | Legal mandates processing inside the company's Azure subscription | Migrate to **Microsoft Foundry** + self-hosted `claude-agent-sdk` and refactor away from `Agent Skills` and `Files API` | Foundry enforces hard HTTP `400` on `Agent Skills` and `Files API`, and `ZDR` on the Anthropic API does not satisfy Azure boundary residency |
-| **Flip 3: Single-agent codebase reviewer** | Repository grows to 400 files, causing context rot and missed cross-file bugs | Switch to a **two-pass hub-and-spoke orchestrator**: Pass 1 parallel per-file finding cards -> Pass 2 cross-file contract synthesis | Single context hits attention degradation; mesh subagents lose observability |
-| **Flip 4: Automated customer refund assistant** | Refunds above `$500` are irreversible and regulated | Delegate `<=$500` reversible adjustments with audit logs; insert a deterministic `HITL` gate for `>$500` | Relying on prompt wording ("always ask a manager over $500") is not an enforceable control |
+| **Flip 1: Predictable 4-stage claims `DAG` workflow** | 8% of incoming claims arrive as unstructured multi-document exceptions | Keep the deterministic `DAG` for the 92% fast path, and route only the 8% exceptions to a bounded subagent | Converting the entire pipeline into an open-ended agentic loop blows latency and cost on the 92% predictable traffic |
+| **Flip 2: First-party Anthropic API with `Agent Skills` and `Files API`** | Legal mandates processing inside the company's Azure subscription | Migrate to **Microsoft Foundry** with a self-hosted `claude-agent-sdk` runtime, and refactor away from `Agent Skills` and the `Files API` | Foundry enforces hard HTTP `400` on `Agent Skills` and `Files API`, and `ZDR` on the Anthropic API does not satisfy Azure boundary residency |
+| **Flip 3: Single-agent codebase reviewer** | Repository grows to 400 files, causing context rot and missed cross-file bugs | Switch to a **two-pass hub-and-spoke orchestrator** where Pass 1 creates parallel per-file finding cards and Pass 2 runs cross-file contract synthesis | Single context hits attention degradation, and mesh subagents lose observability |
+| **Flip 4: Automated customer refund assistant** | Refunds above `$500` are irreversible and regulated | Delegate reversible adjustments of `$500` or less with audit logs, and enforce a deterministic `HITL` gate for amounts above `$500` | Relying on prompt wording ("always ask a manager over $500") is not an enforceable control |
 
 ---
 
@@ -294,7 +383,7 @@ if __name__ == "__main__":
 
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
-| **HTTP `400` immediately after moving a working Anthropic API app to Microsoft Foundry** | App still sends `Files API`, `Agent Skills`, `Programmatic Tool Calling`, or `Dynamic Filtering` parameters | API error payload and request headers/tools config | Microsoft Foundry hard-excludes those four features | Replace `Files API` with inline/cloud storage, replace `Agent Skills` with explicit prompt/tool loading, and disable `PTC`/`Dynamic Filtering` | Blaming IAM permissions or regional quota instead of Foundry's feature exclusions |
+| **HTTP `400` immediately after moving a working Anthropic API app to Microsoft Foundry** | App still sends `Files API`, `Agent Skills`, `Programmatic Tool Calling`, or `Dynamic Filtering` parameters | API error payload and request headers or tools configuration | Microsoft Foundry hard-excludes those four features | Replace `Files API` with inline or cloud storage, replace `Agent Skills` with explicit prompt or tool loading, and disable `PTC` and `Dynamic Filtering` | Blaming Identity and Access Management (`IAM`) permissions or regional quota instead of Foundry's feature exclusions |
 | **Final orchestrator report omits an entire topic while every worker output looks accurate** | Coordinator's task decomposition missed the topic or synthesis prompt dropped it | Coordinator plan, subagent task prompts, and individual worker outputs | **Coordinator decomposition/synthesis failure**, not worker failure | Fix the coordinator's task-splitting and typed synthesis contract | Upgrading the worker model tier when the workers already succeeded |
 | **Subagents execute sequentially instead of concurrently, doubling latency** | Coordinator emits one `Agent` call per turn, or `"Agent"` is missing from `allowed_tools` | Coordinator turn trace and `allowed_tools` configuration | Sequential turn dispatch or missing `"Agent"` permission | Include `"Agent"` in `allowed_tools` and emit all independent `Agent` calls in one coordinator turn | Increasing max output tokens or switching to a faster model tier |
 | **Audit rejects architecture that uses Anthropic API + `ZDR` for "EU/AWS cloud residency"** | Team equated Zero-Data Retention (`ZDR`) with cloud-boundary residency | Data-flow diagram and compliance attestation wording | `ZDR` governs retention duration, not processing location | Deploy on Amazon Bedrock or Google Vertex AI in the required region with self-hosted Agent SDK | Assuming `ZDR` keeps inference inside the customer's AWS/GCP/Azure VPC |
@@ -305,10 +394,10 @@ if __name__ == "__main__":
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **Zero-Data Retention (`ZDR`)** | **Cloud Data Residency** | `ZDR` means payloads are not retained after inference; residency means inference executes inside your AWS/GCP/Azure boundary | Look for "must not leave our AWS/Azure/GCP boundary" (residency) vs "must not be stored after inference" (`ZDR`) | "`ZDR` = how long; Residency = where" |
-| **Workflow (`DAG`)** | **Agentic Loop** | In a workflow, code owns branching; in an agentic loop, Claude chooses the next step from tool outputs | Look for fixed stages ("intake -> classify -> route") vs open-ended discovery ("investigate until resolved") | "Code steers = Workflow; Claude steers = Agent" |
-| **Claude Managed Agents** | **Claude Agent SDK** | Managed Agents is Anthropic's hosted runtime (first-party API only); Agent SDK is a library you self-host anywhere | Look for "zero-ops hosted session state" (Managed Agents) vs "inside our VPC on Bedrock/Vertex" (Agent SDK) | "Managed = Anthropic hosts; SDK = You host" |
-| **Collaborative Delegation** | **Full Delegation** | Collaborative means Claude drafts/gathers evidence while a human commits; Full means Claude executes end-to-end | Look for irreversible stakes, legal sign-off, or fiduciary accountability | "Drafting = Claude; Signing = Human" |
+| **Zero-Data Retention (`ZDR`)** | **Cloud Data Residency** | `ZDR` means payloads are not retained after inference; residency means inference executes inside your AWS/GCP/Azure boundary | Look for "must not leave our AWS/Azure/GCP boundary" (residency) versus "must not be stored after inference" (`ZDR`) | Remember that `ZDR` controls how long data is stored, whereas residency controls where processing happens. |
+| **Workflow (`DAG`)** | **Agentic Loop** | In a workflow, code owns branching; in an agentic loop, Claude chooses the next step from tool outputs | Look for fixed stages ("intake, classify, and route") versus open-ended discovery ("investigate until resolved") | Use a workflow when deterministic code steers the path, and use an agent when Claude steers dynamically. |
+| **Claude Managed Agents** | **Claude Agent SDK** | Managed Agents is Anthropic's hosted runtime (first-party API only); Agent SDK is a library you self-host anywhere | Look for "zero-ops hosted session state" (Managed Agents) versus "inside our VPC on Bedrock/Vertex" (Agent SDK) | Choose Managed Agents when Anthropic hosts the loop, and choose the Agent SDK when you host inside your own cloud. |
+| **Collaborative Delegation** | **Full Delegation** | Collaborative means Claude drafts and gathers evidence while a human commits; Full means Claude executes end-to-end | Look for irreversible stakes, legal sign-off, or fiduciary accountability | Let Claude draft and synthesize evidence, while a named human signs off on irreversible commitments. |
 
 ---
 
@@ -331,12 +420,12 @@ Try answering each prompt before checking the key below.
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] **Skill 1.1:** I can classify any business step into Delegate, Collaborate, or Retain-with-Human using reversibility, stakes, and accountability ([§4.1](#41-task-delegation-between-claude-and-humans)).
-- [ ] **Skill 1.2:** I can trace an end-to-end architecture to pinpoint the first component that fails under load or trust failure ([§4.2](#42-end-to-end-architecture-evaluation), [§5 Example 2](#example-2-production-end-to-end-architecture-evaluator-load--trust-bottleneck-finder)).
-- [ ] **Skill 1.3:** I can justify Augmented LLM vs. Deterministic `DAG` Workflow vs. Agentic Loop vs. Skills-Based Architecture ([§4.3](#43-architectural-pattern-selection)).
-- [ ] **Skill 1.4:** I can design a flat hub-and-spoke orchestrator with explicit context injection, `allowed_tools` parallel dispatch, typed contracts, and clean session lifecycles ([§4.4](#44-orchestrator-and-subagent-decomposition)).
-- [ ] **Skill 1.5:** I can evaluate competing proposals against business value pillars and reject vanity optimizations that breach the `SLA` or cost ceiling ([§4.5](#45-value-based-architectural-decisions)).
-- [ ] **Skill 1.6:** I can select Deployment Surface and Agent Runtime accurately, distinguishing `ZDR` from cloud residency and accounting for Microsoft Foundry's HTTP `400` exclusions ([§4.6](#46-deployment-surface-and-agent-runtime-selection), [§6](#6-decision-frameworks--constraint-flip-scenarios)).
+- [ ] **Skill 1.1:** I can classify any business step into Delegate, Collaborate, or Retain-with-Human using reversibility, stakes, and accountability ([Section 4.1](#41-task-delegation-between-claude-and-humans)).
+- [ ] **Skill 1.2:** I can trace an end-to-end architecture to pinpoint the first component that fails under load or trust failure ([Section 4.2](#42-end-to-end-architecture-evaluation), [Section 5 Example 2](#example-2-production-end-to-end-architecture-evaluator-load--trust-bottleneck-finder)).
+- [ ] **Skill 1.3:** I can justify Augmented LLM vs. Deterministic `DAG` Workflow vs. Agentic Loop vs. Skills-Based Architecture ([Section 4.3](#43-architectural-pattern-selection)).
+- [ ] **Skill 1.4:** I can design a flat hub-and-spoke orchestrator with explicit context injection, `allowed_tools` parallel dispatch, typed contracts, and clean session lifecycles ([Section 4.4](#44-orchestrator-and-subagent-decomposition)).
+- [ ] **Skill 1.5:** I can evaluate competing proposals against business value pillars and reject vanity optimizations that breach the `SLA` or cost ceiling ([Section 4.5](#45-value-based-architectural-decisions)).
+- [ ] **Skill 1.6:** I can select Deployment Surface and Agent Runtime accurately, distinguishing `ZDR` from cloud residency and accounting for Microsoft Foundry's HTTP `400` exclusions ([Section 4.6](#46-deployment-surface-and-agent-runtime-selection), [Section 6](#6-decision-frameworks--constraint-flip-scenarios)).
 
 ---
 

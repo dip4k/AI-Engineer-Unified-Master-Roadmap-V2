@@ -20,12 +20,12 @@ Domain 2 tests whether you can select the right Claude model tier, repair unders
 
 | # | Official Named Skill (`CCAR-P v1.1`) | Guide Section | Scenarios | Diagnostics | Practice Questions |
 |---|---|---|---|---|---|
-| 2.1 | **Model Tier Selection** | [§4.1](#41-model-tier-selection) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | — | [Q6](../Question-Bank/Questions.md) |
-| 2.2 | **System Prompt Diagnosis and Revision** | [§4.2](#42-system-prompt-diagnosis-and-revision) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | [Diag D3](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
-| 2.3 | **Prompting Technique Selection** | [§4.3](#43-prompting-technique-selection) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | — | [Q7](../Question-Bank/Questions.md) |
-| 2.4 | **Context Composition and Token Economics** | [§4.4](#44-context-composition-and-token-economics) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | — | [Questions.md](../Question-Bank/Questions.md) |
-| 2.5 | **Cache Breakpoints and Reusable Packaging** | [§4.5](#45-cache-breakpoints-and-reusable-packaging) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | [cert_diagnostics.py](../cert_diagnostics.py) | [Questions.md](../Question-Bank/Questions.md) |
-| 2.6 | **Reasoning Effort and Context Lifecycle** | [§4.6](#46-reasoning-effort-and-context-lifecycle) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | — | [Q8–Q9](../Question-Bank/Questions.md) |
+| 2.1 | **Model Tier Selection** | [Section 4.1](#41-model-tier-selection) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | — | [Q6](../Question-Bank/Questions.md) |
+| 2.2 | **System Prompt Diagnosis and Revision** | [Section 4.2](#42-system-prompt-diagnosis-and-revision) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | [Diag D3](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| 2.3 | **Prompting Technique Selection** | [Section 4.3](#43-prompting-technique-selection) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | — | [Q7](../Question-Bank/Questions.md) |
+| 2.4 | **Context Composition and Token Economics** | [Section 4.4](#44-context-composition-and-token-economics) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | — | [Questions.md](../Question-Bank/Questions.md) |
+| 2.5 | **Cache Breakpoints and Reusable Packaging** | [Section 4.5](#45-cache-breakpoints-and-reusable-packaging) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | [cert_diagnostics.py](../cert_diagnostics.py) | [Questions.md](../Question-Bank/Questions.md) |
+| 2.6 | **Reasoning Effort and Context Lifecycle** | [Section 4.6](#46-reasoning-effort-and-context-lifecycle) | [Scenarios S4–S6](../Architecture-Scenarios/Scenarios.md) | — | [Q8–Q9](../Question-Bank/Questions.md) |
 
 ---
 
@@ -52,7 +52,7 @@ config:
 ---
 flowchart TD
     T0["Token 0:\nSystem Prompt + Policy"] --> T1["Tool Schemas\n+ Static Skills"]
-    T1 --> BP["Cache Breakpoint 1\n(cache_control: ephemeral)"]
+    T1 --> BP["Cache Breakpoint 1\n(ephemeral cache)"]
     BP --> T2["Static Corpus /\nFew-Shot Examples"]
     T2 --> BP2["Cache Breakpoint 2"]
     BP2 --> Dyn["Dynamic User Query\n+ Session Turns"]
@@ -70,9 +70,17 @@ Notice the ordering invariant: **Tools -> System -> Messages**, with **static co
 
 | Model Tier (`5.5` Active) | Best-Fit Workloads | Avoid When | Key Economic / API Nuance |
 |---|---|---|---|
-| **`claude-haiku-5-5`** | High-throughput classification, routing, guardrail checks, simple extraction | Deep multi-constraint architectural synthesis or subtle legal reasoning | Watch the **`100K`-token prompt-length tier cliff** on Haiku 5.5 (`<=100K` vs `>100K` pricing) and `0.1x` cache reads |
-| **`claude-sonnet-5-5`** | Default enterprise workhorse: coding, `RAG` synthesis, tool orchestration, balanced Service Level Agreements (`SLAs`) | Ultra-low-latency `< 300 ms` binary routing or frontier mathematical/legal edge cases | `0.05x` cache reads make large static system/corpus prefixes highly economical |
-| **`claude-opus-5-5`** | Complex architectural reasoning, high-stakes financial/legal analysis, multi-step planning | High-volume repetitive extraction where `claude-haiku-5-5` or `claude-sonnet-5-5` already meets the quality floor | Highest per-token cost and latency; defaults to `medium` adaptive effort unless tuned |
+| **`claude-haiku-5-5`** | High-throughput classification, routing, guardrail checks, and simple extraction | Deep multi-constraint architectural synthesis or subtle legal reasoning | Watch the **`100K`-token prompt-length tier cliff** on Haiku 5.5 (`<=100K` vs `>100K` pricing) and `0.1x` cache reads |
+| **`claude-sonnet-5-5`** | Default enterprise workhorse for coding, `RAG` synthesis, tool orchestration, and balanced Service Level Agreements (`SLAs`) | Ultra-low-latency `< 300 ms` binary routing or frontier mathematical and legal edge cases | `0.05x` cache reads make large static system and corpus prefixes highly economical |
+| **`claude-opus-5-5`** | Complex architectural reasoning, high-stakes financial or legal analysis, and multi-step planning | High-volume repetitive extraction where `claude-haiku-5-5` or `claude-sonnet-5-5` already meets the quality floor | Highest per-token cost and latency; defaults to `medium` adaptive effort unless tuned |
+
+**Model Tier vs. Effort & Rejection Rationale Matrix:**
+
+| Model Tier | Default & Tunable Effort | Latency Profile | Cost Profile (Including `100K` Cliff) | Quality Ceiling | Why Rejected Alternatives Fail |
+|---|---|---|---|---|---|
+| **`claude-haiku-5-5`** | Defaults to `medium` adaptive effort; lower to `low` for deterministic routing | Fastest time-to-first-token and decode speed for sub-second guardrails and triage | Lowest base token rate up to `100K` input tokens, with `0.1x` cache reads; crosses a sharp **`>100K` tier pricing cliff** on long prompts | High reliability on structured extraction, classification, and single-step policy checks | Choosing `claude-sonnet-5-5` or `claude-opus-5-5` for simple high-volume routing blows latency SLAs and inflates spend without lifting classification accuracy |
+| **`claude-sonnet-5-5`** | Supports `low`, `medium`, `high`, and `max` via `output_config.effort` | Moderate latency suited to interactive coding, `RAG` synthesis, and multi-turn agents | Balanced mid-tier pricing with **`0.05x` cache reads**, keeping large shared prefixes economical without a `100K` cliff penalty | Strong multi-step tool orchestration, code generation, and grounded synthesis | Choosing `claude-haiku-5-5` drops accuracy on multi-step tool synthesis or `>100K` context economics, while choosing `claude-opus-5-5` adds avoidable latency and cost |
+| **`claude-opus-5-5`** | Defaults to `medium` adaptive effort; raise to `high` or `max` for frontier synthesis | Highest latency, especially when paired with `high` or `max` adaptive thinking | Highest base input and output token cost, partially offset by `0.05x` cache reads on static prefixes | Frontier reasoning depth across ambiguous legal, financial, and architectural constraints | Choosing `claude-haiku-5-5` or `claude-sonnet-5-5` misses subtle cross-document contradictions and multi-constraint edge cases |
 
 **Exam insight:** Never upgrade a model tier to fix an **underspecified prompt** or a **broken retriever**. Diagnose prompt clarity and retrieval evidence first; upgrade the tier only when the task genuinely exceeds the current tier's reasoning capacity.
 
@@ -89,6 +97,20 @@ Notice the ordering invariant: **Tools -> System -> Messages**, with **static co
 
 **Verified compatibility rule:** Structured outputs (`output_config={"format": ...}`) are **incompatible with the `Citations` API** on the same call, and **assistant prefill** (sending a partial assistant message such as `'{'`) returns **HTTP `400`** on Claude `4.6+` and `5.x`.
 
+| Failure Symptom | Underspecified / Over-Constrained Prompt | Target Revision |
+|---|---|---|
+| **Over-refusal on valid queries** | *"Never discuss pricing or competitor products."* | *"Answer pricing questions strictly from `<pricing_table>`. For unlisted items, reply `unavailable`."* |
+| **Format drift in downstream parser** | *"Please return a clean JSON object."* | Enforce `output_config={"format": {"type": "json_schema", ...}}` or `.parse(output_format=Model)`. |
+| **Robotic customer replies** | *"Always start with the exact 3-sentence greeting template."* | Constrain invariants (policy citation, refund cap) while allowing natural phrasing. |
+
+**Before/After Prompt Redline Comparison:**
+
+| Version | Prompt Text | Architectural Diagnosis |
+|---|---|---|
+| **Underspecified (Fails on drift & hallucination)** | `"You are a helpful support agent. Answer customer questions about pricing and refunds. Please return JSON."` | Lacks explicit data boundaries for unlisted plans, relies on polite JSON wording instead of `output_config.format`, and leaves refund limits undefined. |
+| **Over-Constrained (Fails on over-refusal & tone)** | `"Never discuss pricing or competitor products. Always start with our exact 3-sentence greeting template and never deviate from the script."` | Uses a broad negative ban that blocks legitimate public pricing questions and forces rigid phrasing that hurts customer comprehension. |
+| **Balanced XML-Delimited Invariant Revision (Target)** | `"<instructions>Answer pricing questions using only <pricing_table>. If an item is missing, return 'unavailable'. Enforce <policy_invariants> (cite policy ID and cap self-serve refunds at $100) while keeping phrasing natural and concise.</instructions>"` paired with `output_config={"format": {"type": "json_schema", ...}}` | Separates instructions from reference data with XML tags, replaces vague bans with positive scope and an explicit fallback, and enforces JSON deterministically via schema. |
+
 ---
 
 ### 4.3 Prompting Technique Selection
@@ -97,11 +119,11 @@ Notice the ordering invariant: **Tools -> System -> Messages**, with **static co
 
 | Technique | Best When | Avoid When | Token Impact |
 |---|---|---|---|
-| **Zero-shot** | Clear, unambiguous instructions with deterministic schema | Subtle domain formatting or edge-case taxonomy | Lowest |
-| **Few-shot** | Model misunderstands domain tone, edge-case boundaries, or label taxonomy | Examples are longer than needed or crowd out dynamic context | Moderate (cacheable) |
-| **Prompted reasoning (Chain-of-Thought, `CoT`)** | Legacy models (`<=4.5`) or explicit audit-visible intermediate steps | On `4.7+`/`5.x` where native adaptive thinking is cleaner and better calibrated | Higher output tokens |
-| **Native adaptive thinking** | Complex planning, math, code, or multi-constraint trade-offs | Simple classification where latency SLA is `< 500 ms` | Scales with `effort` |
-| **Structured output** | Downstream code parses fields deterministically (`output_config={"format": ...}`) | When `Citations` feature is required on the same call | Minimal overhead (24h grammar cache) |
+| **Zero-shot** | The instructions are clear and unambiguous, and you have a deterministic schema. | The task requires subtle domain formatting or an edge-case label taxonomy. | Minimal input and output token overhead because no examples or reasoning traces are added. |
+| **Few-shot** | The model misunderstands domain tone, edge-case boundaries, or a specific label taxonomy. | The examples are longer than necessary or crowd out dynamic user context. | Moderate input token increase, which becomes inexpensive when placed before a cache breakpoint. |
+| **Prompted reasoning (Chain-of-Thought, `CoT`)** | You are targeting legacy models (`4.5` or earlier) or need audit-visible intermediate steps. | You are using `4.7+` or `5.x` models where native adaptive thinking is cleaner and better calibrated. | Higher output token consumption because intermediate reasoning steps are generated as visible text. |
+| **Native adaptive thinking** | The task involves complex planning, math, code, or multi-constraint architectural trade-offs. | You are running simple classification with a strict latency service-level agreement under `500 ms`. | Scales dynamically with the configured `output_config.effort` level (`low`, `medium`, `high`, or `max`). |
+| **Structured output** | Downstream code must parse fields deterministically via `output_config={"format": ...}`. | You also need span-level `Citations` enabled on the exact same API call. | Minimal overhead because the constrained-decoding grammar is cached for `24` hours. |
 
 ---
 
@@ -131,6 +153,22 @@ Notice the ordering invariant: **Tools -> System -> Messages**, with **static co
 
 If your static prefix is shorter than the model's floor (for example, `1,500` tokens on `claude-opus-4-7`), the API **silently skips caching** without raising an error, and you pay `1.0x` input price on every call.
 
+**Reusable Packaging (`Agent Skills` & Shared Static Prefix Blocks):**
+
+When separate teams or workflow endpoints each author their own slightly different system prompt or reorder their tool definitions, every variant produces a distinct prefix hash at Token `0`. That fragmentation forces each workflow to pay `1.25x` cache-write costs repeatedly and lowers aggregate cache hit rates. Packaging shared domain rules, tool schemas, and policy tables into versioned **`Agent Skills`** or a single shared static prefix module lets triage, analysis, and drafting workflows reuse the exact same cached prefix while appending only their small workflow-specific suffix after the breakpoint:
+
+```python
+SHARED_PREFIX_V1 = [
+    {
+        "type": "text",
+        "text": "<company_policy_v1>...shared 2,000-token compliance & skill bundle...</company_policy_v1>",
+        "cache_control": {"type": "ephemeral"},
+    }
+]
+# Both triage_workflow() and drafting_workflow() prepend SHARED_PREFIX_V1 verbatim
+# before appending their small dynamic task instructions and user message.
+```
+
 ---
 
 ### 4.6 Reasoning Effort and Context Lifecycle
@@ -142,6 +180,38 @@ If your static prefix is shorter than the model's floor (for example, `1,500` to
 - **Context Editing (`context-management-2025-06-27`):** Strips stale tool results (`clear_tool_uses_20250919`) or older thinking blocks (`clear_thinking_20251015`) once they are no longer needed, keeping the active window lean.
 - **Compaction:** Summarizes older conversation turns into a compact continuation state. Use **threshold-triggered compaction (`compact-2026-01-12`)** for long autonomous loops, or **on-demand compaction (`compact-2026-09-04`)** at explicit phase boundaries. **Important incompatibility:** threshold compaction (`compact-2026-01-12`) **cannot** be combined with `context-management-2025-06-27` in the same API call.
 - **Memory Tool (`memory_20250818`):** Externalizes durable facts (user preferences, resolved sub-goals, environment state) outside the context window so fresh sessions or compacted turns remain accurate.
+
+| Lifecycle Mechanism | Trigger & Scope | Compatibility & Invariants | Best Fit |
+|---|---|---|---|
+| **Threshold Compaction (`compact-2026-01-12`)** | Fires automatically at a configured token threshold | Incompatible with `context-management-2025-06-27` in the same call | Long autonomous loops where turn count is unpredictable |
+| **On-Demand Compaction (`compact-2026-09-04`)** | Invoked explicitly at clean workflow phase boundaries | Pin exact **Case Facts** (IDs, amounts, dates) outside the summary | Multi-phase workflows (intake → analysis → drafting) |
+| **Context Editing (`context-management-2025-06-27`)** | Clears stale `tool_use` / thinking blocks in-place | Preserves recent turns without summarizing earlier dialogue | Tool-heavy sessions bloated by large intermediate outputs |
+| **Memory Tool (`memory_20250818`)** | Reads and writes durable facts outside the prompt | Survives session resets and compaction boundaries | Cross-session preferences and resolved milestone state |
+
+**Context Lifecycle & Effort Decision Flow:**
+
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    Start["Long-Running Workload"] --> Q1{"Need more or less\nreasoning depth?"}
+    Q1 -->|"Yes"| Eff["Tune\noutput_config.effort\n(low/medium/high/max)"]
+    Q1 -->|"No"| Q2{"Cross-session facts\nmust survive reset?"}
+    Eff --> Q2
+    Q2 -->|"Yes"| Mem["Add memory_20250818\noutside prompt"]
+    Q2 -->|"No"| Q3{"Primary context\nbloat source?"}
+    Mem --> Q3
+    Q3 -->|"Stale tool outputs"| CE["Use context-management-\n2025-06-27 with\nclear_tool_uses_20250919"]
+    Q3 -->|"Long turn history"| Q4{"Clear phase\nboundaries exist?"}
+    Q4 -->|"Yes"| COn["Use\ncompact-2026-09-04\n(on-demand)"]
+    Q4 -->|"No"| CTh["Use\ncompact-2026-01-12\n(threshold-triggered)"]
+    CTh --> Warn["Note: Never combine\ncompact-2026-01-12 with\ncontext-management-\n2025-06-27"]
+```
 
 ---
 
@@ -204,6 +274,20 @@ if __name__ == "__main__":
 ```
 
 **Why this works & edge cases:** `thinking={"type": "adaptive"}` lets `claude-sonnet-5-5` allocate reasoning dynamically under `effort="medium"` without risking HTTP `400` from legacy `budget_tokens`. Note that if you also need span-level `Citations` on the same document, you must remove `output_config["format"]` from this call and extract JSON in a second pass.
+
+```python
+# INVALID on Claude 4.7+/5.x (causes HTTP 400):
+invalid_payload = {
+    "model": "claude-sonnet-5-5",
+    "thinking": {"type": "enabled", "budget_tokens": 2048},   # Rejected on 4.7+/5.x
+    "citations": {"enabled": True},                           # Incompatible with output_config.format
+    "output_config": {"format": {"type": "json_schema", "schema": {}}},
+    "messages": [
+        {"role": "user", "content": "Classify this ticket."},
+        {"role": "assistant", "content": "{"},                # Prefill rejected on 4.6+
+    ],
+}
+```
 
 ### Example 2: Worked Numerical Cache-Cost Trace (Broken vs. Fixed Prefix Ordering)
 
@@ -273,10 +357,10 @@ print("Fixed: ", calculate_daily_cache_cost(10_000, 100, 4_000, 1_000, 3.00))
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **Adaptive Thinking (`effort`)** | **Legacy `budget_tokens`** | Adaptive thinking lets `4.7+`/`5.x` scale reasoning dynamically; `budget_tokens` is fixed-cap and rejected (`400`) on `4.7+`/`5.x` | Look for `claude-sonnet-5-5` or `claude-opus-4-7` in the stem | "`4.7+` and `5.x` = adaptive + effort only" |
-| **Context Editing** | **Compaction** | Context editing strips stale tool/thinking blocks; compaction summarizes older conversation turns | Look for "huge raw search payloads" (editing) vs "multi-hour turn history" (compaction) | "Editing = prune payloads; Compaction = summarize turns" |
-| **`compact-2026-01-12`** | **`compact-2026-09-04`** | `2026-01-12` is threshold-triggered (incompatible with `context-management-2025-06-27`); `2026-09-04` is on-demand | Look for "cannot combine with `clear_tool_uses`" | "`01-12` = auto-threshold; `09-04` = on-demand" |
-| **Assistant Prefill** | **Structured Outputs (`output_config.format`)** | Prefill (`400` on `4.6+`) nudges output text; `output_config.format` enforces a JSON schema deterministically | Look for `"model": "claude-sonnet-5-5"` + guaranteed JSON requirement | "Prefill is dead on `4.6+`; use `output_config.format`" |
+| **Adaptive Thinking (`effort`)** | **Legacy `budget_tokens`** | Adaptive thinking lets `4.7+` and `5.x` scale reasoning dynamically; `budget_tokens` is fixed-cap and rejected (`400`) on `4.7+` and `5.x` | Look for `claude-sonnet-5-5` or `claude-opus-4-7` in the stem | Always use adaptive thinking with `output_config.effort` on `4.7+` and `5.x` models instead of `budget_tokens`. |
+| **Context Editing** | **Compaction** | Context editing strips stale tool and thinking blocks; compaction summarizes older conversation turns | Look for huge raw search payloads (editing) versus multi-hour turn history (compaction) | Use context editing to prune bulky tool payloads in-place, and use compaction to summarize long turn histories. |
+| **`compact-2026-01-12`** | **`compact-2026-09-04`** | `2026-01-12` is threshold-triggered (incompatible with `context-management-2025-06-27`); `2026-09-04` is on-demand | Look for "cannot combine with `clear_tool_uses`" | Choose `compact-2026-01-12` for automatic threshold triggers, and choose `compact-2026-09-04` for explicit phase boundaries. |
+| **Assistant Prefill** | **Structured Outputs (`output_config.format`)** | Prefill (`400` on `4.6+`) nudges output text; `output_config.format` enforces a JSON schema deterministically | Look for `"model": "claude-sonnet-5-5"` paired with a guaranteed JSON requirement | Never use assistant prefill on `4.6+` or `5.x` models; enforce JSON schemas with `output_config.format` or `.parse()`. |
 
 ---
 
@@ -297,12 +381,12 @@ print("Fixed: ", calculate_daily_cache_cost(10_000, 100, 4_000, 1_000, 3.00))
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] **Skill 2.1:** I can choose between `claude-haiku-5-5`, `claude-sonnet-5-5`, and `claude-opus-5-5` (and spot Haiku 5.5's `100K` tier cliff) ([§4.1](#41-model-tier-selection)).
-- [ ] **Skill 2.2:** I can diagnose prompt underspecification and fix it with explicit scope boundaries and `output_config={"format": ...}` ([§4.2](#42-system-prompt-diagnosis-and-revision)).
-- [ ] **Skill 2.3:** I can match zero-shot, few-shot, `CoT`, adaptive thinking, and structured output to task complexity without wasting tokens ([§4.3](#43-prompting-technique-selection)).
-- [ ] **Skill 2.4:** I can calculate cache-write vs. cache-read (`0.05x`/`0.1x`) economics and spot dynamic prefix invalidation ([§4.4](#44-context-composition-and-token-economics), [§5 Example 2](#example-2-worked-numerical-cache-cost-trace-broken-vs-fixed-prefix-ordering)).
-- [ ] **Skill 2.5:** I know the exact `512` / `1,024` / `2,048` / `4,096` cache floors and `Tools -> System -> Messages` ordering ([§4.5](#45-cache-breakpoints-and-reusable-packaging)).
-- [ ] **Skill 2.6:** I can combine adaptive thinking `effort` with context editing, compaction (`2026-01-12` vs `2026-09-04`), and `memory_20250818` ([§4.6](#46-reasoning-effort-and-context-lifecycle)).
+- [ ] **Skill 2.1:** I can choose between `claude-haiku-5-5`, `claude-sonnet-5-5`, and `claude-opus-5-5` (and spot Haiku 5.5's `100K` tier cliff) ([Section 4.1](#41-model-tier-selection)).
+- [ ] **Skill 2.2:** I can diagnose prompt underspecification and fix it with explicit scope boundaries and `output_config={"format": ...}` ([Section 4.2](#42-system-prompt-diagnosis-and-revision)).
+- [ ] **Skill 2.3:** I can match zero-shot, few-shot, `CoT`, adaptive thinking, and structured output to task complexity without wasting tokens ([Section 4.3](#43-prompting-technique-selection)).
+- [ ] **Skill 2.4:** I can calculate cache-write vs. cache-read (`0.05x`/`0.1x`) economics and spot dynamic prefix invalidation ([Section 4.4](#44-context-composition-and-token-economics), [Section 5 Example 2](#example-2-worked-numerical-cache-cost-trace-broken-vs-fixed-prefix-ordering)).
+- [ ] **Skill 2.5:** I know the exact `512` / `1,024` / `2,048` / `4,096` cache floors and `Tools -> System -> Messages` ordering ([Section 4.5](#45-cache-breakpoints-and-reusable-packaging)).
+- [ ] **Skill 2.6:** I can combine adaptive thinking `effort` with context editing, compaction (`2026-01-12` vs `2026-09-04`), and `memory_20250818` ([Section 4.6](#46-reasoning-effort-and-context-lifecycle)).
 
 ---
 

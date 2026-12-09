@@ -22,14 +22,14 @@ Domain 3 carries the **highest weight (`21%`)** on the `CCAR-P` exam. It tests w
 
 | # | Official Named Skill (`CCAR-P v1.1`) | Guide Section | Scenarios | Diagnostics | Practice Questions |
 |---|---|---|---|---|---|
-| 3.1 | **Least-Privilege Tool Configuration** | [§4.1](#41-least-privilege-tool-configuration) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | — | [Q10](../Question-Bank/Questions.md) |
-| 3.2 | **Authentication and Authorization Posture** | [§4.2](#42-authentication-and-authorization-posture) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | [Diag D4](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
-| 3.3 | **Relieving the Binding Performance Constraint** | [§4.3](#43-relieving-the-binding-performance-constraint) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | — | [Questions.md](../Question-Bank/Questions.md) |
-| 3.4 | **Instrumentation and Monitoring Gaps** | [§4.4](#44-instrumentation-and-monitoring-gaps) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | — | [Q11](../Question-Bank/Questions.md) |
-| 3.5 | **Retrieval Architecture Selection** | [§4.5](#45-retrieval-architecture-selection) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | [cert_diagnostics.py](../cert_diagnostics.py) | [Questions.md](../Question-Bank/Questions.md) |
-| 3.6 | **Connection Mechanism Selection** | [§4.6](#46-connection-mechanism-selection) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | — | [Q12–Q13](../Question-Bank/Questions.md) |
-| 3.7 | **Progressive Discovery vs. Monolithic Context Loading** | [§4.7](#47-progressive-discovery-vs-monolithic-context-loading) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | [Diag D5](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
-| 3.8 | **Production Reliability Controls** | [§4.8](#48-production-reliability-controls) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | [cert_diagnostics.py](../cert_diagnostics.py) | [Questions.md](../Question-Bank/Questions.md) |
+| 3.1 | **Least-Privilege Tool Configuration** | [Section 4.1](#41-least-privilege-tool-configuration) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | — | [Q10](../Question-Bank/Questions.md) |
+| 3.2 | **Authentication and Authorization Posture** | [Section 4.2](#42-authentication-and-authorization-posture) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | [Diag D4](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| 3.3 | **Relieving the Binding Performance Constraint** | [Section 4.3](#43-relieving-the-binding-performance-constraint) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | — | [Questions.md](../Question-Bank/Questions.md) |
+| 3.4 | **Instrumentation and Monitoring Gaps** | [Section 4.4](#44-instrumentation-and-monitoring-gaps) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | — | [Q11](../Question-Bank/Questions.md) |
+| 3.5 | **Retrieval Architecture Selection** | [Section 4.5](#45-retrieval-architecture-selection) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | [cert_diagnostics.py](../cert_diagnostics.py) | [Questions.md](../Question-Bank/Questions.md) |
+| 3.6 | **Connection Mechanism Selection** | [Section 4.6](#46-connection-mechanism-selection) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | — | [Q12–Q13](../Question-Bank/Questions.md) |
+| 3.7 | **Progressive Discovery vs. Monolithic Context Loading** | [Section 4.7](#47-progressive-discovery-vs-monolithic-context-loading) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | [Diag D5](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| 3.8 | **Production Reliability Controls** | [Section 4.8](#48-production-reliability-controls) | [Scenarios S7–S9](../Architecture-Scenarios/Scenarios.md) | [cert_diagnostics.py](../cert_diagnostics.py) | [Questions.md](../Question-Bank/Questions.md) |
 
 ---
 
@@ -87,6 +87,47 @@ Notice how each decision narrows the surface area: choose the lightest retrieval
 - **Structured Error Contracts:** Return `isError: true` with an explicit error category and `isRetryable` flag when a tool fails—**while treating `0` matching records as a valid empty result (`isError: false, count: 0`)**, not an error.
 - **Extended Thinking + `tool_choice` Constraint:** When extended or adaptive thinking is active, `tool_choice` **must** be `"auto"` or `"none"`. Passing `"any"` or forcing a specific tool returns **HTTP `400`**.
 
+```json
+// INVALID: missing additionalProperties: false, and forced tool_choice="any" with thinking -> HTTP 400
+{
+  "thinking": {"type": "adaptive"},
+  "tool_choice": {"type": "any"},
+  "tools": [{"name": "lookup_order", "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}}}]
+}
+
+// VALID: strict schema prevents hallucinated parameters, and tool_choice="auto" works with thinking
+{
+  "thinking": {"type": "adaptive"},
+  "tool_choice": {"type": "auto"},
+  "tools": [{
+    "name": "lookup_order",
+    "strict": true,
+    "input_schema": {
+      "type": "object",
+      "properties": {"order_id": {"type": "string"}},
+      "required": ["order_id"],
+      "additionalProperties": false
+    }
+  }]
+}
+```
+
+Similarly, distinguish an empty search result from an infrastructure failure in your tool return payload:
+
+```python
+# INVALID: marks 0 valid matches as an error, or hides a DB timeout behind an empty list []
+# return {"isError": True, "message": "No matching policies found"}
+# return []  # On TimeoutError!
+
+# VALID: 0 valid hits is a normal empty set; infrastructure timeouts return isError=True
+def handle_policy_search(results: list[dict] | None, timed_out: bool) -> dict:
+    if timed_out:
+        return {"isError": True, "category": "upstream_timeout", "isRetryable": True}
+    if not results:
+        return {"isError": False, "count": 0, "records": []}
+    return {"isError": False, "count": len(results), "records": results}
+```
+
 ---
 
 ### 4.2 Authentication and Authorization Posture
@@ -99,6 +140,23 @@ Notice how each decision narrows the surface area: choose the lightest retrieval
 - **Per-Caller Authorization Inside the Tool Server:** Enforce Role-Based or Attribute-Based Access Control (`RBAC`/`ABAC`) inside the downstream tool server for the *end caller's identity*, never trusting the LLM to filter unauthorized records after fetching them.
 - **HTTP Transport Hardening:** On Streamable HTTP `MCP` servers, validate the `Origin` header to block cross-site request forgery and bind local development servers to `127.0.0.1`.
 
+```mermaid
+---
+config:
+  fontFamily: "Arial, sans-serif"
+---
+sequenceDiagram
+    participant U as "End User<br/>(Caller Identity)"
+    participant A as "Agent Runtime"
+    participant S as "MCP Server A<br/>(Audience: mcp-a)"
+    participant B as "MCP Server B<br/>(Audience: mcp-b)"
+    U->>A: "Request with OAuth 2.1<br/>Token (aud=mcp-a)"
+    A->>S: "Call Tool with Caller Token"
+    S-->>A: "200 OK (Caller RBAC Enforced)"
+    A->>B: "Replay Token (aud=mcp-a)"
+    B-->>A: "401 Unauthorized (RFC 8707<br/>Audience Mismatch)"
+```
+
 ---
 
 ### 4.3 Relieving the Binding Performance Constraint
@@ -107,13 +165,24 @@ Notice how each decision narrows the surface area: choose the lightest retrieval
 
 **How to relieve the binding constraint at lowest cost to the other:**
 - **If Latency is Binding:**
-  1. Enable **prompt caching** on static tool schemas and system instructions (reduces Time-To-First-Token (`TTFT`) and relieves cache-aware `ITPM` limits).
+  1. Enable **prompt caching** on static tool schemas and system instructions (reduces Time-To-First-Token (`TTFT`) and relieves cache-aware Input Tokens Per Minute (`ITPM`) limits).
   2. **Parallelize** independent tool calls in a single turn rather than chaining sequential turns.
   3. Reduce Retrieval-Augmented Generation (`RAG`) `top_k` depth or switch the routing/classification node to `claude-haiku-5-5`.
 - **If Accuracy is Binding:**
-  1. Upgrade retrieval quality first with **Contextual Retrieval** + hybrid `BM25`/dense search + cross-encoder reranking.
+  1. Upgrade retrieval quality first with **Contextual Retrieval** paired with hybrid `BM25`/dense search and cross-encoder reranking.
   2. Split monolithic prompts into focused specialist subagents with `strict: true` tool schemas.
   3. Increase adaptive thinking `effort` (`medium` -> `high`) or upgrade the reasoning node to `claude-sonnet-5-5` / `claude-opus-5-5`.
+
+**Binding-Constraint Trade-Off Table:**
+
+| Binding Constraint | Optimization Lever | Effect on Binding Constraint | Impact on Non-Binding Constraint | When to Avoid |
+|---|---|---|---|---|
+| **Latency** | **Prompt caching on static prefix** | Cuts Time-To-First-Token (`TTFT`) and relieves cache-aware `ITPM` limits | Preserves full reasoning and retrieval accuracy with zero quality loss | Never avoid when static prefixes exceed the minimum cacheable token threshold |
+| **Latency** | **Parallel tool execution** | Collapses multiple sequential tool turns into a single network round-trip | Preserves accuracy when tool inputs are independent of one another | Avoid when a downstream tool depends on the output of an earlier tool |
+| **Latency** | **Lowering `RAG` `top_k` or routing to `claude-haiku-5-5`** | Reduces retrieved context tokens and per-turn generation time | May lower recall on multi-fact queries or degrade complex classification | Avoid when accuracy or groundedness is already near its minimum threshold |
+| **Accuracy** | **Contextual Retrieval with hybrid search and reranking** | Recovers missing document context and filters irrelevant chunks before generation | Adds indexing cost and a small reranker latency overhead on each query | Avoid when the entire static corpus fits within `60%` of the context window |
+| **Accuracy** | **Focused specialist subagents with `strict: true`** | Reduces tool-selection confusion and eliminates hallucinated arguments | Adds orchestrator-to-subagent handoff latency and extra token overhead | Avoid for simple workflows with five or fewer tools and a tight sub-second `SLA` |
+| **Accuracy** | **Higher thinking `effort` or model tier upgrade** | Improves multi-step reasoning, edge-case handling, and schema adherence | Increases `TTFT`, total response latency, and per-request token cost | Avoid on high-`QPS`, latency-bound routing or simple extraction tasks |
 
 ---
 
@@ -126,6 +195,16 @@ Notice how each decision narrows the surface area: choose the lightest retrieval
 - **LLM-Specific Telemetry:** Log `request-id` headers, model version, `stop_reason`, input/output tokens, `cache_creation_input_tokens`, `cache_read_input_tokens`, and `p95`/`p99` tool latency.
 - **SDK Double-Instrumentation Trap:** Note that `anthropic>=2.0` (`2.14.0`) ships **built-in OTel tracing** by default. If you also attach `opentelemetry-instrumentation-genai-anthropic` without disabling one of them, you will emit duplicate spans and skew latency/cost dashboards.
 
+**Telemetry-Gap Diagnostic Table:**
+
+| Silent Production Failure | Missing `OTel` Span or Metric | Monitoring Strategy That Surfaces It |
+|---|---|---|
+| **Slow or failing downstream retriever or `MCP` tool hidden behind HTTP `200`** | Missing child span for the retriever query or `MCP` tool call with `trace_id` propagation | Propagate W3C `traceparent` across orchestrator, subagents, and tool servers, and alert on `p95`/`p99` tool span duration and `isError` rate |
+| **Sudden `TTFT` spikes and `ITPM` exhaustion from broken prompt cache** | Missing `cache_creation_input_tokens` and `cache_read_input_tokens` attributes on model spans | Compute cache-hit ratio per route from token usage attributes and alert when cache reads drop while cache creations spike |
+| **Runaway multi-turn subagent loops burning token budgets** | Missing per-turn parent-child span hierarchy, `stop_reason`, and cumulative turn counter | Group LLM spans by root `trace_id`, track turn count per request, and alert on traces hitting `max_steps` or `stop_reason="max_tokens"` |
+| **Duplicate spans and inflated cost or latency dashboards (`anthropic>=2.0` trap)** | Redundant instrumentation from running `anthropic>=2.0` native `OTel` alongside `opentelemetry-instrumentation-genai-anthropic` | Audit `OTel` exporter pipelines for duplicate GenAI span emitters and disable one instrumentation source so each model call emits a single span |
+| **Ineffective retries masking a hard spend-cap `429`** | Missing `request-id` header, HTTP status, and error-type classification on failed API spans | Record the exact `429` error category (`enforced_spend_limit_reached` versus quota) and alert operations immediately on spend-cap errors |
+
 ---
 
 ### 4.5 Retrieval Architecture Selection
@@ -134,9 +213,29 @@ Notice how each decision narrows the surface area: choose the lightest retrieval
 
 | Architecture | Best When | Avoid When | Key Configuration Detail |
 |---|---|---|---|
-| **Full-Corpus Context** | Corpus fits in `<= 60%` of context window and updates infrequently | Corpus is `> 500k` tokens or changes minute-by-minute | Place corpus before cache breakpoint for up to ~90% input cost savings |
-| **Pre-Built RAG Pipeline** | Large corpus (`>= 1M` tokens) or tight latency SLA (`<= 2.5 s`) | Rapidly mutating live operational state with no indexing pipeline | Use **Contextual Retrieval** (contextualized chunks + hybrid `BM25`/dense + reranker + abstention fallback) |
-| **Agentic Search with Tools** | Dynamic data, multi-hop code/repo exploration, relaxed latency SLA | Strict sub-2s real-time SLA or high Queries Per Second (`QPS`) where multi-turn loops blow cost | Cap search turns (`max_steps`) and return explicit partial-evidence status |
+| **Full-Corpus Context** | Corpus fits in `<= 60%` of context window and updates infrequently | Corpus is `> 500k` tokens or changes minute-by-minute | Place the corpus before the cache breakpoint for up to ~90% input cost savings |
+| **Pre-Built RAG Pipeline** | Large corpus (`>= 1M` tokens) or tight latency SLA (`<= 2.5 s`) | Rapidly mutating live operational state with no indexing pipeline | Use **Contextual Retrieval** with contextualized chunks, hybrid `BM25` and dense search, a reranker, and an abstention fallback |
+| **Agentic Search with Tools** | Dynamic data, multi-hop code/repo exploration, relaxed latency SLA | Strict sub-2s real-time SLA or high Queries Per Second (`QPS`) where multi-turn loops blow cost | Cap search turns (`max_steps`) and return an explicit partial-evidence status |
+
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    Start["Knowledge Retrieval\nDecision"] --> Size{"Corpus <= 60% of\nContext Window?"}
+    Size -- "Yes, static or\nslowly updated" --> Full["Full-Corpus Context\n+ Prompt Caching"]
+    Size -- "No, large or\nfast-changing" --> Query{"Query Pattern\nand SLA?"}
+    Query -- "Single-fact or\ntight SLA <= 2.5 s" --> RAG["Pre-Built Hybrid RAG\n(BM25 + Dense)"]
+    Query -- "Multi-hop repo or\nrelaxed SLA" --> Agentic["Agentic Search\nwith max_steps Cap"]
+    RAG --> Index["Add Contextual\nRetrieval + Reranker"]
+    Index --> Abstain{"Grounded Evidence\nAbove Threshold?"}
+    Abstain -- "Yes" --> Answer["Generate Grounded\nResponse with Cites"]
+    Abstain -- "No" --> Fallback["Trigger Abstention\nFallback Message"]
+```
 
 **Why Contextual Retrieval matters:** Standard chunking strips document-level context (for example, a chunk saying `"Revenue grew 3%"` without stating which company or fiscal quarter). Prepending a short, LLM-generated contextual summary to each chunk before embedding and `BM25` indexing reduces retrieval failures by **49%** (and **67%** when paired with reranking), while prompt caching makes indexing economical.
 
@@ -150,7 +249,15 @@ Notice how each decision narrows the surface area: choose the lightest retrieval
 |---|---|---|---|
 | **Model Context Protocol (`MCP`)** | Standardizing reusable tools/resources across multiple teams, clients, or agents | Simple single-app internal helper where protocol servers add needless ops | In Python `mcp>=2.0.0` (`2.3.0`), use `MCPServer` (`from mcp.server import MCPServer`) and `streamable_http_client` |
 | **Direct API / Command Line Interface (`CLI`)** | Single-application internal integration needing minimal latency and simplest operations | Shared enterprise capabilities requiring standardized auth and discovery across teams | Lowest network hop overhead; keep parameterized endpoints and strict schemas |
-| **Agent-to-Agent (`A2A`) Handoff** | Delegating to an autonomous remote agent with its own state, lifecycle, and trust boundary | Simple stateless CRUD tool calls | Uses `AgentCard` discovery (`A2A v1.0`) and JSON-RPC / Server-Sent Events (`SSE`) |
+| **Agent-to-Agent (`A2A`) Handoff** | Delegating to an autonomous remote agent with its own state, lifecycle, and trust boundary | Simple stateless Create, Read, Update, and Delete (`CRUD`) tool calls | Uses `AgentCard` discovery (`A2A v1.0`) and JavaScript Object Notation Remote Procedure Call (`JSON-RPC`) / Server-Sent Events (`SSE`) |
+
+**Three-Axis Connection Mechanism Matrix (`CCAR-P` Skill 3.6):**
+
+| Connection Mechanism | Latency | Security | Statefulness |
+|---|---|---|---|
+| **Model Context Protocol (`MCP`)** | Moderate overhead due to Streamable HTTP transport and `JSON-RPC` framing, though tool schemas remain cacheable | Enforces OAuth 2.1 with `RFC 8707` audience binding, `Origin` header validation, and per-caller `RBAC` inside `MCPServer` | Primarily stateless per tool invocation, with optional session-scoped resources or progress notifications |
+| **Direct API / `CLI`** | Lowest latency because calls execute in-process or over a direct internal hop with no protocol server intermediary | Relies on application-level identity and access controls, which risks over-privileged access if not narrowed per caller | Stateless by default for direct API endpoints and `CLI` commands unless wrapped in an explicit job store |
+| **Agent-to-Agent (`A2A`) Handoff** | Highest latency because it delegates across autonomous agent reasoning loops using `AgentCard` discovery and `SSE` | Crosses an explicit trust boundary requiring mutual authentication, scoped delegation tokens, and tenant isolation | Stateful across multi-turn asynchronous tasks with independent agent memory, lifecycle, and task status tracking |
 
 ---
 
@@ -161,6 +268,22 @@ Notice how each decision narrows the surface area: choose the lightest retrieval
 **Mechanism:**
 - **Progressive Discovery:** Load only lightweight tool names/descriptions or Skill metadata upfront, and fetch full tool schemas (`tool_search` via `tool_search_tool_regex_20251119` or `tool_search_tool_bm25_20251119`) or full Skill instructions (`SKILL.md`) **on demand** only when needed.
 - **When NOT to use Progressive Discovery:** If an agent uses only 3–5 small tools on 100% of requests under a strict sub-second `SLA`, loading those 3–5 tools once behind a prompt cache breakpoint is faster and avoids an extra discovery round-trip.
+
+| Context Loading Strategy | Upfront Input Tokens (60 Tools) | Tool-Selection Accuracy | Extra Discovery Round-Trip | Best Fit |
+|---|---|---|---|---|
+| **Monolithic Tool Loading** | High (~18,000–25,000 tokens per turn) | Degrades as similar schemas compete | None required because all schemas are already loaded upfront | Best when `<= 5` core tools are used on nearly every request |
+| **Progressive Discovery (`tool_search`)** | Low (~1,200–2,000 index tokens) | High because only relevant schemas enter context | Adds one lightweight discovery turn when a deferred tool is needed | Best for `20+` tools or large modular Skill catalogs |
+
+In practice, Progressive Discovery works in three steps: (1) register `tool_search` alongside deferred tool definitions (`"defer_loading": true`), (2) let Claude query `tool_search` when a user request needs a specialized capability, and (3) inject only the matched 1–2 full schemas into context for that turn:
+
+```json
+{
+  "tools": [
+    {"type": "tool_search_tool_bm25_20251119", "name": "tool_search"},
+    {"name": "issue_wire_refund", "description": "Refunds a settled invoice.", "defer_loading": true, "input_schema": {"type": "object"}}
+  ]
+}
+```
 
 ---
 
@@ -185,7 +308,7 @@ sequenceDiagram
 **Core reliability controls:**
 - **Idempotency Keys:** Required on **every** side-effecting tool behind retry logic (see [`IdempotentToolExecutor`](../cert_diagnostics.py)). Note that Anthropic's `/v1/messages` endpoint does **not** use an `Idempotency-Key` header, so idempotency for tool side effects must be enforced in your tool wrapper and downstream tool server.
 - **Exponential Backoff with Full Jitter + Retry Budgets:** Respect `Retry-After` headers on `429`/`529` responses, add randomized jitter to prevent thundering herds, and cap total retries (`max_retries=2` default in `anthropic` SDK) so failing calls do not cascade.
-- **Rate-Limit Diagnostics:** Distinguish a **spend-cap `429`** (`enforced_spend_limit_reached`, which retries cannot fix) from a **quota `429`** (`ITPM`/`OTPM`/Requests Per Minute (`RPM`)).
+- **Rate-Limit Diagnostics:** Distinguish a **spend-cap `429`** (`enforced_spend_limit_reached`, which retries cannot fix) from a **quota `429`** (`ITPM`, Output Tokens Per Minute (`OTPM`), or Requests Per Minute (`RPM`)).
 - **Fallback Routing:** When a primary surface or model tier experiences sustained `529` overload, degrade gracefully to a secondary region or fallback tier while preserving schema contracts.
 
 ---
@@ -328,8 +451,8 @@ if __name__ == "__main__":
 |---|---|---|---|
 | **Flip 1: `40K`-token static compliance manual (`<=60%` window)** | Corpus grows to `5M` technical documents with a `2.0 s` `SLA` | Flip from **Full-Corpus Context + Prompt Caching** to **Pre-Built Hybrid `RAG` + Contextual Retrieval + Reranker + abstention** | `5M` tokens cannot fit in context; agentic multi-turn search violates the `2.0 s` `SLA` |
 | **Flip 2: Single-app internal `CLI` wrapper for Jira** | Three other engineering teams and Claude Code want to share the integration | Flip from Direct `CLI` to a shared **`MCPServer`** over Streamable HTTP with OAuth 2.1 (`RFC 8707`) and `Origin` validation | Copy-pasting direct `CLI` wrappers fragments auth and schema maintenance |
-| **Flip 3: 5-tool specialist subagent** | Integration expands to 60 enterprise tools across CRM, ERP, and ticketing | Switch from monolithic upfront tool loading to **Progressive Discovery** (`tool_search`) and split into focused specialists | Loading 60 schemas upfront wastes thousands of input tokens per turn and degrades tool selection |
-| **Flip 4: Agentic search over live Git repos (`15 s` latency OK)** | Workload becomes a customer-facing `50 QPS` endpoint with `1.8 s` `p95` `SLA` | Replace multi-turn agentic search with a **Pre-Built Hybrid `RAG` index** refreshed via webhook/CDC | Multi-turn agentic loops at `50 QPS` blow both the `1.8 s` `SLA` and token budget |
+| **Flip 3: 5-tool specialist subagent** | Integration expands to 60 enterprise tools across Customer Relationship Management (`CRM`), Enterprise Resource Planning (`ERP`), and ticketing | Switch from monolithic upfront tool loading to **Progressive Discovery** (`tool_search`) and split into focused specialists | Loading 60 schemas upfront wastes thousands of input tokens per turn and degrades tool selection |
+| **Flip 4: Agentic search over live Git repos (`15 s` latency OK)** | Workload becomes a customer-facing `50 QPS` endpoint with `1.8 s` `p95` `SLA` | Replace multi-turn agentic search with a **Pre-Built Hybrid `RAG` index** refreshed via webhook or Change Data Capture (`CDC`) | Multi-turn agentic loops at `50 QPS` blow both the `1.8 s` `SLA` and token budget |
 
 ---
 
@@ -337,9 +460,9 @@ if __name__ == "__main__":
 
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
-| **Duplicate expense payouts during a `429` surge** | Client timed out after downstream execution and retried without an idempotency key | Gateway timeout logs + tool server `POST` logs | Non-idempotent side-effecting tool behind retry logic | Add a deterministic **idempotency key** on every side-effecting tool (`IdempotentToolExecutor`) | Doubling the HTTP timeout from `30 s` to `120 s` (still duplicates on `429` or dropped socket) |
-| **HTTP `400` on `tool_choice={"type": "any"}`** | Extended / adaptive thinking is enabled on the same request | Request payload (`thinking` + `tool_choice`) | Anthropic prohibits forced tool calls (`"any"` or named tool) when thinking is enabled | Use `tool_choice: {"type": "auto"}` or `"none"`, or disable thinking on that deterministic step | Changing the tool schema when the conflict is `thinking` + `tool_choice` |
-| **`429` persists even after exponential backoff and traffic drop** | Account hit a hard spend cap (`enforced_spend_limit_reached`) rather than `RPM`/`ITPM` quota | Error `type`/message and `retry-after` headers | Spend-cap exhaustion | Alert billing/ops to raise or reset spend limit; do not retry indefinitely | Adding more jitter or increasing `max_retries` |
+| **Duplicate expense payouts during a `429` surge** | Client timed out after downstream execution and retried without an idempotency key | Gateway timeout logs and tool server `POST` logs | Non-idempotent side-effecting tool behind retry logic | Add a deterministic **idempotency key** on every side-effecting tool (`IdempotentToolExecutor`) | Doubling the HTTP timeout from `30 s` to `120 s` (still duplicates on `429` or dropped socket) |
+| **HTTP `400` on `tool_choice={"type": "any"}`** | Extended / adaptive thinking is enabled on the same request | Request payload showing both `thinking` and `tool_choice` | Anthropic prohibits forced tool calls (`"any"` or named tool) when thinking is enabled | Use `tool_choice: {"type": "auto"}` or `"none"`, or disable thinking on that deterministic step | Changing the tool schema when the conflict is `thinking` + `tool_choice` |
+| **`429` persists even after exponential backoff and traffic drop** | Account hit a hard spend cap (`enforced_spend_limit_reached`) rather than `RPM`/`ITPM` quota | Error `type`, message, and `retry-after` headers | Spend-cap exhaustion | Alert billing or operations to raise or reset the spend limit, and do not retry indefinitely | Adding more jitter or increasing `max_retries` |
 | **Duplicate LLM spans in Datadog / Honeycomb** | Both `anthropic>=2.0` native `OTel` and `opentelemetry-instrumentation-genai-anthropic` are active | Trace span names and library initialization config | Double-instrumentation | Use one instrumentation source consistently | Attributing duplicate spans to retry loops |
 
 ---
@@ -348,10 +471,10 @@ if __name__ == "__main__":
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **Full-Corpus Context** | **Pre-Built `RAG`** | Full-corpus puts the whole static doc in cached context (`<=60%` window); `RAG` indexes large/changing corpora | Look for "`40K` static manual" (Full-Corpus) vs "`5M` docs, `2s` `SLA`" (`RAG`) | "Fits & static = Full-Corpus; Huge or fast = `RAG`" |
-| **`MCP`** | **`A2A` Handoff** | `MCP` connects Claude to **tools/resources**; `A2A` delegates to an **autonomous remote agent** with its own state | Look for "shared enterprise tool server" (`MCP`) vs "independent remote agent lifecycle" (`A2A`) | "`MCP` = Tools; `A2A` = Peers" |
-| **Empty Search Result** | **Tool Execution Error** | `0` matching records is valid (`isError: false, count: 0`); only infra/validation failures set `isError: true` | Look for "customer has no open orders" vs "database connection refused" | "Empty set is `isError: false`" |
-| **Idempotency Key** | **Longer HTTP Timeout** | Idempotency deduplicates retries safely; longer timeouts only delay failure detection | Look for "duplicate charges after retry" | "Timeouts wait; Idempotency deduplicates" |
+| **Full-Corpus Context** | **Pre-Built `RAG`** | Full-corpus puts the whole static document in cached context (`<=60%` window); `RAG` indexes large or changing corpora | Look for a `40K` static manual (Full-Corpus) versus `5M` documents with a `2s` `SLA` (`RAG`) | Choose Full-Corpus when the static corpus fits inside the window, and choose `RAG` when the corpus is huge or latency is tight. |
+| **`MCP`** | **`A2A` Handoff** | `MCP` connects Claude to **tools and resources**; `A2A` delegates to an **autonomous remote agent** with its own state | Look for a shared enterprise tool server (`MCP`) versus an independent remote agent lifecycle (`A2A`) | Use `MCP` to expose shared tools across clients, and use `A2A` to delegate tasks to autonomous peer agents. |
+| **Empty Search Result** | **Tool Execution Error** | `0` matching records is a valid result (`isError: false, count: 0`); only infrastructure or validation failures set `isError: true` | Look for `"customer has no open orders"` versus `"database connection refused"` | Return `isError: false` for a valid empty search set, and reserve `isError: true` for real failures. |
+| **Idempotency Key** | **Longer HTTP Timeout** | An idempotency key deduplicates retries safely on the server; a longer timeout only delays failure detection | Look for duplicate charges occurring after client retries | Use longer timeouts only to wait for slow responses, and use idempotency keys to stop duplicate side effects. |
 
 ---
 
@@ -372,14 +495,14 @@ if __name__ == "__main__":
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] **Skill 3.1:** I can scope tools to 4–5 focused endpoints, enforce `strict: true`, separate read/write, and handle `0` results as `isError: false` ([§4.1](#41-least-privilege-tool-configuration)).
-- [ ] **Skill 3.2:** I can spot credentials in prompts and enforce OAuth 2.1 (`RFC 8707`), `Origin` checks, and server-side caller authorization ([§4.2](#42-authentication-and-authorization-posture), [§5 Example 2](#example-2-production-mcpserver-mcp230-with-oauth-21-audience--caller-authz)).
-- [ ] **Skill 3.3:** I can identify whether latency or accuracy is binding and relieve it at minimum cost to the other ([§4.3](#43-relieving-the-binding-performance-constraint)).
-- [ ] **Skill 3.4:** I can spot missing `OTel` trace correlation, cache-hit telemetry, and double-instrumentation ([§4.4](#44-instrumentation-and-monitoring-gaps)).
-- [ ] **Skill 3.5:** I can select among Full-Corpus Context, Pre-Built Hybrid `RAG` (+ Contextual Retrieval), and Agentic Search ([§4.5](#45-retrieval-architecture-selection)).
-- [ ] **Skill 3.6:** I can choose between `MCP`, Direct API/`CLI`, and `A2A` handoff ([§4.6](#46-connection-mechanism-selection)).
-- [ ] **Skill 3.7:** I know when Progressive Discovery (`tool_search` / on-demand Skills) beats monolithic upfront loading ([§4.7](#47-progressive-discovery-vs-monolithic-context-loading)).
-- [ ] **Skill 3.8:** I can specify idempotency keys, jittered backoff, spend-cap `429` detection, and fallback routing ([§4.8](#48-production-reliability-controls), [§5 Example 1](#example-1-minimal-idempotent-side-effecting-tool-guard)).
+- [ ] **Skill 3.1:** I can scope tools to 4–5 focused endpoints, enforce `strict: true`, separate read/write, and handle `0` results as `isError: false` ([Section 4.1](#41-least-privilege-tool-configuration)).
+- [ ] **Skill 3.2:** I can spot credentials in prompts and enforce OAuth 2.1 (`RFC 8707`), `Origin` checks, and server-side caller authorization ([Section 4.2](#42-authentication-and-authorization-posture), [Section 5 Example 2](#example-2-production-mcpserver-mcp230-with-oauth-21-audience--caller-authz)).
+- [ ] **Skill 3.3:** I can identify whether latency or accuracy is binding and relieve it at minimum cost to the other ([Section 4.3](#43-relieving-the-binding-performance-constraint)).
+- [ ] **Skill 3.4:** I can spot missing `OTel` trace correlation, cache-hit telemetry, and double-instrumentation ([Section 4.4](#44-instrumentation-and-monitoring-gaps)).
+- [ ] **Skill 3.5:** I can select among Full-Corpus Context, Pre-Built Hybrid `RAG` (+ Contextual Retrieval), and Agentic Search ([Section 4.5](#45-retrieval-architecture-selection)).
+- [ ] **Skill 3.6:** I can choose between `MCP`, Direct API/`CLI`, and `A2A` handoff ([Section 4.6](#46-connection-mechanism-selection)).
+- [ ] **Skill 3.7:** I know when Progressive Discovery (`tool_search` / on-demand Skills) beats monolithic upfront loading ([Section 4.7](#47-progressive-discovery-vs-monolithic-context-loading)).
+- [ ] **Skill 3.8:** I can specify idempotency keys, jittered backoff, spend-cap `429` detection, and fallback routing ([Section 4.8](#48-production-reliability-controls), [Section 5 Example 1](#example-1-minimal-idempotent-side-effecting-tool-guard)).
 
 ---
 

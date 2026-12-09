@@ -15,9 +15,9 @@ Domain 6 (`7%`) tests whether you can protect both engineering teams and busines
 
 | Official Named Skill (`v1.1`) | Guide Section | Scenarios | Diagnostics | Question Bank |
 |---|---|---|---|---|
-| **1. Unsupportable Commitments in Requirements and SLAs** | [§4.1](#41-unsupportable-commitments-in-requirements-and-slas), [§5.1](#51-minimal-example-sla-negotiation-framework--script), [§6](#6-decision-frameworks--constraint-flip-scenarios) | `S16` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 9` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q26` ([Questions](../Question-Bank/Questions.md)) |
-| **2. Architecture Decision Records** | [§3](#3-core-mental-model), [§4.2](#42-architecture-decision-records-adrs), [§5.2](#52-full-worked-architecture-decision-record-adr--python-validator) | `S17` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 9` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q26` ([Questions](../Question-Bank/Questions.md)) |
-| **3. Operational Handoff Completeness** | [§4.3](#43-operational-handoff-completeness), [§5.3](#53-production-operational-handoff-checklist), [§6](#6-decision-frameworks--constraint-flip-scenarios) | `S18` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q27` ([Questions](../Question-Bank/Questions.md)) |
+| **1. Unsupportable Commitments in Requirements and SLAs** | [Section 4.1](#41-unsupportable-commitments-in-requirements-and-slas), [Section 5.1](#51-minimal-example-sla-negotiation-framework--script), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | `S16` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 9` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q26` ([Questions](../Question-Bank/Questions.md)) |
+| **2. Architecture Decision Records** | [Section 3](#3-core-mental-model), [Section 4.2](#42-architecture-decision-records-adrs), [Section 5.2](#52-full-worked-architecture-decision-record-adr--python-validator) | `S17` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | `Diag 9` ([Diagnostics](../Decision-Tradeoffs/Diagnostics.md)) | `Q26` ([Questions](../Question-Bank/Questions.md)) |
+| **3. Operational Handoff Completeness** | [Section 4.3](#43-operational-handoff-completeness), [Section 5.3](#53-production-operational-handoff-checklist), [Section 6](#6-decision-frameworks--constraint-flip-scenarios) | `S18` ([Scenarios](../Architecture-Scenarios/Scenarios.md)) | — | `Q27` ([Questions](../Question-Bank/Questions.md)) |
 
 ---
 
@@ -51,7 +51,7 @@ config:
 flowchart TD
     C["Stakeholder Constraint\n(e.g., EU Residency)"] --> D["Architectural Decision\n(Vertex EU + Self-Hosted)"]
     D --> T["Explicit Trade-Offs\n(Feature lag + ops owned)"]
-    D --> R["Residual Risk & Mitigation\n(Deterministic tool checks)"]
+    D --> R["Residual Risk & Controls\n(Deterministic checks)"]
 ```
 
 ---
@@ -73,6 +73,17 @@ flowchart TD
 | **"Sub-500 ms end-to-end SLA for multi-hop Opus agentic search"** | Multiple sequential model turns plus tool round-trips exceed `500 ms` by physics | Either switch to a fast single-turn Retrieval-Augmented Generation (`RAG`) pipeline on Haiku/Sonnet, or relax the latency `SLA` for deep multi-hop workflows |
 | **"Guaranteed zero prompt injection via system prompt"** | Untrusted text shares the model's token context; no prompt rule is an enforceable security boundary | Reject the claim; commit to **deterministic tool-argument validation**, least-privilege scopes, and `HITL` gates on irreversible actions |
 
+**Before/After `SLA` Redline Comparison:**
+
+Use this side-by-side redline pattern when reviewing draft statements of work or discovery `SLA` tables so you can rewrite impossible promises into testable commitments.
+
+| Flawed Draft `SLA` Clause | Why It Fails | Exam-Ready Redline Revision |
+|---|---|---|
+| *"The assistant will answer 100% of customer policy questions with zero hallucinations."* | Open-ended language generation is probabilistic, so a non-zero error rate always remains on novel or ambiguous inputs. | *"The assistant will achieve at least `98%` groundedness on the 500-case golden evaluation set, enforce deterministic JSON schema validation, and escalate low-confidence responses to human review."* |
+| *"All requests will run inside our AWS Bedrock VPC with day-one access to every new Anthropic beta tool."* | Cloud marketplaces lag the first-party Anthropic API, making strict VPC residency and day-one feature parity mutually exclusive. | *"All customer-facing inference will remain inside our AWS Bedrock VPC for regional residency, and the team accepts marketplace feature lag relative to the first-party Anthropic API."* |
+| *"The 5-turn Opus agentic research workflow will maintain a `p95` latency under `400 ms`."* | Five sequential model turns plus tool round-trips exceed `400 ms` by network and inference physics alone. | *"Single-turn Haiku `RAG` lookups will target a `p95` latency under `500 ms`, while deep multi-hop Opus research workflows will target a `p95` latency under `10 s` with streaming progress updates."* |
+| *"System prompt guardrails will prevent 100% of prompt-injection attacks and unauthorized refunds."* | System prompts share token context with untrusted user or document text and cannot serve as an enforceable security boundary. | *"Retrieved content will be wrapped in XML delimiters as a defense-in-depth layer, while deterministic code checks will enforce read-only tool scopes and require `HITL` approval before any refund executes."* |
+
 **When to use / When NOT to use:** Always push back on unsupportable commitments *during discovery and design review*, before engineering builds against an impossible contract. Never "agree for now and hope prompts improve later."
 
 ---
@@ -91,6 +102,26 @@ flowchart TD
 
 **When to reject a draft `ADR` on the exam:** Reject any draft `ADR` that hides residual risk, claims `"our system prompt prevents prompt injection,"` ignores a stated stakeholder constraint (cost, residency, auditability), or omits the operational ownership consequence of the chosen surface.
 
+| Stakeholder Audience | Primary Decision Question | What to Emphasize in Your Brief or `ADR` |
+|---|---|---|
+| **Executive / Business Sponsor** | Does this hit our unit-cost and business-value goals? | Value pillars (`Efficiency`, `Transformation`), `SLA` targets, and total solution cost |
+| **Security, Legal & Compliance** | Does this satisfy residency, retention, and audit obligations? | Deployment boundary (`Bedrock`/`Vertex`/`Foundry` vs. `ZDR`), `PII` redaction, `HITL` gates, residual risk |
+| **SRE & Platform Engineering** | Can our team operate, debug, and upgrade this at `3 a.m.`? | `OTel` trace propagation, `429`/`529` runbooks, deprecation timelines, fallback routing |
+
+**Before/After `ADR` Redline Comparison:**
+
+| Flawed Draft `ADR` Statement | Exam-Ready `ADR` Revision |
+|---|---|
+| *"We will deploy Claude on Amazon Bedrock for residency and instruct the model in the system prompt to reject injected commands and never leak PII. Residual risk: None. Operations will be handled automatically by the cloud provider."* | *"We will deploy a self-hosted `claude-agent-sdk` runtime on Amazon Bedrock (`eu-central-1`) to satisfy EU data residency, accepting marketplace feature lag and platform-team ownership of session state and scaling. Residual risk: Indirect prompt injection and PII leakage remain possible because prompts are probabilistic; therefore, deterministic Python tool-argument validation, PII redaction filters, and `HITL` approval gates bound the blast radius."* |
+
+**Residual-Risk Framing Table:**
+
+| Control Type | What It Reduces | Residual Risk That Remains | Deterministic Backstop |
+|---|---|---|---|
+| **System Prompt & XML Delimiters** | Accidental instruction confusion and casual prompt-injection attempts in routine traffic. | Determined or novel indirect prompt injection embedded in retrieved documents can still steer model output. | Enforce least-privilege read-only tool scopes, strict parameter allowlists, and `HITL` approval gates in application code. |
+| **LLM-as-Judge / Moderation Filter** | Obvious policy violations, off-topic replies, and low-quality generations before user delivery. | Probabilistic judges can miss subtle domain errors, edge-case hallucinations, or adversarial phrasing. | Run deterministic JSON schema validation, citation-existence checks, and confidence-based abstention or human escalation. |
+| **Pinned Model IDs & Cloud Residency** | Unannounced behavioral drift from floating aliases and cross-region data processing exposure. | Published model deprecations eventually require migration, and marketplace surfaces lag first-party beta features. | Track deprecation calendars, maintain a pre-tested fallback model route, and gate all upgrades on a `CI` golden-set evaluation. |
+
 ---
 
 ### 4.3 Operational Handoff Completeness
@@ -103,6 +134,16 @@ flowchart TD
 1. **Model & Surface Lifecycle:** Exact pinned model IDs (never floating aliases in production without a regression gate), published deprecation dates, pre-tested fallback model routing, and cloud quota / rate-limit tiers (`RPM`, `ITPM`, `OTPM`).
 2. **Runbooks & Alerting:** Actionable playbooks with numeric thresholds for `429` rate-limit spikes, `529` overloaded/mid-stream Server-Sent Events (`SSE`) errors, prompt-cache hit-rate drops, `p95` latency regressions, and `HITL` approval-queue backlogs.
 3. **Assumptions, Dependencies & Release Gates:** Upstream `MCP` server owners and on-call contacts, Open Authorization (`OAuth`) / credential rotation schedules, Zero-Data Retention (`ZDR`) or cloud-residency attestations, and a mandatory golden-set evaluation regression gate before any prompt or model version change ships.
+
+**Handoff Gap -> Production Impact Matrix:**
+
+| Missing Handoff Element | Exact `SRE` Failure Caused in Production | Required Handoff Artifact |
+|---|---|---|
+| **Pinned Model ID & Deprecation Date** | An unannounced model retirement or floating-alias update silently alters output formatting, breaking downstream JSON parsers and triggering cascading customer-facing errors. | Exact pinned model IDs, published deprecation dates in the team calendar, and a pre-tested fallback model route. |
+| **Cloud Quota Tiers (`RPM`, `ITPM`, `OTPM`)** | Traffic spikes exhaust undocumented Requests Per Minute (`RPM`), Input Tokens Per Minute (`ITPM`), or Output Tokens Per Minute (`OTPM`) limits, leaving `SRE` unable to tell whether failures stem from quota exhaustion or spend caps and delaying capacity relief. | Documented regional quota tiers, billing spend-cap contacts, and pre-approved quota-increase escalation paths. |
+| **Cache-Hit, `429`, & `529` Runbooks** | A dynamic prefix change drops prompt-cache hit rates and doubles overnight spend, or `529` mid-stream `SSE` drops leave `SRE` without `request-id` capture procedures or backoff playbooks. | Numeric alert thresholds for cache-hit drops, `429` vs. `enforced_spend_limit_reached` triage steps, and `529` `SSE` recovery runbooks. |
+| **`MCP` Owner & `OAuth` Rotation Schedule** | Expiring `OAuth` tokens or an unresponsive upstream `MCP` billing/CRM server breaks tool execution across all agents while `SRE` pages the wrong team at `2:00 AM`. | Named `MCP` server owners, health-check endpoints, on-call escalation contacts, and automated `OAuth` credential rotation calendars. |
+| **`CI` Golden-Set Regression Gate** | A routine system-prompt tweak or model patch ships to production unverified, causing silent accuracy regressions or unauthorized tool-call failures that are only discovered by users. | Automated golden-set evaluation suite wired into Continuous Integration (`CI`) as a blocking release gate before any prompt or model change. |
 
 ---
 
@@ -275,9 +316,9 @@ Before transferring a Claude system to `SRE` or operations, verify every item in
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **Measurable Quality Threshold** (`>= 98%` groundedness) | **Unsupportable Absolute** (`100%` zero hallucinations) | Thresholds are testable and paired with fallbacks; absolutes are impossible for probabilistic LLMs | Draft `SLA` says `"never hallucinates"` or `"100% accurate"` | "Probabilistic systems get thresholds + fallbacks, never 100% promises" |
-| **Residual Risk in an ADR** | **Unmitigated Blocker** | Residual risk is what *remains* after layered controls; blockers mean no control exists | `ADR` explains both the deterministic control and what could still slip through | "Honest risk != zero controls" |
-| **Repo + `.env` Template** | **Complete Operational Handoff** | Code + env vars tell you how to start the app; handoff tells `SRE` how to *operate, alert, rotate, and upgrade* it | Scenario says team handed over repo + `.env` and `SRE` asks about `429`s, `MCP` owners, or deprecations | "`.env` boots it; Runbooks + Lifecycles operate it" |
+| **Measurable Quality Threshold** (`>= 98%` groundedness) | **Unsupportable Absolute** (`100%` zero hallucinations) | Thresholds are testable and paired with fallbacks; absolutes are impossible for probabilistic `LLM`s | Draft `SLA` says `"never hallucinates"` or `"100% accurate"` | Always replace absolute guarantees with testable thresholds, abstention fallbacks, and realistic latency targets. |
+| **Residual Risk in an ADR** | **Unmitigated Blocker** | Residual risk is what *remains* after layered controls; blockers mean no control exists | `ADR` explains both the deterministic control and what could still slip through | Documenting residual risk honestly proves you understand model limits and have bounded the blast radius with deterministic controls. |
+| **Repo + `.env` Template** | **Complete Operational Handoff** | Code and environment variables tell you how to start the app; handoff tells `SRE` how to *operate, alert, rotate, and upgrade* it | Scenario says a team handed over a repo plus `.env` and `SRE` asks about `429`s, `MCP` owners, or deprecations | Remember that a `.env` file only boots the service, whereas runbooks, alerts, and deprecation calendars keep it operable in production. |
 
 ---
 
@@ -315,9 +356,9 @@ In 3–4 plain sentences, explain to a product manager why writing `"Residual Ri
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] **SLA Calibration:** I can spot impossible or mutually exclusive discovery commitments (`100%` accuracy, residency + zero feature lag, impossible multi-hop latency) and reframe them into measurable thresholds. *(If not, review [§4.1](#41-unsupportable-commitments-in-requirements-and-slas) & [§5.1](#51-minimal-example-sla-negotiation-framework--script).)*
-- [ ] **ADR Authoring & Review:** I can write and critique an `ADR` so that binding constraints, trade-offs, residual risks, and verification plans are explicit without overstating model certainty. *(If not, review [§4.2](#42-architecture-decision-records-adrs) & [§5.2](#52-full-worked-architecture-decision-record-adr--python-validator).)*
-- [ ] **Operational Handoff:** I can audit a handoff package for missing model lifecycle dates, quota tiers, `429`/cache-hit/`HITL` runbooks, `MCP` ownership, credential rotation, and `CI` eval gates. *(If not, review [§4.3](#43-operational-handoff-completeness) & [§5.3](#53-production-operational-handoff-checklist).)*
+- [ ] **SLA Calibration:** I can spot impossible or mutually exclusive discovery commitments (`100%` accuracy, residency + zero feature lag, impossible multi-hop latency) and reframe them into measurable thresholds. *(If not, review [Section 4.1](#41-unsupportable-commitments-in-requirements-and-slas) & [Section 5.1](#51-minimal-example-sla-negotiation-framework--script).)*
+- [ ] **ADR Authoring & Review:** I can write and critique an `ADR` so that binding constraints, trade-offs, residual risks, and verification plans are explicit without overstating model certainty. *(If not, review [Section 4.2](#42-architecture-decision-records-adrs) & [Section 5.2](#52-full-worked-architecture-decision-record-adr--python-validator).)*
+- [ ] **Operational Handoff:** I can audit a handoff package for missing model lifecycle dates, quota tiers, `429`/cache-hit/`HITL` runbooks, `MCP` ownership, credential rotation, and `CI` eval gates. *(If not, review [Section 4.3](#43-operational-handoff-completeness) & [Section 5.3](#53-production-operational-handoff-checklist).)*
 
 ---
 
@@ -325,7 +366,7 @@ In 3–4 plain sentences, explain to a product manager why writing `"Residual Ri
 
 *Verified `2026-12-01` against `RESEARCH/SOURCE-LEDGER.md` and `CCAR-P v1.1` (Effective December 7, 2026).*
 
-- **Official requirement (`CCAR-P v1.1` Blueprint):** Domain 6 weight (`7%`) and all 3 named skills — [Claude Certified Architect – Professional Exam Guide (Updated Dec 7)](https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946420/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf).
+- **Official requirement (`CCAR-P v1.1` Blueprint):** Domain 6 weight (`7%`) and all 3 named skills — [Exam Blueprint](../Exam-Blueprint.md) and [Claude Certified Architect – Professional Exam Guide (Updated Dec 7)](https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946420/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf).
 - **Officially documented behavior (Model Lifecycle & Deprecations):** Pinned model IDs and published deprecation timelines — [Anthropic Model Deprecations](https://platform.claude.com/docs/en/about-claude/models/model-deprecations).
 - **Officially documented behavior (Rate Limits & Errors):** `429` (`enforced_spend_limit_reached` vs. quota), `529` mid-stream `SSE` errors, and `request-id` — [Anthropic Rate Limits & Errors](https://platform.claude.com/docs/en/api/rate-limits).
 - **Engineering best practice (Cloud Parity & Surface Trade-Offs):** Marketplace feature lag and Foundry `400` exclusions — [Claude on Amazon Bedrock / Cloud Docs](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock).

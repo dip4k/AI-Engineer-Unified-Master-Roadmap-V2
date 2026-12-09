@@ -49,7 +49,7 @@ config:
 flowchart TD
     Req["Enterprise Requirement\n& SLA"] --> Res{"Hard Cloud Boundary\nResidency?"}
     Res -- "Yes (Bedrock /\nVertex / Foundry)" --> Cloud["Cloud Marketplace:\nFeature lag + own runtime"]
-    Res -- "No (ZDR /\nFirst-Party OK)" --> API["Anthropic API:\nFull parity + Managed Agents"]
+    Res -- "No (ZDR /\nFirst-Party OK)" --> API["Anthropic API:\nFull parity +\nManaged Agents"]
     Cloud --> Ret{"Corpus Size &\nLatency Budget"}
     API --> Ret
     Ret -- "<=60% Window &\nStatic Corpus" --> Full["Full-Corpus Context\n+ Prompt Caching"]
@@ -69,16 +69,18 @@ flowchart TD
 | Resource | Purpose | Link |
 |---|---|---|
 | **Official Blueprint** | All 7 domains, 39 exact named skills, and scoring/policy rules | [Exam-Blueprint.md](./Exam-Blueprint.md) |
+| **Pre-Dec-7 → Dec-7 Delta** | Exact `63`-item (`17/13/19/16/14/14/7`) → `70`-item (`18/13/21/17/16/7/8`) shift | [Pre-Dec-7-to-Dec-7-Delta.md](./Pre-Dec-7-to-Dec-7-Delta.md) |
+| **Learning Action Plan** | Weight-ordered 10-hour / 14-day study sequence across all assets | [LEARNING-ACTION-PLAN.md](./LEARNING-ACTION-PLAN.md) |
 | **Coverage Matrix** | Maps every named skill to core modules `M00`–`M14` and prep artifacts | [Coverage-Matrix.md](./Coverage-Matrix.md) |
 | **Error Notebook** | Mistake-tracking template + 7 pre-populated high-yield Architect traps | [Error-Notebook.md](./Error-Notebook.md) |
-| **Architecture Scenarios** | 21 realistic enterprise architecture scenarios with ADRs and model solutions | [Scenarios.md](./Architecture-Scenarios/Scenarios.md) |
+| **Architecture Scenarios & Deep-Dives** | 21 enterprise scenarios + 2 cross-domain deep-dives + Python simulators | [Scenarios.md](./Architecture-Scenarios/Scenarios.md) · [Residency/Compliance](./Architecture-Scenarios/Residency-Runtime-And-Compliance-Deep-Dive.md) · [Integration/RAG](./Architecture-Scenarios/Integration-Retrieval-And-Reliability-Deep-Dive.md) |
 | **Decision Trade-Offs** | 10 architecture, config, trace, and ADR diagnostic cases | [Diagnostics.md](./Decision-Tradeoffs/Diagnostics.md) |
-| **Quick Reference** | Printable parity tables (API vs Bedrock vs Vertex vs Foundry), retrieval, HITL | [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) |
-| **Pre-Exam Refresher** | 15–30 minute rapid revision + weak-area flashcards | [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) |
+| **Quick Reference & Distractors** | Parity tables, 8 exam decision sequences, confusion pairs, red-flag filters | [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) · [Exam-Distractors-and-Lookalikes.md](./Cheat-Sheets/Exam-Distractors-and-Lookalikes.md) |
+| **Refreshers** | Complete 7-domain refresher + 15–30 minute exam-day rapid sheet | [CCAR-P-Complete-Exam-Refresher.md](./Refreshers/CCAR-P-Complete-Exam-Refresher.md) · [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) |
 | **Question Bank** | 30 weighted scenario questions with full A/B/C/D rationales | [Questions.md](./Question-Bank/Questions.md) |
-| **Mock Exams (6 Sets)** | Six distinct 35-item timed simulations + scoring rubric + A/B/C/D rationales | [Mock 1](./Mock-Exams/Mock-Exam-1.md) · [2](./Mock-Exams/Mock-Exam-2.md) · [3](./Mock-Exams/Mock-Exam-3.md) · [4](./Mock-Exams/Mock-Exam-4.md) · [5](./Mock-Exams/Mock-Exam-5.md) · [6](./Mock-Exams/Mock-Exam-6.md) |
-| **Python Diagnostics** | Runnable stdlib constraint solver, idempotency guard, HITL gate, exam scorer | [cert_diagnostics.py](./cert_diagnostics.py) |
-| **Unit Tests** | 12 stdlib `unittest` checks verifying all diagnostic invariants | [test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) |
+| **Mock Exams (7 Sets)** | Six 35-item sprints + one full-length 70-item / 120-min simulation (`Mock 7`) | [Mock 1](./Mock-Exams/Mock-Exam-1.md) · [2](./Mock-Exams/Mock-Exam-2.md) · [3](./Mock-Exams/Mock-Exam-3.md) · [4](./Mock-Exams/Mock-Exam-4.md) · [5](./Mock-Exams/Mock-Exam-5.md) · [6](./Mock-Exams/Mock-Exam-6.md) · [7 (Full)](./Mock-Exams/Mock-Exam-7-Full-Length.md) |
+| **Interactive Notebooks & Capstone** | 7 offline-first `.ipynb` notebooks (`D1`–`D7`) + 7-domain Python Capstone | [Notebooks](./Notebooks/README.md) · [Capstone](./Capstone/README.md) |
+| **Python Diagnostics & Tests** | Runnable stdlib solvers, simulators, and `unittest` suites | [cert_diagnostics.py](./cert_diagnostics.py) · [test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) · [test_architecture_sim.py](./tests/test_architecture_sim.py) |
 
 ---
 

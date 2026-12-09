@@ -21,13 +21,13 @@ Domain 4 tests whether you can prove that a Claude system actually works on real
 
 | # | Official Named Skill (`CCAR-P v1.1`) | Guide Section | Scenarios | Diagnostics | Practice Questions |
 |---|---|---|---|---|---|
-| 4.1 | **Evaluation Coverage Gaps** | [§4.1](#41-evaluation-coverage-gaps) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | — | [Q16](../Question-Bank/Questions.md) |
-| 4.2 | **Deriving Evaluations from Business Processes** | [§4.2](#42-deriving-evaluations-from-business-processes) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | — | [Questions.md](../Question-Bank/Questions.md) |
-| 4.3 | **LLM-as-Judge Design and Bias** | [§4.3](#43-llm-as-judge-design-and-bias) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | [Diag D6](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
-| 4.4 | **Experimental Design for Configuration Comparison** | [§4.4](#44-experimental-design-for-configuration-comparison) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | — | [Q17–Q18](../Question-Bank/Questions.md) |
-| 4.5 | **Root-Cause Isolation from Logs and Traces** | [§4.5](#45-root-cause-isolation-from-logs-and-traces) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | [Diag D7](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
-| 4.6 | **Cost and Latency Optimization** | [§4.6](#46-cost-and-latency-optimization) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | — | [Q19](../Question-Bank/Questions.md) |
-| 4.7 | **Model Version Migration** | [§4.7](#47-model-version-migration) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | — | [Q20](../Question-Bank/Questions.md) |
+| 4.1 | **Evaluation Coverage Gaps** | [Section 4.1](#41-evaluation-coverage-gaps) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | — | [Q16](../Question-Bank/Questions.md) |
+| 4.2 | **Deriving Evaluations from Business Processes** | [Section 4.2](#42-deriving-evaluations-from-business-processes) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | — | [Questions.md](../Question-Bank/Questions.md) |
+| 4.3 | **LLM-as-Judge Design and Bias** | [Section 4.3](#43-llm-as-judge-design-and-bias) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | [Diag D6](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| 4.4 | **Experimental Design for Configuration Comparison** | [Section 4.4](#44-experimental-design-for-configuration-comparison) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | — | [Q17–Q18](../Question-Bank/Questions.md) |
+| 4.5 | **Root-Cause Isolation from Logs and Traces** | [Section 4.5](#45-root-cause-isolation-from-logs-and-traces) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | [Diag D7](../Decision-Tradeoffs/Diagnostics.md) | [Questions.md](../Question-Bank/Questions.md) |
+| 4.6 | **Cost and Latency Optimization** | [Section 4.6](#46-cost-and-latency-optimization) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | — | [Q19](../Question-Bank/Questions.md) |
+| 4.7 | **Model Version Migration** | [Section 4.7](#47-model-version-migration) | [Scenarios S10–S12](../Architecture-Scenarios/Scenarios.md) | — | [Q20](../Question-Bank/Questions.md) |
 
 ---
 
@@ -42,7 +42,7 @@ Before tackling Domain 4, make sure you are comfortable with:
 
 ## 3. Core Mental Model
 
-When a Claude system fails in production, **never guess at prompt edits first**. Follow a strict diagnostic funnel: verify that the retriever delivered the right evidence, verify that tools executed cleanly, verify whether the model hallucinated despite valid context, and only then evaluate model-tier or reasoning-effort changes.
+Every evaluation and optimization decision follows a closed engineering loop: start from a **business Service Level Agreement (`SLA`)**, validate changes against a **golden suite using paired multi-trial runs**, monitor **production traces and telemetry**, isolate the **exact root cause** when something fails (using the 5-way diagnostic tree in [Section 4.5](#45-root-cause-isolation-from-logs-and-traces)), and ship **targeted fixes** only after they pass the release gate.
 
 ```mermaid
 ---
@@ -53,16 +53,14 @@ config:
     padding: 16
 ---
 flowchart TD
-    F["Production Failure\nin Trace"] --> Q1{"Did retriever return\nright source chunk?"}
-    Q1 -- "No" --> RF["Retrieval Failure:\nTune chunking / CR / top-k"]
-    Q1 -- "Yes" --> Q2{"Did tool return error\nor bad schema?"}
-    Q2 -- "Yes" --> TE["Tool / Subagent Error:\nFix integration or contract"]
-    Q2 -- "No" --> Q3{"Is answer ungrounded\ndespite right context?"}
-    Q3 -- "Yes" --> HAL["Hallucination / Prompt:\nTighten grounding & schema"]
-    Q3 -- "No" --> MM["Model Mismatch:\nAdjust effort / model tier"]
+    SLA["Business SLA &\nSix Eval Dimensions"] --> GS["Golden Suite &\nPaired Trials (k >= 3)"]
+    GS -- "Gate Passed" --> PT["Production Traces &\nTelemetry Monitoring"]
+    PT -- "Failure or Drift" --> RC["Root-Cause Isolation\n(5-Way Trace Funnel)"]
+    RC --> FX["Targeted Fix &\nRelease Gate Check"]
+    FX -- "Re-verify" --> GS
 ```
 
-Notice why this sequence saves weeks of wasted engineering: tuning generation prompts cannot invent missing evidence that the retriever never fetched, and upgrading from Sonnet to Opus cannot fix a broken tool contract.
+Notice why this lifecycle prevents wasted engineering: you never guess at prompt edits before isolating whether the failure came from retrieval, tools, hallucination, prompt drift, or model tier, and you never ship a cost or prompt optimization without re-verifying the release gate.
 
 ---
 
@@ -94,6 +92,14 @@ Notice why this sequence saves weeks of wasted engineering: tuning generation pr
 3. **Use a Test-Methodology Mix:** Combine **deterministic graders** (JSON schema validation, regular expressions, tool-call invariants, final database state) with **reference-based metrics** and **calibrated rubric-based LLM-as-judge graders** for open-ended quality.
 4. **Distinguish Capability vs. Regression Evals:** Capability evals start at low pass rates to push frontier improvements; regression evals must stay near `100%` to block backsliding.
 
+**Decision-to-Eval Mapping Table:**
+
+| Engineering Decision | Valid Business-Process Slice | SLA-Derived Success Criterion | Test-Methodology Mix |
+|---|---|---|---|
+| **Model Change** | Stratified production sample spanning core intents, messy edge cases, and multi-turn tool workflows | Zero regression against baseline accuracy, groundedness, `p95` latency, and cost `SLAs` with `pass^k` stability on critical paths | Deterministic schema and tool-contract assertions paired with reference-based field checks and a pinned, order-randomized LLM-as-judge |
+| **Prompt Change** | Targeted slice covering the modified intent plus adjacent sibling intents that share system instructions | Measurable lift on the target failure mode without degrading sibling categories or exceeding token and latency budgets | Deterministic constraint and format checks combined with reference-based gold matching and a length-neutral rubric-based LLM-as-judge |
+| **Release Gate** | Versioned golden regression suite plus high-severity safety and security probes from recent incidents | Near-`100%` pass rate on regression invariants, zero critical safety or security failures, and `p95` latency within `SLA` | Fast deterministic unit and state-outcome graders on every commit alongside calibrated rubric-based LLM-as-judge checks for open-ended quality |
+
 ---
 
 ### 4.3 LLM-as-Judge Design and Bias
@@ -121,18 +127,65 @@ Notice why this sequence saves weeks of wasted engineering: tuning generation pr
 | **Measure capability / ceiling** (can the agent solve it at least once?) | **`pass@k`** (probability at least 1 of `k` trials succeeds: `1 - (1 - p)^k`) | Run `k` trials per task; track `pass@k` | Useful for research/code synthesis with deterministic verification |
 | **Compare Candidate A vs. Candidate B on a fixed budget** | Paired per-task delta (`B - A`) | **Paired multi-trial experiment** on identical inputs (`N` tasks x `k >= 3` trials each) | Pairing eliminates task-difficulty variance; multiple trials isolate config lift from stochastic noise |
 
+**Worked Numerical `pass@k` vs. `pass^k` Comparison (`p = 0.85`):**
+
+| Trials (`k`) | `pass^k` (`p^k` Reliability) | `pass@k` (`1 - (1 - p)^k` Capability) | Architectural Interpretation |
+|---|---|---|---|
+| `k = 1` | `0.8500` (`85.0%`) | `0.8500` (`85.0%`) | Single-trial testing hides run-to-run variance because reliability and capability metrics collapse to the same number |
+| `k = 3` | `0.6141` (`61.4%`) | `0.9966` (`99.7%`) | An unattended workflow fails nearly `4` times out of `10` across three consecutive runs even though one-of-three capability looks near `100%` |
+| `k = 5` | `0.4437` (`44.4%`) | `0.9999` (`99.99%`) | Multi-step reliability drops below `50%`, proving why deterministic guardrails or retries are mandatory before production launch |
+
+**Paired-Budget Allocation Under a `600`-Call A/B Budget (`2 arms x N cases x k trials = 600`):**
+
+| Allocation (`N`, `k`) | Total Calls | Statistical Trade-Off | When to Use |
+|---|---|---|---|
+| `N = 300, k = 1` | `600` (`300 x 1 x 2`) | Maximizes case breadth across `300` inputs, but provides zero measurement of within-case stochastic variance | Avoid for A/B prompt or model comparisons because single-trial noise masquerades as configuration lift |
+| `N = 100, k = 3` | `600` (`100 x 3 x 2`) | Balances broad `100`-case distribution coverage with `3` paired trials per case to quantify both `pass^3` and paired standard error | Default choice for comparing Candidate A against Candidate B on a fixed evaluation budget |
+| `N = 50, k = 6` | `600` (`50 x 6 x 2`) | Maximizes within-case reliability precision (`pass^6`) and variance control at the expense of narrower task coverage | High-stakes unattended workflows where catching rare flakiness matters more than testing long-tail input diversity |
+
+```python
+# INVALID: k=1 single-trial comparison + fixed A-first judge ordering
+# scores = [judge(case, prompt_a(case), prompt_b(case)) for case in cases]  # Position bias + variance!
+
+# VALID: paired multi-trial comparison with randomized A/B presentation order
+def compare_pair_balanced(judge_fn, case: str, out_a: str, out_b: str) -> float:
+    forward = judge_fn(case, first=out_a, second=out_b)     # +1 if first wins, -1 if second wins
+    reversed_order = -judge_fn(case, first=out_b, second=out_a)
+    return (forward + reversed_order) / 2.0
+```
+
 ---
 
 ### 4.5 Root-Cause Isolation from Logs and Traces
 
 **What it is & why it exists:** Every failing trace belongs to one of five root-cause categories:
-1. **Retrieval Failure:** The retriever missed the relevant chunk or ranked noise above it (`Recall@K` miss).
+1. **Retrieval Failure:** The retriever missed the relevant chunk or ranked noise above it (`Recall@K` miss), which is typically fixed by tuning chunking, adding Contextual Retrieval (`CR`), or adjusting `top-k`.
 2. **Tool or Subagent Error:** A downstream tool timed out, returned `isError: true`, or violated a schema contract.
 3. **Hallucination:** The right source chunk was in context, yet Claude fabricated an unsupported claim.
 4. **Prompt Failure:** Underspecified instructions, ambiguous taxonomy, or missing formatting rules caused drift.
 5. **Model Mismatch:** Retrieval, tools, and prompt were all sound, yet the task exceeded the model tier's reasoning capacity or `effort` setting.
 
 Isolating the root cause from the transcript prevents teams from applying the wrong fix (such as rewriting prompts when the retriever returned zero relevant chunks).
+
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    F["Failing Production Trace"] --> R{"Required Evidence\nin Retrieved Chunks?"}
+    R -- "No" --> RF["Root Cause: Retrieval\nTune chunking, CR,\nor top-k"]
+    R -- "Yes" --> T{"Tool / Subagent\nReturned Valid Data?"}
+    T -- "No" --> TE["Root Cause:\nTool / Subagent Error"]
+    T -- "Yes" --> P{"Output Followed\nPrompt & Schema?"}
+    P -- "No" --> PF["Root Cause:\nPrompt Failure"]
+    P -- "Yes" --> H{"Claim Grounded\nin Context?"}
+    H -- "No" --> HL["Root Cause:\nHallucination"]
+    H -- "Yes" --> MM["Root Cause:\nModel Tier / Effort"]
+```
 
 ---
 
@@ -146,6 +199,15 @@ Isolating the root cause from the transcript prevents teams from applying the wr
 3. **Trim Waste & Parallelize Tools:** Prune stale tool outputs with context editing (`clear_tool_uses_20250919`) and parallelize independent tool calls in a single turn.
 4. **Tier Routing / Cascades:** Route simple classification/triage to `claude-haiku-5-5` while keeping complex synthesis on `claude-sonnet-5-5` or `claude-opus-5-5`—verifying against your golden eval suite that the quality floor holds.
 
+**Telemetry-to-Optimization Table:**
+
+| Telemetry Signal | Where Spend / Latency Concentrates | Lowest-Risk Optimization | Quality-Floor Guardrail |
+|---|---|---|---|
+| Low `cache_read_input_tokens` relative to total `input_tokens` (for example, `15%` hit rate) | Repeated static system instructions, tool schemas, and reference context are billed as uncached input and re-prefilled on every turn | Reorder the request prefix to `Tools -> System -> Messages` and ensure static content meets the `512`-token floor on `5.5` | Verify that exact-match and groundedness scores remain identical because model inputs do not change semantically |
+| High volume of non-interactive, asynchronous workloads (nightly batch jobs, bulk evals) | Synchronous on-demand requests pay full token pricing for tasks that do not need real-time user turnaround | Move asynchronous jobs to the **Message Batches API** for a `50%` discount that stacks with prompt caching | Confirm that batch responses pass the same deterministic schema and rubric checks as synchronous calls |
+| Rising multi-turn `input_tokens` and serial tool-call round-trips in `p95` traces | Stale tool payloads bloat context length and sequential tool calls multiply network round-trip latency | Enable context editing (`clear_tool_uses_20250919`) to trim stale tool results and parallelize independent tool calls per turn | Measure `pass^k` completion on multi-turn tasks to ensure pruned tool outputs are not needed in later turns |
+| High `output_tokens` and frontier-model spend on simple routing or extraction steps | `claude-sonnet-5-5` or `claude-opus-5-5` is invoked for low-complexity triage and classification | Route simple triage to `claude-haiku-5-5` (or lower adaptive `effort`) while keeping Sonnet or Opus for complex synthesis | Run the golden evaluation suite across the full cascade to verify that accuracy and groundedness stay above the quality floor |
+
 ---
 
 ### 4.7 Model Version Migration
@@ -157,6 +219,15 @@ Isolating the root cause from the transcript prevents teams from applying the wr
 2. **Re-Tune Prompts:** Update prompts and API fields for breaking changes (for example, removing assistant prefill on `4.6+` and replacing `budget_tokens` with `thinking={"type": "adaptive"}` + `effort` on `4.7+`/`5.x`) or instruction sensitivity shifts.
 3. **Re-Baseline Evaluations:** When the candidate model produces *legitimately better* formatting or reasoning that breaks brittle exact-match assertions, update the golden assertions and judge calibration rather than artificially downgrading the model.
 4. **Defer:** Only defer migration if a verified regression fails the release gate and sufficient runway remains before the retirement date to fix and re-test.
+
+**Migration Readiness Matrix:**
+
+| Deprecation Runway | Observed Regression Type | Required Action | Verification & Exit Criteria |
+|---|---|---|---|
+| **Active runway remains before retirement** | Confirmed functional or quality regression on the candidate snapshot that violates production `SLAs` | **Pin** the current supported dated snapshot temporarily while isolating the root cause | Track a remediation deadline well before the retirement date and never leave a pin past retirement |
+| **Approaching retirement or active migration** | Breaking API or behavioral changes (such as HTTP `400` from assistant prefill on `4.6+`, legacy `budget_tokens`, or instruction drift) | **Re-tune Prompts** and update SDK parameters to `thinking={"type": "adaptive"}` plus `effort` | Pass the full paired multi-trial regression suite (`pass^k`) and deterministic schema checks on the candidate model |
+| **Active or approaching migration window** | Candidate model produces legitimately stronger reasoning or prose that breaks brittle exact-match tests without hurting `SLAs` | **Re-baseline Evaluations** by updating golden assertions and re-calibrating the LLM-as-judge against human labels | Confirm human subject-matter experts approve the updated outputs before promoting the new baseline |
+| **Ample runway remains before retirement** | Verified release-gate failure on critical workflows that requires deeper retrieval or prompt engineering before cutover | **Defer** production cutover, keep the candidate in staging or shadow evaluation, and schedule targeted fixes | Re-run the full release gate after fixes and complete migration before the final deprecation freeze |
 
 ---
 
@@ -293,10 +364,10 @@ if __name__ == "__main__":
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **`pass^k`** | **`pass@k`** | `pass^k` (`p^k`) requires **all `k`** trials to pass (reliability); `pass@k` (`1 - (1-p)^k`) requires **at least 1** of `k` to pass (capability) | Look for "unattended production consistency" (`pass^k`) vs "code synthesis with unit-test filter" (`pass@k`) | "`^` = power = every trial; `@` = at least one" |
-| **Position Bias** | **Verbosity Bias** | Position bias favors whichever answer is **first**; verbosity bias favors whichever answer is **longer** | Look for "A/B order not randomized" vs "padded long answers win" | "Order = Position; Length = Verbosity" |
-| **Re-tune Prompts** | **Re-baseline Evaluations** | Re-tuning fixes real regressions/breaking API changes; re-baselining updates brittle assertions when the new model legitimately improved | Look for "HTTP 400 / broken instructions" (re-tune) vs "better prose fails exact-match" (re-baseline) | "Fix app = Re-tune; Fix brittle test = Re-baseline" |
-| **Retrieval Failure** | **Hallucination** | Retrieval failure means the evidence was **never in context**; hallucination means the evidence **was in context** and ignored/invented | Inspect retrieved chunks in the trace first | "Missing chunk = Retrieval; Present chunk ignored = Hallucination" |
+| **`pass^k`** | **`pass@k`** | `pass^k` (`p^k`) requires **all `k`** trials to pass (reliability); `pass@k` (`1 - (1-p)^k`) requires **at least 1** of `k` to pass (capability) | Look for unattended production consistency (`pass^k`) versus code synthesis with unit-test filtering (`pass@k`) | Use `pass^k` when every trial must succeed in production, and use `pass@k` when at least one passing attempt suffices. |
+| **Position Bias** | **Verbosity Bias** | Position bias favors whichever answer is **first**; verbosity bias favors whichever answer is **longer** | Look for unrandomized A/B order versus padded long answers winning | Randomize A/B presentation order to stop position bias, and use length-neutral rubrics to stop verbosity bias. |
+| **Re-tune Prompts** | **Re-baseline Evaluations** | Re-tuning fixes real regressions or breaking API changes; re-baselining updates brittle assertions when the new model legitimately improved | Look for HTTP `400` or broken instructions (re-tune) versus better prose failing exact-match (re-baseline) | Re-tune your application when the model breaks behavior, and re-baseline your tests when brittle assertions fail on better output. |
+| **Retrieval Failure** | **Hallucination** | Retrieval failure means the evidence was **never in context**; hallucination means the evidence **was in context** and ignored or invented | Inspect retrieved chunks in the trace first | Check the trace first: a missing chunk means retrieval failed, whereas an ignored chunk means the model hallucinated. |
 
 ---
 
@@ -317,13 +388,13 @@ if __name__ == "__main__":
 
 ## 10. Mastery Checklist & Remediation
 
-- [ ] **Skill 4.1:** I can identify which of the six eval dimensions (accuracy, groundedness, latency, cost, safety, security) was missing when a failure reached production ([§4.1](#41-evaluation-coverage-gaps)).
-- [ ] **Skill 4.2:** I can derive eval gates from business `SLAs`, sample from deployed traffic, and combine deterministic + rubric graders ([§4.2](#42-deriving-evaluations-from-business-processes)).
-- [ ] **Skill 4.3:** I can diagnose and fix position, verbosity, self-preference, and drift biases in LLM-as-judge pipelines ([§4.3](#43-llm-as-judge-design-and-bias)).
-- [ ] **Skill 4.4:** I can design paired multi-trial experiments (`pass^k` vs `pass@k`) within a fixed sample/cost budget ([§4.4](#44-experimental-design-for-configuration-comparison), [§5 Example 2](#example-2-production-paired-multi-trial-budget-allocator--variance-analyzer)).
-- [ ] **Skill 4.5:** I can isolate retrieval failure, tool error, hallucination, prompt failure, and model mismatch from trace logs ([§3](#3-core-mental-model), [§4.5](#45-root-cause-isolation-from-logs-and-traces)).
-- [ ] **Skill 4.6:** I can optimize cost and latency (cache hit rate first, Message Batches, tier routing) without violating the quality floor ([§4.6](#46-cost-and-latency-optimization)).
-- [ ] **Skill 4.7:** I can execute a model version migration using pin, re-tune, re-baseline, or defer based on regression evidence ([§4.7](#47-model-version-migration)).
+- [ ] **Skill 4.1:** I can identify which of the six eval dimensions (accuracy, groundedness, latency, cost, safety, security) was missing when a failure reached production ([Section 4.1](#41-evaluation-coverage-gaps)).
+- [ ] **Skill 4.2:** I can derive eval gates from business `SLAs`, sample from deployed traffic, and combine deterministic + rubric graders ([Section 4.2](#42-deriving-evaluations-from-business-processes)).
+- [ ] **Skill 4.3:** I can diagnose and fix position, verbosity, self-preference, and drift biases in LLM-as-judge pipelines ([Section 4.3](#43-llm-as-judge-design-and-bias)).
+- [ ] **Skill 4.4:** I can design paired multi-trial experiments (`pass^k` vs `pass@k`) within a fixed sample/cost budget ([Section 4.4](#44-experimental-design-for-configuration-comparison), [Section 5 Example 2](#example-2-production-paired-multi-trial-budget-allocator--variance-analyzer)).
+- [ ] **Skill 4.5:** I can isolate retrieval failure, tool error, hallucination, prompt failure, and model mismatch from trace logs ([Section 3](#3-core-mental-model), [Section 4.5](#45-root-cause-isolation-from-logs-and-traces)).
+- [ ] **Skill 4.6:** I can optimize cost and latency (cache hit rate first, Message Batches, tier routing) without violating the quality floor ([Section 4.6](#46-cost-and-latency-optimization)).
+- [ ] **Skill 4.7:** I can execute a model version migration using pin, re-tune, re-baseline, or defer based on regression evidence ([Section 4.7](#47-model-version-migration)).
 
 ---
 
