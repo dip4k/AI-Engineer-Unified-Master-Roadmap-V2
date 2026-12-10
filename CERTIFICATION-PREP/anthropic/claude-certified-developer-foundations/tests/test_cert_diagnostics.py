@@ -90,14 +90,14 @@ class TestCacheBreakpointValidator(unittest.TestCase):
         self.assertTrue(result.valid)
         self.assertTrue(any("per-request" in warning for warning in result.warnings))
 
-    def test_below_opus_47_floor_warns(self) -> None:
-        """Verify blocks below the 2,048-token claude-opus-4-7 floor emit a warning."""
+    def test_below_haiku_55_floor_warns(self) -> None:
+        """Verify blocks below the 512-token claude-haiku-5-5 floor emit a warning."""
         blocks = [
-            CacheBlock("system", "sys", 1500, "static", has_breakpoint=True),
+            CacheBlock("system", "sys", 256, "static", has_breakpoint=True),
         ]
-        result = validate_cache_breakpoints(blocks, "claude-opus-4-7")
+        result = validate_cache_breakpoints(blocks, "claude-haiku-5-5")
         self.assertTrue(result.valid)
-        self.assertTrue(any("2048" in warning for warning in result.warnings))
+        self.assertTrue(any("512" in warning for warning in result.warnings))
 
     def test_wrong_section_order_errors(self) -> None:
         """Verify out-of-order System -> Tools blocks fail validation."""
@@ -158,10 +158,10 @@ class TestThinkingConfigGuard(unittest.TestCase):
         )
         self.assertTrue(result.valid)
 
-    def test_assistant_prefill_rejected_on_46_plus(self) -> None:
-        """Verify assistant prefill is rejected on Claude 4.6+ models."""
+    def test_assistant_prefill_rejected_on_55(self) -> None:
+        """Verify assistant prefill is rejected on Claude 5.5 (and 4.6+) models."""
         result = validate_thinking_config(
-            "claude-sonnet-4-6",
+            "claude-haiku-5-5",
             has_assistant_prefill=True,
         )
         self.assertFalse(result.valid)

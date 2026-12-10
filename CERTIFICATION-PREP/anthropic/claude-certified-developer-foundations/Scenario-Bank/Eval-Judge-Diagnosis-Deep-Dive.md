@@ -94,7 +94,7 @@ def check_deterministic(output_text: str, valid_doc_ids: set[str]) -> bool:
 def run_calibrated_judge(client: Anthropic, ticket: str, reply: str) -> str:
     """Tier 3: Rubric-based LLM judge with explicit UNKNOWN escape hatch."""
     response = client.messages.create(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_tokens=256,
         # Pin effort and enforce strict JSON schema with an UNKNOWN option for ambiguous cases.
         output_config={

@@ -17,7 +17,7 @@
 
 **M2.** A fintech team deploys an enterprise document-processing agent on Microsoft Foundry in `eastus2` to meet its Azure-only enterprise agreement. On day one, requests fail with HTTP `400` errors. Inspecting the payload shows the team enabled `files_api`, `agent_skills`, and `programmatic_tool_calling`. What is the architectural root cause?
 - **A.** Those features are excluded on Foundry (`400`); use Azure Blob and standard tools.
-- **B.** Microsoft Foundry only supports `Haiku 4.5` models for tool calling and rejects `Sonnet 4.6` tool schemas.
+- **B.** Microsoft Foundry only supports `Haiku 5.5` models for tool calling and rejects `Sonnet 5.5` tool schemas.
 - **C.** Azure `eastus2` requires `thinking={"type": "enabled", "budget_tokens": 2048}` on every Foundry API call.
 - **D.** `agent_skills` is only supported on Microsoft Foundry when `temperature=1.0` and `Citations` are enabled.
 
@@ -34,7 +34,7 @@
 - **D.** Lower `temperature` to `0.0` and place a prompt cache breakpoint after the 60 raw Terraform files.
 
 **M5.** During a multi-agent code-audit run, a `SecuritySubagent` is initialized with the orchestrator's entire 45-turn conversation history. Halfway through, `SecuritySubagent` hallucinates a vulnerability from an unrelated billing discussion earlier in the parent session. What architectural rule was violated?
-- **A.** Worker subagents must always run on `Opus 4.6` rather than `Sonnet 4.6` when auditing security-sensitive code.
+- **A.** Worker subagents must always run on `Opus 5.5` rather than `Sonnet 5.5` when auditing security-sensitive code.
 - **B.** Subagents should enable Zero-Data Retention (`ZDR`) on the Anthropic API instead of standard retention.
 - **C.** Parent orchestrators should omit system prompts so subagents only see the raw user task description.
 - **D.** Subagents must start with **empty memory (`[]`)** and receive only a scoped task brief.
@@ -49,25 +49,25 @@
 
 ## Domain 2: Claude Models, Prompting, and Context Engineering (`M7`–`M11`)
 
-**M7.** A customer-facing travel planner calls `Sonnet 4.6` with `thinking={"type": "adaptive"}` and `output_config={"effort": "low"}` for simple flight-time lookups, but switches to `effort="high"` for multi-city itinerary optimization. On a third endpoint, a developer adds `budget_tokens=4096` on a newer `4.7+` model and gets HTTP `400`. Why?
+**M7.** A customer-facing travel planner calls `Sonnet 5.5` with `thinking={"type": "adaptive"}` and `output_config={"effort": "low"}` for simple flight-time lookups, but switches to `effort="high"` for multi-city itinerary optimization. On a third endpoint, a developer adds `budget_tokens=4096` on a newer `4.7+` model and gets HTTP `400`. Why?
 - **A.** `output_config={"effort": "low"}` is invalid when `thinking={"type": "adaptive"}` is enabled in the same call.
-- **B.** `Sonnet 4.6` does not support `output_config` when multi-turn tool calls are present in `messages`.
+- **B.** `Sonnet 5.5` does not support `output_config` when multi-turn tool calls are present in `messages`.
 - **C.** Multi-city itinerary optimization requires an assistant prefill `{` alongside `budget_tokens=4096`.
 - **D.** `budget_tokens` returns `400` on `4.7+`; use `thinking={"type": "adaptive"}` + `effort`.
 
-**M8.** A team builds a multi-turn financial-analysis loop where `Opus 4.6` uses adaptive thinking and calls three internal tools. To save tokens, the middleware strips `ThinkingBlock` objects from the assistant's prior turns before appending tool results and sending the next request. Accuracy drops sharply on multi-step calculations. Why?
+**M8.** A team builds a multi-turn financial-analysis loop where `Opus 5.5` uses adaptive thinking and calls three internal tools. To save tokens, the middleware strips `ThinkingBlock` objects from the assistant's prior turns before appending tool results and sending the next request. Accuracy drops sharply on multi-step calculations. Why?
 - **A.** Tool results must be appended inside the `system` parameter rather than as `user` `tool_result` blocks.
 - **B.** Stripping `ThinkingBlock`s and their signatures breaks reasoning continuity across tool-use turns.
-- **C.** `Opus 4.6` requires `tool_choice={"type": "any"}` on every turn whenever adaptive thinking is enabled.
+- **C.** `Opus 5.5` requires `tool_choice={"type": "any"}` on every turn whenever adaptive thinking is enabled.
 - **D.** `ThinkingBlock` objects must be serialized into plain-text `user` messages before sending `tool_result`s.
 
-**M9.** A high-volume support-ticket router on `Haiku 4.5` normally processes `12,000`-token contexts at low cost. A new feature attaches full customer email threads, pushing 15% of requests to `115,000` tokens. Monthly spend triples unexpectedly. What cost cliff did the team hit?
+**M9.** A high-volume support-ticket router on `Haiku 5.5` normally processes `12,000`-token contexts at low cost. A new feature attaches full customer email threads, pushing 15% of requests to `115,000` tokens. Monthly spend triples unexpectedly. What cost cliff did the team hit?
 - **A.** Exceeding `100K` tokens triggers a steep long-context pricing cliff (`5x` on long-context tiers).
-- **B.** `Haiku 4.5` automatically upgrades billing to `Opus 4.6` rates whenever context exceeds `50,000` tokens.
+- **B.** `Haiku 5.5` automatically upgrades billing to `Opus 5.5` rates whenever context exceeds `50,000` tokens.
 - **C.** Prompt caching doubles input token pricing once the cached prefix exceeds `64,000` tokens on Haiku.
 - **D.** Contexts above `100,000` tokens disable `output_config` and force `effort="max"` on every classification call.
 
-**M10.** An operations team runs a `Sonnet 4.6` agent with `thinking={"type": "adaptive"}` and attempts to force a specific tool via `tool_choice={"type": "tool", "name": "lookup_order"}` on every turn. The API rejects the request with `400`. What is the fix?
+**M10.** An operations team runs a `Sonnet 5.5` agent with `thinking={"type": "adaptive"}` and attempts to force a specific tool via `tool_choice={"type": "tool", "name": "lookup_order"}` on every turn. The API rejects the request with `400`. What is the fix?
 - **A.** Keep `tool_choice={"type": "tool", ...}` and add an assistant prefill `{` to guide tool selection.
 - **B.** Switch to `tool_choice={"type": "any"}` while keeping `thinking={"type": "adaptive"}` enabled.
 - **C.** Raise `output_config={"effort": "high"}` to unlock forced `tool_choice={"type": "tool", ...}` calls.
@@ -97,7 +97,7 @@
 
 **M14.** An agentic `MCP` server exposes 48 CRM tools (`create_lead`, `delete_account`, `export_all_contacts`, `get_ticket`, etc.). A support-triage subagent only needs to read tickets and add internal notes, yet its `MCP` client loads all 48 schemas into context. Which two controls fix the token bloat and security exposure? *(Select TWO)*
 - **A.** Enforce **least-privilege tool trimming** so the subagent only receives `get_ticket` and `add_internal_note`.
-- **B.** Pad tool descriptions above `4,096` tokens so prompt caching activates on `Haiku 4.5` and `Citations` works.
+- **B.** Pad tool descriptions above `4,096` tokens so prompt caching activates on `Haiku 5.5` and `Citations` works.
 - **C.** Apply **Progressive Discovery** for large tool catalogs, fetching full schemas only for the active domain.
 - **D.** Switch `MCP` transport from `streamable_http_client` to `stdio` so schemas bypass the `10`-tool HTTP limit.
 
@@ -110,7 +110,7 @@
 **M16.** A compliance archive holds `45,000` tokens of static regulatory policy text that changes twice a year, queried `1,200` times per day with a strict `1.8 s` `p95` SLA. Which retrieval design is best?
 - **A.** Run a multi-turn agentic `grep` and file-read loop over 200 policy markdown files on every query.
 - **B.** Chunk the policy text into 500-token vectors in a managed vector DB with a cross-encoder reranker.
-- **C.** Fine-tune `Sonnet 4.6` every six months on synthetic regulatory Q&A pairs without retrieval.
+- **C.** Fine-tune `Sonnet 5.5` every six months on synthetic regulatory Q&A pairs without retrieval.
 - **D.** **Full-corpus context** in the cached prefix (`Tools -> System -> Messages`), fitting well under `200k`.
 
 **M17.** A multi-agent procurement system processes `create_purchase_order` calls. Due to a load-balancer `504` timeout, the orchestrator's retry wrapper re-submits the exact tool call, creating two identical `$42,000` purchase orders. Which control prevents duplicate side effects?
@@ -129,8 +129,8 @@
 
 ## Domain 4: Evaluation, Testing, and Optimization (`M19`–`M24`)
 
-**M19.** A team migrates its orchestrator from single-pass `Opus 4.5` to a flat `Sonnet 4.6` orchestrator + 3 `Haiku` worker subagents. In staging, unit tests on each subagent pass 100%, yet end-to-end staging runs fail 18% of the time because `Worker2` returns malformed JSON when `Worker1` returns an empty list. What eval gap existed?
-- **A.** Missing public `MMLU` and `HumanEval` benchmark runs on the `Haiku 4.5` worker subagents before staging.
+**M19.** A team migrates its orchestrator from single-pass `Opus 4.5` to a flat `Sonnet 5.5` orchestrator + 3 `Haiku` worker subagents. In staging, unit tests on each subagent pass 100%, yet end-to-end staging runs fail 18% of the time because `Worker2` returns malformed JSON when `Worker1` returns an empty list. What eval gap existed?
+- **A.** Missing public `MMLU` and `HumanEval` benchmark runs on the `Haiku 5.5` worker subagents before staging.
 - **B.** Missing `p99` Time-to-First-Token (`TTFT`) latency histograms across the three worker subagents.
 - **C.** Missing end-to-end **contract / integration evals** testing empty-result handoffs across subagents.
 - **D.** Missing token-count unit tests verifying that `Worker1` stays below `Haiku`'s `100K` pricing cliff.
@@ -138,7 +138,7 @@
 **M20.** Engineering wants to compare two subagent decomposition strategies (`Design X` vs. `Design Y`) on 150 realistic tasks. Because agentic runs have tool-order variance, single-run scores fluctuate by `±6%`. Within a fixed eval budget, how should the experiment be structured?
 - **A.** Run `Design X` once on the first 75 tasks and `Design Y` once on the remaining 75 tasks to cover all 150.
 - **B.** Run **paired trials** on the exact same 150 tasks with `k >= 3` repeats on high-variance steps.
-- **C.** Run `Design X` on `Opus 4.6` and `Design Y` on `Haiku 4.5` to stay within the fixed evaluation budget.
+- **C.** Run `Design X` on `Opus 5.5` and `Design Y` on `Haiku 5.5` to stay within the fixed evaluation budget.
 - **D.** Select the top 10 highest-scoring tasks from each design and compare their mean rubric scores directly.
 
 **M21.** An LLM-as-judge evaluates candidate architecture summaries by comparing `Response A` and `Response B` side by side. When engineers swap the order of the two responses, the judge flips its winner 34% of the time, almost always favoring whichever sits first. Which two actions identify and mitigate this bias? *(Select TWO)*
@@ -149,20 +149,20 @@
 
 **M22.** Production traces for a 3-subagent pipeline show: `Subagent 1` returned `{"status": "ok", "records": []}` in `120 ms`; `Subagent 2` received `records: []` and hallucinated 3 synthetic customer IDs because its system prompt lacked an empty-input abstention rule. How should root-cause isolation classify this?
 - **A.** An `MCP` `429` rate-limit failure on `Subagent 1` requiring exponential backoff and `idempotency_key`s.
-- **B.** A model tier mismatch caused by `Subagent 2` hitting `Haiku 4.5`'s `>100k` long-context pricing cliff.
+- **B.** A model tier mismatch caused by `Subagent 2` hitting `Haiku 5.5`'s `>100k` long-context pricing cliff.
 - **C.** A **prompt / specification failure** (missing abstention rule), not a transport outage.
 - **D.** An `OTel` exporter crash that dropped `Subagent 1`'s non-empty records before reaching `Subagent 2`.
 
 **M23.** A company's nightly compliance-review workflow processes 8,000 contracts using a `30k`-token static rubric + `5k`-token contract per call, with a 10-hour overnight SLA. Currently it runs synchronously at full on-demand rates with no cache breakpoint. Which change yields the largest cost reduction with zero quality loss?
 - **A.** Cache the `30k`-token static rubric and submit via the **Batch API** (`50%` batch discount).
 - **B.** Randomly truncate `50%` of the static rubric clauses so every contract fits below `20,000` tokens.
-- **C.** Upgrade from `Sonnet 4.6` to `Opus 4.6` with `effort="high"` to finish compliance checks in fewer turns.
+- **C.** Upgrade from `Sonnet 5.5` to `Opus 5.5` with `effort="high"` to finish compliance checks in fewer turns.
 - **D.** Disable prompt caching and launch 8,000 parallel `stdio` `MCP` processes to saturate the 10-hour window.
 
-**M24.** Anthropic announces a deprecation date 4 months out for `claude-sonnet-4-5-20250929`. Your candidate `claude-sonnet-4-6` regression suite scores `99.1%` parity, except 4 golden tests fail because the old code passes `assistant` prefill `"{"` to force JSON. What is the right migration path?
+**M24.** Anthropic announces a deprecation date 4 months out for `claude-sonnet-4-5-20250929`. Your candidate `claude-sonnet-5-5` regression suite scores `99.1%` parity, except 4 golden tests fail because the old code passes `assistant` prefill `"{"` to force JSON. What is the right migration path?
 - **A.** Request an indefinite pinning exception on `claude-sonnet-4-5-20250929` past the published retirement date.
 - **B.** Switch the 4 failing endpoints to `thinking={"type": "enabled", "budget_tokens": 512}` to force JSON.
-- **C.** Remove the 4 failing golden tests from the CI release gate so `claude-sonnet-4-6` reaches `100%` parity.
+- **C.** Remove the 4 failing golden tests from the CI release gate so `claude-sonnet-5-5` reaches `100%` parity.
 - **D.** Replace assistant prefill with `output_config={"format": ...}` / `.parse()` and re-run evals before retirement.
 
 ---
@@ -181,7 +181,7 @@
 - **C.** Remove `send_payment` from parsing subagents (least privilege) and require a **pre-execution HITL gate**.
 - **D.** Add a clause to vendor contracts prohibiting white-on-white text in submitted PDF invoices.
 
-**M27.** An architect ranks four risks for an internal-only engineering-docs chatbot that uses `Sonnet 4.6` behind SSO with read-only Confluence access: (1) unauthenticated internet quota exhaustion, (2) an engineer querying a restricted HR compensation page because the shared `MCP` service account has broad Confluence admin read permissions, (3) minor markdown formatting glitch in code blocks. Which ranks highest?
+**M27.** An architect ranks four risks for an internal-only engineering-docs chatbot that uses `Sonnet 5.5` behind SSO with read-only Confluence access: (1) unauthenticated internet quota exhaustion, (2) an engineer querying a restricted HR compensation page because the shared `MCP` service account has broad Confluence admin read permissions, (3) minor markdown formatting glitch in code blocks. Which ranks highest?
 - **A.** (1) Unauthenticated internet quota exhaustion from external traffic bypassing corporate SSO.
 - **B.** (3) Minor markdown formatting glitch in rendered code blocks across internal engineering docs.
 - **C.** Both (1) and (3) tie above (2) because availability and UI defects affect all chatbot users equally.
@@ -189,7 +189,7 @@
 
 **M28.** A customer-operations agent can (1) `lookup_shipment_status`, (2) `update_delivery_note` (reversible, logged), and (3) `cancel_and_refund_enterprise_contract` (`>$10,000`, irreversible). Where must the HITL checkpoint sit?
 - **A.** Gate `lookup_shipment_status` and `update_delivery_note`, while auto-executing `cancel_and_refund_enterprise_contract`.
-- **B.** Auto-approve contract cancellations whenever `ThinkingBlock` length exceeds `500` tokens on `Opus 4.6`.
+- **B.** Auto-approve contract cancellations whenever `ThinkingBlock` length exceeds `500` tokens on `Opus 5.5`.
 - **C.** Send a weekly post-execution summary email to account managers after enterprise contracts are canceled.
 - **D.** Gate **only** `cancel_and_refund_enterprise_contract` pre-execution; log `update_delivery_note` and allow reads.
 
@@ -210,7 +210,7 @@
 ## Domain 6: Stakeholder Communication and Lifecycle Management (`M31`–`M32`)
 
 **M31.** An `ADR` for a new customer-facing `MCP` integration states: *"By enabling `output_config.format` and `Citations`, Claude will never misstate a policy clause and will always cite the exact paragraph."* What two corrections must the architect make to the `ADR`?
-- **A.** Switch from `Sonnet 4.6` to `Haiku 4.5` and omit the `ADR` consequences section to simplify sign-off.
+- **A.** Switch from `Sonnet 5.5` to `Haiku 5.5` and omit the `ADR` consequences section to simplify sign-off.
 - **B.** Note `output_config.format` and `Citations` are incompatible together and probabilistic models retain risk.
 - **C.** State that zero hallucinations are guaranteed only if `output_config={"effort": "max"}` is pinned.
 - **D.** Replace `output_config.format` with assistant prefill `{` so both `Citations` and JSON work together.
@@ -291,25 +291,25 @@
 - **M7: D.**
   - **Domain & Main Topic:** Domain 2 · Adaptive Thinking & `budget_tokens` Deprecation (`4.7+`)
   - **Why Correct:** Newer `4.7+` models reject `budget_tokens` with HTTP `400`, requiring `thinking={"type": "adaptive"}` paired with `output_config={"effort": ...}` to tune reasoning depth across endpoints.
-  - **Why Other Options Are Incorrect:** **A:** `effort="low"` is explicitly valid with adaptive thinking. **B:** `Sonnet 4.6` supports `output_config` natively with tool calls. **C:** Assistant prefill `{` returns HTTP `400` on `4.6+` and is not required for itinerary optimization.
+  - **Why Other Options Are Incorrect:** **A:** `effort="low"` is explicitly valid with adaptive thinking. **B:** `Sonnet 5.5` supports `output_config` natively with tool calls. **C:** Assistant prefill `{` returns HTTP `400` on `4.6+` and is not required for itinerary optimization.
   - **When to Pick Which (Exam Hint):** Pick `thinking={"type": "adaptive"}` + `output_config={"effort": ...}` on all `4.6+`/`4.7+` models; use `budget_tokens` only on legacy `4.5` models before retirement.
 
 - **M8: B.**
   - **Domain & Main Topic:** Domain 2 · Preserving `ThinkingBlock`s Across Tool Turns
   - **Why Correct:** Stripping `ThinkingBlock` objects removes their cryptographic signatures and breaks reasoning continuity across multi-turn tool-use sequences, so unmodified `ThinkingBlock`s must be preserved in the assistant turn history.
-  - **Why Other Options Are Incorrect:** **A:** Tool results must be sent as `tool_result` blocks in `user` messages, not `system` messages. **C:** `Opus 4.6` rejects `tool_choice={"type": "any"}` when thinking is enabled. **D:** Converting `ThinkingBlock`s to plain-text user messages destroys their cryptographic signatures.
+  - **Why Other Options Are Incorrect:** **A:** Tool results must be sent as `tool_result` blocks in `user` messages, not `system` messages. **C:** `Opus 5.5` rejects `tool_choice={"type": "any"}` when thinking is enabled. **D:** Converting `ThinkingBlock`s to plain-text user messages destroys their cryptographic signatures.
   - **When to Pick Which (Exam Hint):** Always preserve unmodified `ThinkingBlock`s in assistant messages throughout a tool-use sequence; strip or compact old turns only after a full turn sequence completes or via supported compaction APIs.
 
 - **M9: A.**
   - **Domain & Main Topic:** Domain 2 · Long-Context >100K Pricing Cliff
   - **Why Correct:** Exceeding `100K` tokens triggers a steep long-context pricing cliff (`5x` on long-context tiers), causing the `15%` of unpruned `115,000`-token requests to triple monthly spend.
-  - **Why Other Options Are Incorrect:** **B:** `Haiku 4.5` does not silently auto-upgrade to `Opus` above `50,000` tokens. **C:** Prompt caching reduces repeated input token cost rather than doubling price above `64,000` tokens. **D:** `115,000` tokens does not disable `output_config`.
+  - **Why Other Options Are Incorrect:** **B:** `Haiku 5.5` does not silently auto-upgrade to `Opus` above `50,000` tokens. **C:** Prompt caching reduces repeated input token cost rather than doubling price above `64,000` tokens. **D:** `115,000` tokens does not disable `output_config`.
   - **When to Pick Which (Exam Hint):** Keep Haiku payloads `<= 100K` tokens (via pruning, summarization, or RAG) to avoid the `5x` cliff; use Sonnet/Opus or context editing when payloads legitimately exceed `100K`.
 
 - **M10: D.**
   - **Domain & Main Topic:** Domain 2 · `tool_choice` Constraints with Thinking Enabled
   - **Why Correct:** When thinking is enabled, only `tool_choice="auto"` or `tool_choice="none"` are valid (`tool_choice="tool"` and `"any"` return `400`), so the team must either use `tool_choice="auto"` with clear prompt/schema guidance or disable thinking when forcing a specific tool.
-  - **Why Other Options Are Incorrect:** **A:** Keeping `tool_choice="tool"` with thinking and adding assistant prefill triggers two separate `400` errors on `Sonnet 4.6`. **B:** `tool_choice={"type": "any"}` is also rejected (`400`) when thinking is enabled. **C:** Setting `effort="high"` does not unlock forced `tool_choice` with thinking.
+  - **Why Other Options Are Incorrect:** **A:** Keeping `tool_choice="tool"` with thinking and adding assistant prefill triggers two separate `400` errors on `Sonnet 5.5`. **B:** `tool_choice={"type": "any"}` is also rejected (`400`) when thinking is enabled. **C:** Setting `effort="high"` does not unlock forced `tool_choice` with thinking.
   - **When to Pick Which (Exam Hint):** Pick `tool_choice="auto"` when you need adaptive thinking; disable thinking on that call only when deterministic forced tool invocation (`"tool"` or `"any"`) is mandatory.
 
 - **M11: C.**

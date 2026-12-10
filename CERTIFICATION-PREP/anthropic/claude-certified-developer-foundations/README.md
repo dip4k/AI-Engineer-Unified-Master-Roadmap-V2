@@ -86,8 +86,9 @@ flowchart TD
 - ❓ [Question-Bank/Questions.md](./Question-Bank/Questions.md) — 32 weighted, scenario-driven items with full A/B/C/D rationales.
 - **Mock Exams (`6` 35-Item Timed Sprints + `1` Full-Length 70-Item Simulation):** [Mock Exam 1](./Mock-Exams/Mock-Exam-1.md) · [Mock Exam 2](./Mock-Exams/Mock-Exam-2.md) · [Mock Exam 3](./Mock-Exams/Mock-Exam-3.md) · [Mock Exam 4](./Mock-Exams/Mock-Exam-4.md) · [Mock Exam 5](./Mock-Exams/Mock-Exam-5.md) · [Mock Exam 6](./Mock-Exams/Mock-Exam-6.md) · [Mock Exam 7 — Full-Length (70 Items / 120 Min)](./Mock-Exams/Mock-Exam-7-Full-Length.md) — Includes `score_mock_exam()` scoring and full A/B/C/D rationales.
 
-### Runnable Python 3.12+ Diagnostics & Practice Notebooks
+### Runnable Python 3.12+ Diagnostics, Agent Patterns & Practice Notebooks
+- 🤖 [Agent-Patterns/README.md](./Agent-Patterns/README.md) — Runnable Python 3.12+ implementations of all **10 exam-tested agent types, workflow patterns, and safety architectures** ([`workflow_patterns.py`](./Agent-Patterns/workflow_patterns.py), [`autonomous_and_guarded_agents.py`](./Agent-Patterns/autonomous_and_guarded_agents.py), and 10 `unittest` cases in [`tests/test_agent_patterns.py`](./tests/test_agent_patterns.py)).
 - 📓 [Notebooks/README.md](./Notebooks/README.md) — 8 domain-aligned Jupyter practice notebooks (`D1`–`D8`) with GitHub rendering, exam-term highlights, Offline Simulation Mode, and reloadable `.env` Live API Mode.
 - 🏗️ [Capstone/README.md](./Capstone/README.md) — Integrated 8-domain **Enterprise AI Document and Workflow Assistant** (`assistant.py`, `mcp_docs_server.py`, and 7 `unittest` verification cases in `test_capstone.py`).
 - 🧩 [cert_diagnostics.py](./cert_diagnostics.py) — Stdlib diagnostic tools for SSE stream parsing, layered cache-breakpoint validation, capability mechanism selection, adaptive thinking/prefill guards, and mock exam scoring.
-- 🧪 [tests/test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) — 13 `unittest` verification cases (`python -m unittest discover -s tests -t . -v`).
+- 🧪 [tests/test_cert_diagnostics.py](./tests/test_cert_diagnostics.py) — 23 `unittest` cases across `test_cert_diagnostics.py` (13) and `test_agent_patterns.py` (10) (`python -m unittest discover -s tests -t . -v`).

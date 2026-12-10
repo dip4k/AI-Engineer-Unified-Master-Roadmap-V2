@@ -32,6 +32,8 @@ Before studying Domain 7, you should already understand:
 
 ## 3. Core Mental Model
 
+**In plain terms:** Scaling Claude Code across an organization works best when security rules are locked centrally, repeatable workflows are shared like versioned app plugins, and human engineers still review and own the code that gets merged.
+
 Think of enterprise Claude Code enablement as **separating central guardrails from local productivity**. When one product squad invents a great Claude Code workflow, the worst way to scale it is copy-pasting `.claude/` markdown files into 30 repositories—because local copies drift immediately and give security teams zero central enforcement.
 
 Instead, an architect splits the ecosystem into two cleanly bounded layers:

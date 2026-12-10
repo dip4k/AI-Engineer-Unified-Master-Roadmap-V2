@@ -91,7 +91,7 @@
 - D. All `CLAUDE.md` files remain unloaded until `/compact` indexes the directory tree.
 
 **M13 (D2).** A CI job calls `AnthropicFoundry()` with `betas=["skills-2025-10-02"]` and receives HTTP `400`. What is the cause?
-- A. `AnthropicFoundry()` supports `skills-2025-10-02` only on `claude-haiku-4-5`.
+- A. `AnthropicFoundry()` supports `skills-2025-10-02` only on `claude-haiku-5-5`.
 - B. On Foundry, `skills-2025-10-02` must be passed inside the `system` prompt block.
 - C. Agent Skills are excluded on Foundry (`400`); inline instructions into prompt/`CLAUDE.md`.
 - D. `AnthropicFoundry()` requires `thinking={"type": "adaptive"}` whenever `betas` is set.
@@ -332,7 +332,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
 - **M13: C** — **Domain 2 · Applications and Integration (Foundry Agent Skills `400`)**
   - ✅ **Why Correct:** Agent Skills (`skills-2025-10-02`) are excluded on Microsoft Foundry and return HTTP `400`, so you must inline the procedural instructions into the `system` prompt or `CLAUDE.md` instead.
   - ❌ **Why Other Options Are Incorrect:**
-    - **A:** `AnthropicFoundry()` supports `5.x` and `4.6+` models, not only `claude-haiku-4-5`.
+    - **A:** `AnthropicFoundry()` supports `5.x` and `4.6+` models, not only `claude-haiku-5-5`.
     - **B:** Beta headers are not passed inside the `system` prompt on Foundry.
     - **D:** `AnthropicFoundry()` supports `thinking={"type": "adaptive"}`, and `skills-2025-10-02` fails regardless of `thinking`.
   - 💡 **When to Pick Which (Exam Hint):** Remember Foundry's two `400` exclusions: Files API and Agent Skills; inline Skill instructions into prompts/tools when deploying to Foundry.

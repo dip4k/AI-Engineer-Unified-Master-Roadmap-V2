@@ -40,6 +40,8 @@ Before tackling Domain 1 scenarios, make sure you are comfortable with:
 
 ## 3. Core Mental Model
 
+**In plain terms:** Designing a Claude system is like building a house on a budget—you start with the rules you *cannot* break (such as where data is allowed to live and which actions cannot be undone), and then pick the simplest design that fits inside those walls.
+
 Every Domain 1 architecture decision flows from **binding constraints downward** rather than from hype upward. First, legal and cloud-boundary rules determine *where* inference may run (Deployment Surface) and *who* hosts the loop (Agent Runtime). Second, process predictability and risk determine *how much autonomy* Claude receives (Architectural Pattern and Human Delegation). Third, context limits and failure isolation determine whether a single context suffices or whether you need a flat hub-and-spoke orchestrator with typed subagent contracts.
 
 ```mermaid

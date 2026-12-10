@@ -67,7 +67,7 @@
 - D. Enable `stream=True` on the Message Batches API payload so `overloaded_error` items auto-resume mid-batch.
 
 **M09 (D2).** A production gateway logs three distinct errors across different microservices:
-1. `400 invalid_request_error` (assistant prefill on `claude-sonnet-4-6`)
+1. `400 invalid_request_error` (assistant prefill on `claude-haiku-5-5`)
 2. `429 rate_limit_error` (`retry-after: 8`)
 3. `429 enforced_spend_limit_reached`
 
@@ -96,7 +96,7 @@ Which retry policy handles all three correctly?
 - D. Failed/incomplete (`is_complete=False`), because `error` fired without `message_stop`.
 
 **M13 (D2).** Why can a prompt copied verbatim from `claude.ai` into a bare `client.messages.create()` call produce different tone, structure, and citation behavior?
-- A. `claude.ai` routes all interactive chats to `claude-haiku-4-5` with `effort="low"` by default.
+- A. `claude.ai` routes all interactive chats to `claude-haiku-5-5` with `effort="low"` by default.
 - B. `messages.create()` disables XML tag parsing unless `citations={"enabled": True}` is explicitly set.
 - C. Surface boundaries differ: `claude.ai` adds system instructions, file handling, and UI rules.
 - D. Bare API calls require `stream=True` and `temperature=0.0` to match `claude.ai`'s default formatting.
@@ -155,7 +155,7 @@ Which retry policy handles all three correctly?
 - C. Switching between `stream=True` and `stream=False` while keeping the prefix and parameters identical.
 - D. Modifying a tool description inside `Tools` or toggling `citations={"enabled": True}`.
 
-**M23 (D5).** A developer upgrades a `claude-sonnet-4-6` service that used `thinking={"type": "enabled", "budget_tokens": 2048}` to `claude-sonnet-5-5`. What must change to avoid HTTP `400`?
+**M23 (D5).** A developer upgrades a `claude-haiku-5-5` service that used `thinking={"type": "enabled", "budget_tokens": 2048}` to `claude-sonnet-5-5`. What must change to avoid HTTP `400`?
 - A. Increase `budget_tokens` to `4096` so it meets the minimum thinking floor on `claude-sonnet-5-5`.
 - B. Replace `budget_tokens` with `thinking={"type": "adaptive"}` and `output_config.effort`.
 - C. Add assistant prefill `"Thinking:"` at the end of `messages` to trigger adaptive reasoning.
@@ -169,7 +169,7 @@ Which retry policy handles all three correctly?
 
 **M25 (D6).** A medical-literature extractor needs strict Pydantic validation (`output_format=FindingList`) **and** source attribution. Why must you avoid passing `citations={"enabled": True}` alongside `output_config={"format": ...}`?
 - A. `output_config.format` conflicts with API `citations` (`400`); put `source_id`/`quote` fields in `FindingList` and verify in Python.
-- B. `citations={"enabled": True}` is supported only on `claude-haiku-4-5` when `output_format` is omitted.
+- B. `citations={"enabled": True}` is supported only on `claude-haiku-5-5` when `output_format` is omitted.
 - C. `FindingList` automatically enables `citations` on `anthropic>=2.14.0`, so passing it explicitly fails.
 - D. `citations` requires trailing assistant prefill, which returns `400` on `claude-sonnet-5-5`.
 
@@ -183,7 +183,7 @@ Which retry policy handles all three correctly?
 - A. `system` prompts cannot cache numeric tables or citations across more than 10 `<document>` blocks.
 - B. 150K filings exceed context limits and hourly churn busts caches; use passage retrieval.
 - C. Passage retrieval bypasses `429` rate limits by fetching cached embeddings instead of calling Claude.
-- D. `cache_control` breakpoints in `System` are supported only on `claude-haiku-4-5` for static corpora.
+- D. `cache_control` breakpoints in `System` are supported only on `claude-haiku-5-5` for static corpora.
 
 **M28 (D6).** When is starting a fresh session (`/clear`) strictly preferable to running `/compact` in a coding agent?
 - A. Every 2 turns regardless of context size so `cache_read_input_tokens` resets cleanly.
@@ -336,7 +336,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
 - **M13: C** — **Domain 2 · Applications and Integration (`claude.ai` vs. Raw API Boundary)**
   - ✅ **Why Correct:** Surface boundaries differ: `claude.ai` injects its own system instructions, file handling, and UI conventions, whereas bare `client.messages.create()` calls only see what your code explicitly passes.
   - ❌ **Why Other Options Are Incorrect:**
-    - **A:** `claude.ai` supports flagship/Sonnet models rather than routing all chats to `claude-haiku-4-5` with `effort="low"`.
+    - **A:** `claude.ai` supports flagship/Sonnet models rather than routing all chats to `claude-haiku-5-5` with `effort="low"`.
     - **B:** `messages.create()` parses XML tags normally without requiring `citations={"enabled": True}`.
     - **D:** `stream=True` and `temperature=0.0` do not supply the missing surface system instructions or file formatting.
   - 💡 **When to Pick Which (Exam Hint):** Always port implicit surface behaviors (system prompt, formatting rules, `<document>` tags, citation instructions) explicitly when moving from `claude.ai` to the Messages API.
@@ -431,7 +431,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
 - **M25: A** — **Domain 6 · Prompt and Context Engineering (Structured Output + Quote Verification)**
   - ✅ **Why Correct:** `output_config.format` conflicts with API `citations` (`400`), so model `source_id` and `verbatim_quote` fields directly inside `FindingList` and verify quotes deterministically in Python.
   - ❌ **Why Other Options Are Incorrect:**
-    - **B:** Citations are supported across current Claude models, not restricted to `claude-haiku-4-5`.
+    - **B:** Citations are supported across current Claude models, not restricted to `claude-haiku-5-5`.
     - **C:** `FindingList` enforces the JSON schema via `.parse()` / `output_config.format`, not API `citations`.
     - **D:** `citations` does not require trailing assistant prefill (which returns `400` on `4.6+`/`5.x`).
   - 💡 **When to Pick Which (Exam Hint):** Embed `source_id` + `verbatim_quote` in your Pydantic schema when single-call strict JSON is needed; use a two-step pipeline only if native API `citations` blocks are required.
@@ -449,7 +449,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
   - ❌ **Why Other Options Are Incorrect:**
     - **A:** `system` prompts handle numeric tables and `>10` `<document>` blocks normally; the constraint is 150K filings exceeding context and caching economics.
     - **C:** Retrieval calls Claude with smaller chunks; it does not bypass `429` API rate limits.
-    - **D:** `cache_control` in `System` works across modern Claude models, not only `claude-haiku-4-5`.
+    - **D:** `cache_control` in `System` works across modern Claude models, not only `claude-haiku-5-5`.
   - 💡 **When to Pick Which (Exam Hint):** Choose cached full-context `<document>` grounding for small, stable corpora (<~20K tokens); choose ACL-filtered retrieval for large or frequently updated corpora.
 
 - **M28: C** — **Domain 6 · Prompt and Context Engineering (When `/clear` Beats `/compact`)**

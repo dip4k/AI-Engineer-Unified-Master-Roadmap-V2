@@ -88,7 +88,7 @@ elif response.stop_reason == "end_turn":
     reply_text = "".join(block.text for block in response.content if block.type == "text")
 
 # Pre-flight token count (zero inference cost) & full usage accounting
-preflight_tokens = client.messages.count_tokens(model="claude-sonnet-5-5", messages=messages).input_tokens
+preflight_tokens = client.messages.count_tokens(model="claude-haiku-5-5", messages=messages).input_tokens
 total_input_tokens = (
     response.usage.input_tokens
     + (response.usage.cache_creation_input_tokens or 0)

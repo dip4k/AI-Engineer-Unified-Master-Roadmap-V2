@@ -15,31 +15,9 @@ Domain 3 accounts for **8% of scored items** (~5 of 60 scored questions on Claud
 
 ---
 
-## 2. Prerequisites & Architect-to-Developer Transfer
+## 2. Prerequisites & Exam Focus
 
-Before studying Domain 3, make sure you are comfortable with:
-
-- **Local vs. Remote Configuration (`SDLC`):** Understanding how team settings travel through your Software Development Life Cycle (`SDLC`) in Git versus personal files that stay on your own machine.
-- **Git branches and worktrees:** Understanding why two concurrent edits in the same working directory conflict unless isolated in separate Git worktrees.
-- **JavaScript Object Notation (`JSON`) and YAML Ain't Markup Language (`YAML`) frontmatter:** Reading `settings.json`, `.mcp.json`, and Markdown files with `---` YAML headers (`SKILL.md`, `.claude/rules/*.md`).
-- **Basic shell exit codes:** Knowing that exit code `0` signals success while non-zero exit codes (specifically exit code `2` in Claude Code hooks) signal a deterministic block.
-
-### Architect Foundations Knowledge That Transfers
-
-If you already hold or studied **Claude Certified Architect Foundations (`CCAO-F`)**, Domain 3 has **high transfer**. You already understand why teams separate shared repository standards from personal preferences, why agentic coding workflows benefit from read-only planning before editing, and why isolated subagents prevent noisy tool output from polluting the main context window.
-
-### Developer-Specific Knowledge Gaps
-
-Where `CCDV-F` goes deeper than architectural concepts is **exact operational precedence, CLI flags, and deterministic enforcement**:
-
-1. **Exact 5-Layer Precedence & Deny-Wins:** Knowing the strict order—**Enterprise Managed Policy** > **CLI Session Flags** > **Local Project Overrides** (`.claude/settings.local.json`) > **Shared Project Config** (`.claude/settings.json`) > **User Global Config** (`~/.claude/settings.json`)—and that an explicit `deny` in a higher tier can never be overridden by a lower-tier `allow`.
-2. **All 6 Permission Modes (`dontAsk` vs. `bypassPermissions`):** Knowing when to use `default`, `acceptEdits`, `plan`, `auto`, `dontAsk` (auto-denies anything not in `allow`, safe for unattended `CI` on shared runners), and `bypassPermissions` (skips all prompts, safe only inside ephemeral isolated containers).
-3. **Exit-Code-2 Hook Blocking:** Knowing that a `PreToolUse` shell hook must exit with **code `2`** and write its reason to `stderr` to deterministically block a tool call (exit code `1` does not block).
-4. **Headless `CI` (`-p`) & Streaming Flags:** Knowing that `-p` (`--print`) runs non-interactively, `--allowedTools` auto-approves tools while `--tools` restricts which tools exist, and `--output-format stream-json` requires `--verbose` when paired with `-p`.
-5. **Path-Scoped Rules & Forked Skills:** Using `.claude/rules/*.md` with `paths:` YAML globs for conditional rule loading, and `SKILL.md` with `context: fork` to isolate verbose multi-step workflows.
-6. **`.mcp.json` vs. `~/.claude.json`:** Using `${ENV_VAR}` placeholders in team-committed `.mcp.json`, while keeping personal auth state and user/local Model Context Protocol (`MCP`) servers in `~/.claude.json` (distinct from `~/.claude/settings.json`).
-
-With these foundational prerequisites and exam gaps in mind, let's build the mental model for how Claude Code separates advisory memory from deterministic settings across its configuration layers.
+Before studying Domain 3, make sure you are comfortable with Git branches/worktrees, `JSON` and `YAML` frontmatter (`SKILL.md`, `.claude/rules/*.md`), and shell exit codes. On `CCDV-F`, this domain tests **exact operational mechanics**: 5-layer `settings.json` precedence with `deny` winning, all 6 permission modes (`dontAsk` vs. `bypassPermissions`), exit code `2` + `stderr` hook blocking, headless `-p` / `--bare` / `--output-format stream-json --verbose` flags, `context: fork` skills, `paths:` rules, and `.mcp.json` vs. `~/.claude.json`.
 
 ---
 

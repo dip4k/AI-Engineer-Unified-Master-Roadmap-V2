@@ -42,6 +42,8 @@ Before tackling Domain 4, make sure you are comfortable with:
 
 ## 3. Core Mental Model
 
+**In plain terms:** Testing an AI system is different from testing normal code because the same question can produce slightly different wording each time. Instead of guessing at prompt tweaks when something looks wrong, you check the logs step by step—first making sure search found the right facts, then checking tool calls, and only then adjusting the prompt or model.
+
 Every evaluation and optimization decision follows a closed engineering loop: start from a **business Service Level Agreement (`SLA`)**, validate changes against a **golden suite using paired multi-trial runs**, monitor **production traces and telemetry**, isolate the **exact root cause** when something fails (using the 5-way diagnostic tree in [Section 4.5](#45-root-cause-isolation-from-logs-and-traces)), and ship **targeted fixes** only after they pass the release gate.
 
 ```mermaid

@@ -41,7 +41,7 @@
 
 **M6.** A hospital system automates patient intake: (1) transcribe intake form, (2) suggest ICD-10 billing codes, (3) submit final insurance claim to payer clearinghouse. How should tasks be delegated?
 - **A.** Delegate (1), collaborate with human coders on (2), and require sign-off on (3).
-- **B.** Delegate all three steps end to end to an autonomous `Opus 4.6` agent loop with `effort="high"`.
+- **B.** Delegate all three steps end to end to an autonomous `Opus 5.5` agent loop with `effort="high"`.
 - **C.** Keep transcription (1) manual with human clerks and let Claude submit insurance claims (3) autonomously.
 - **D.** Auto-submit insurance claims (3) whenever Claude's self-reported confidence score exceeds `0.85`.
 
@@ -50,9 +50,9 @@
 ## Domain 2: Claude Models, Prompting, and Context Engineering (`M7`–`M11`)
 
 **M7.** A real-time fraud-triage classifier must return a 4-class JSON label in `< 450 ms` `p95` at `200` QPS. Which model tier and prompting technique fit best?
-- **A.** `Opus 4.6` with `output_config={"effort": "high"}` and 15 few-shot fraud classification examples.
-- **B.** `Sonnet 4.6` with `thinking={"type": "enabled", "budget_tokens": 4096}` and prose JSON instructions.
-- **C.** `Opus 4.6` with an assistant prefill `{` and `temperature=0.0` to enforce four-class JSON keys.
+- **A.** `Opus 5.5` with `output_config={"effort": "high"}` and 15 few-shot fraud classification examples.
+- **B.** `Sonnet 5.5` with `thinking={"type": "enabled", "budget_tokens": 4096}` and prose JSON instructions.
+- **C.** `Opus 5.5` with an assistant prefill `{` and `temperature=0.0` to enforce four-class JSON keys.
 - **D.** **Haiku** with **zero-shot structured output** (`output_config={"format": ...}`).
 
 **M8.** A system prompt for a support bot says: *"Be helpful, concise, and follow company policy."* In production, 22% of replies invent unsupported discount codes or switch to bulleted YAML. What revision fixes this without over-constraining tone?
@@ -65,15 +65,15 @@
 - **A.** `Citations` is incompatible with structured outputs (`output_config={"format": ...}`).
 - **B.** The `.parse()` helper only supports legacy `Haiku 3.0` endpoints and cannot run on `4.6` models.
 - **C.** Pydantic models cannot validate nested string arrays when `thinking={"type": "adaptive"}` is enabled.
-- **D.** Structured outputs require `thinking={"type": "enabled", "budget_tokens": 1024}` on `Sonnet 4.6`.
+- **D.** Structured outputs require `thinking={"type": "enabled", "budget_tokens": 1024}` on `Sonnet 5.5`.
 
-**M10.** A customer-support pipeline sends `900` tokens of static instructions + `3,500` tokens of user chat history per call on `Sonnet 4.6`, achieving `0%` cache hits. What is the cause?
-- **A.** `Sonnet 4.6` requires a `4,096`-token minimum static prefix before `cache_control` activates.
-- **B.** `900` tokens is below `Sonnet 4.6`'s `1,024`-token minimum cache floor.
+**M10.** A customer-support pipeline sends `900` tokens of static instructions + `3,500` tokens of user chat history per call on `Sonnet 5.5`, achieving `0%` cache hits. What is the cause?
+- **A.** `Sonnet 5.5` requires a `4,096`-token minimum static prefix before `cache_control` activates.
+- **B.** `900` tokens is below `Sonnet 5.5`'s `1,024`-token minimum cache floor.
 - **C.** User chat history must be placed *before* static instructions so the prefix hashes per conversation.
-- **D.** `Sonnet 4.6` only caches `Tools` arrays and ignores `cache_control` breakpoints inside `System`.
+- **D.** `Sonnet 5.5` only caches `Tools` arrays and ignores `cache_control` breakpoints inside `System`.
 
-**M11.** An overnight code-refactoring agent runs 50 turns on `Opus 4.6`. At turn 30, context hits 150k tokens and latency spikes. Which strategy preserves task accuracy across all 50 turns without triggering a context-management API error?
+**M11.** An overnight code-refactoring agent runs 50 turns on `Opus 5.5`. At turn 30, context hits 150k tokens and latency spikes. Which strategy preserves task accuracy across all 50 turns without triggering a context-management API error?
 - **A.** Truncate the system prompt and tool schemas at turn 25 so raw file diffs fit inside the remaining window.
 - **B.** Restart the agent session every 3 turns with a fresh context and zero state or artifact handoff.
 - **C.** Enable `compact-2026-01-12` alongside `context-management-2025-06-27` and set `effort="high"` on all turns.
@@ -97,7 +97,7 @@
 
 **M14.** A RAG system has `98%` accuracy, `p95` latency of `4.8 s` (SLA is `2.5 s`), and retrieves `top_k=40` chunks into Sonnet with `effort="high"`. Which change relieves the binding latency constraint with minimal accuracy loss?
 - **A.** Narrow retrieval to `top_k=8` after reranking, lower `effort` to `"low"`/`"medium"`, and cache static prefixes.
-- **B.** Upgrade the generator from `Sonnet 4.6` to `Opus 4.6` with `effort="high"` and expand `top_k=60`.
+- **B.** Upgrade the generator from `Sonnet 5.5` to `Opus 5.5` with `effort="high"` and expand `top_k=60`.
 - **C.** Remove the cross-encoder reranker and pass `top_k=100` raw chunks directly into the user turn.
 - **D.** Replace single-pass RAG with a multi-turn agentic `grep` loop so Claude fetches chunks iteratively.
 
@@ -110,7 +110,7 @@
 **M16.** An engineering team's internal architecture docs total `65,000` tokens, update once a quarter, and are queried `5,000` times/day with a `2.5 s` SLA. Which retrieval architecture has the best economics and accuracy?
 - **A.** Build a distributed vector cluster with nightly Spark embeddings and a cross-encoder reranker service.
 - **B.** Run a multi-turn agentic `grep` and file-read loop over 500 raw markdown files on every query.
-- **C.** Supervised fine-tuning of a custom `Haiku 4.5` checkpoint every week on the architecture docs.
+- **C.** Supervised fine-tuning of a custom `Haiku 5.5` checkpoint every week on the architecture docs.
 - **D.** **Full-corpus context** placed before a prompt cache breakpoint (`<= 60%` of the `200k` window).
 
 **M17.** A single Python microservice calls an internal deterministic fraud-scoring endpoint `300` times/second with `< 50 ms` network overhead budget and no external client reuse. Which connection mechanism is optimal?
@@ -136,7 +136,7 @@
 - **D.** Automated Flesch-Kincaid readability scoring on generated Python docstrings and comments.
 
 **M20.** Leadership wants to know if swapping `Sonnet` for `Haiku` on a claims-routing step is safe for release. Which eval scope directly supports that decision?
-- **A.** Generic public reasoning and trivia benchmarks (`MMLU` and `HumanEval`) run against `Haiku 4.5`.
+- **A.** Generic public reasoning and trivia benchmarks (`MMLU` and `HumanEval`) run against `Haiku 5.5`.
 - **B.** Five synthetic happy-path claims written by the developer and checked for valid JSON syntax.
 - **C.** Measuring average response length and `p95` latency deltas without checking queue-routing labels.
 - **D.** A production-sampled golden dataset measuring routing accuracy against human labels plus SLA/cost targets.
@@ -149,7 +149,7 @@
 
 **M22.** Logs show a tool-calling agent failed because the `get_weather` tool returned `429 Too Many Requests`, causing the agent to apologize and halt. How should root-cause isolation classify this?
 - **A.** Tool / integration error (missing rate-limit backoff), not prompt failure.
-- **B.** Model tier mismatch requiring an upgrade from `Sonnet 4.6` to `Opus 4.6` with `effort="high"`.
+- **B.** Model tier mismatch requiring an upgrade from `Sonnet 5.5` to `Opus 5.5` with `effort="high"`.
 - **C.** Retrieval chunking failure requiring smaller vector chunk sizes and a cross-encoder reranker.
 - **D.** LLM-as-judge drift requiring re-calibration against a stratified human gold set.
 
@@ -159,11 +159,11 @@
 - **C.** Route the 12-hour-SLA jobs through the asynchronous **Batch API** (`50%` discount stacked with caching).
 - **D.** Raise `output_config={"effort": "high"}` and disable prompt caching so batches finish faster.
 
-**M24.** `claude-opus-4-5-20251101` retires `2027-01-22`. Your candidate `claude-opus-4-6` run shows `98%` parity, with `2%` failures caused by legacy `budget_tokens` parameters in one microservice. What is the right migration action?
+**M24.** `claude-opus-4-5-20251101` retires `2027-01-22`. Your candidate `claude-opus-5-5` run shows `98%` parity, with `2%` failures caused by legacy `budget_tokens` parameters in one microservice. What is the right migration action?
 - **A.** Request an indefinite exception to stay pinned on `claude-opus-4-5-20251101` past `2027-01-22`.
 - **B.** Migrate that microservice to `thinking={"type": "adaptive"}` + `effort`, re-test, and cut over before `2027-01-22`.
 - **C.** Exclude the `2%` failing microservice tests from the CI release gate until after `2027-01-22`.
-- **D.** Replace `budget_tokens` with an assistant prefill `{` on `claude-opus-4-6` to force deterministic output.
+- **D.** Replace `budget_tokens` with an assistant prefill `{` on `claude-opus-5-5` to force deterministic output.
 
 ---
 
@@ -185,7 +185,7 @@
 - **A.** (2) Minor typo in footer text, because UI copy errors affect 100% of landing-page visitors immediately.
 - **B.** Both (1) and (2) carry identical operational risk exposure because both are visible in production.
 - **C.** (1) Unauthenticated token exhaustion—high likelihood and direct cost blast radius.
-- **D.** Neither ranks as a production risk if `Opus 4.6` runs with `output_config={"effort": "low"}`.
+- **D.** Neither ranks as a production risk if `Opus 5.5` runs with `output_config={"effort": "low"}`.
 
 **M28.** A treasury agent prepares wire transfers (`>$50,000`), updates vendor memos (reversible), and reads FX rates (read-only). Where must the HITL checkpoint sit?
 - **A.** Gate FX reads and vendor memo updates, while auto-approving `>$50,000` wire transfers under `temperature=0.0`.
@@ -308,8 +308,8 @@
 
 - **M10: B.**
   - **Domain & Main Topic:** Domain 2 · Prompt Cache Minimum Token Floors
-  - **Why Correct:** `Sonnet 4.6` enforces a `1,024`-token minimum cache floor, so `900` tokens of static instructions silently miss the cache on every call.
-  - **Why Other Options Are Incorrect:** **A:** `4,096` is the cache floor for `Opus 4.5`/`Opus 4.6`/`Haiku 4.5`, whereas `Sonnet 4.6` requires `1,024` tokens. **C:** Placing dynamic user chat history before static instructions busts the prefix cache from token 0. **D:** `Sonnet 4.6` fully supports prompt caching on `System` once the static prefix reaches `1,024` tokens.
+  - **Why Correct:** `Sonnet 5.5` enforces a `1,024`-token minimum cache floor, so `900` tokens of static instructions silently miss the cache on every call.
+  - **Why Other Options Are Incorrect:** **A:** `4,096` is the cache floor for `Opus 4.5`/`Opus 5.5`/`Haiku 5.5`, whereas `Sonnet 5.5` requires `1,024` tokens. **C:** Placing dynamic user chat history before static instructions busts the prefix cache from token 0. **D:** `Sonnet 5.5` fully supports prompt caching on `System` once the static prefix reaches `1,024` tokens.
   - **When to Pick Which (Exam Hint):** Ensure static prefixes meet the model's floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`/`5`, `2,048` on `opus-4-7`, `4,096` on `opus-4-5`/`opus-4-6`/`haiku-4-5`) before adding `cache_control`; consolidate reusable examples or schemas if you are just under the floor.
 
 - **M11: D.**

@@ -28,7 +28,7 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 - **A.** Enforce typed synthesis contracts with explicit failure/degraded status propagation across subagent boundaries.
 - **B.** Pass the orchestrator's entire raw conversation history and system prompt into every subagent call.
 - **C.** Propagate distributed OpenTelemetry (`OTel`) trace spans across orchestrator and subagent boundaries to surface timeout hops.
-- **D.** Upgrade the orchestrator model from `Sonnet 4.6` to `Opus 4.6` and raise `effort` to `"high"`.
+- **D.** Upgrade the orchestrator model from `Sonnet 5.5` to `Opus 5.5` and raise `effort` to `"high"`.
 
 **Q5.** A retail bank evaluates two proposals under a `$0.05`/request cost ceiling and `2.5 s` `p95` SLA: Proposal X uses Opus for all queries (`$0.14`/request, `4.2 s` `p95`); Proposal Y routes 85% of queries to Haiku + cached RAG and escalates 15% complex disputes to Sonnet (`$0.03`/request, `1.6 s` `p95`). Which decision aligns with value-based architectural design?
 - **A.** Choose Proposal X because Opus maximizes raw reasoning capability across every customer query regardless of SLA.
@@ -52,9 +52,9 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 - **C.** Dynamic user tokens appear *before* static content from token 0, invalidating the prefix on every request.
 - **D.** `cache_control: ephemeral` only activates when `output_config={"effort": "low"}` is set alongside `Citations`.
 
-**Q8.** A support classifier running on `Haiku 4.5` has a `1,400`-token static system prompt and experiences `0%` cache hits despite placing static content first. What is the most likely cause?
-- **A.** `Haiku 4.5` has a `4,096`-token minimum cache floor, so `1,400` tokens silently miss the cache.
-- **B.** `Haiku 4.5` does not support prompt caching on `system` prompts and only caches `messages` blocks.
+**Q8.** A support classifier running on `Haiku 5.5` has a `1,400`-token static system prompt and experiences `0%` cache hits despite placing static content first. What is the most likely cause?
+- **A.** `Haiku 5.5` has a `4,096`-token minimum cache floor, so `1,400` tokens silently miss the cache.
+- **B.** `Haiku 5.5` does not support prompt caching on `system` prompts and only caches `messages` blocks.
 - **C.** System prompts must be placed after the first `user` turn in the `messages` array to trigger caching.
 - **D.** `cache_control` only triggers when `Citations` and `thinking` are both enabled in the same request.
 
@@ -84,7 +84,7 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 - **A.** Pre-built hybrid `RAG` with **Contextual Retrieval**, reranking, and an abstention fallback.
 - **B.** Full-corpus context loading into the `200k`–`1M` window with prompt caching refreshed every night.
 - **C.** Multi-turn agentic search using `grep` and file-read tools across the mounted document repository.
-- **D.** Nightly supervised fine-tuning of `Haiku 4.5` on the `3.5 million` updated engineering documents.
+- **D.** Nightly supervised fine-tuning of `Haiku 5.5` on the `3.5 million` updated engineering documents.
 
 **Q13.** An agent has `70` `MCP` tools totaling `42,000` tokens of JSON schemas loaded on every turn, causing high cost and tool-selection errors. Which two patterns solve this? *(Select TWO)*
 - **A.** Collapse all 70 endpoints into a single untyped `execute_shell` tool with a natural-language command string.
@@ -110,13 +110,13 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 
 **Q16.** A RAG support bot passes 99% of JSON-schema and tone checks in CI, yet ships to production and fabricates non-existent warranty periods. Which evaluation dimension was missing?
 - **A.** `p95` Time-to-First-Token (`TTFT`) latency percentiles under simulated production concurrency.
-- **B.** Output token throughput per second across `Haiku 4.5` and `Sonnet 4.6` worker pools.
+- **B.** Output token throughput per second across `Haiku 5.5` and `Sonnet 5.5` worker pools.
 - **C.** Prompt cache hit rate across multi-turn customer support conversations in staging.
 - **D.** Groundedness / faithfulness against retrieved source chunks.
 
 **Q17.** A pairwise LLM-as-judge prefers Candidate B in 80% of evaluations, whereas human SMEs prefer Candidate A in 68% of cases. Inspection shows Candidate B is always placed second and is twice as long as Candidate A. Which two mitigations directly address the biases present? *(Select TWO)*
 - **A.** Randomize or swap `A/B` candidate presentation order across paired trials to neutralize **position bias**.
-- **B.** Switch the judge model from `Sonnet 4.6` to `Haiku 4.5` with `temperature=1.0` to increase scoring diversity.
+- **B.** Switch the judge model from `Sonnet 5.5` to `Haiku 5.5` with `temperature=1.0` to increase scoring diversity.
 - **C.** Increase `max_tokens` on Candidate A so both responses hit the same token ceiling.
 - **D.** Use length-normalized rubric criteria and calibrate against human SMEs to neutralize **verbosity bias**.
 
@@ -127,16 +127,16 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 - **D.** Run 1 high-complexity edge-case task 300 times (150 per prompt) to measure exact run-to-run variance.
 
 **Q19.** Traces for a failing RAG query show the retriever returned `top_k=3` irrelevant appendix chunks and missed the pricing table entirely; Claude then guessed a price. What is the root cause and primary fix?
-- **A.** Model capability mismatch; upgrade the generation step from `Sonnet 4.6` to `Opus 4.6` with `effort="high"`.
+- **A.** Model capability mismatch; upgrade the generation step from `Sonnet 5.5` to `Opus 5.5` with `effort="high"`.
 - **B.** Prompt injection in the appendix chunks; wrap retrieved text in XML delimiters without changing retrieval.
 - **C.** Retrieval failure; improve chunking with Contextual Retrieval, hybrid search, and add an abstention rule.
 - **D.** Rate-limit exhaustion on the retriever; attach deterministic `idempotency_key` values to search calls.
 
-**Q20.** With `claude-sonnet-4-5-20250929` retiring on `2026-11-30`, your regression suite on `claude-sonnet-4-6` passes `95%` of cases and fails `5%` because `4.6` adds helpful markdown headers around JSON. What should you do?
-- **A.** Migrate to `claude-sonnet-4-6` with `output_config={"format": ...}` and re-baseline evals.
+**Q20.** With `claude-sonnet-4-5-20250929` retiring on `2026-11-30`, your regression suite on `claude-sonnet-5-5` passes `95%` of cases and fails `5%` because `4.6` adds helpful markdown headers around JSON. What should you do?
+- **A.** Migrate to `claude-sonnet-5-5` with `output_config={"format": ...}` and re-baseline evals.
 - **B.** Request a permanent exception to stay on `claude-sonnet-4-5-20250929` past the `2026-11-30` retirement date.
 - **C.** Exclude the `5%` formatting-sensitive cases from the CI release gate so the migration passes before `2026-11-30`.
-- **D.** Add an assistant prefill `{` on `claude-sonnet-4-6` to force raw JSON output without markdown headers.
+- **D.** Add an assistant prefill `{` on `claude-sonnet-5-5` to force raw JSON output without markdown headers.
 
 ---
 
@@ -170,7 +170,7 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 - **A.** Position bias in pairwise comparison and cache-floor mismatch on short regional prompts.
 - **B.** Data bias in the under-represented corpus and evaluation-design bias in the judge rubric.
 - **C.** Verbosity bias only, because regional applicants wrote slightly shorter free-text explanations.
-- **D.** Self-preference bias from using `Sonnet 4.6` to grade outputs generated by `Haiku 4.5`.
+- **D.** Self-preference bias from using `Sonnet 5.5` to grade outputs generated by `Haiku 5.5`.
 
 ---
 
@@ -178,7 +178,7 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 
 **Q26.** Sales discovery notes promise a client: "Our multi-hop Opus agent will deliver 100% factual accuracy with zero hallucinations at `< 400 ms` `p99` latency." How should the architect respond?
 - **A.** Sign off on the SLA as written and add an automatic 3-retry verification loop to catch hallucinations.
-- **B.** Replace `Opus 4.6` with `Haiku 4.5` to hit `< 400 ms` `p99` while keeping the `"100% factual accuracy"` SLA.
+- **B.** Replace `Opus 5.5` with `Haiku 5.5` to hit `< 400 ms` `p99` while keeping the `"100% factual accuracy"` SLA.
 - **C.** Flag both guarantees as unsupportable; propose measurable groundedness targets (`>= 98%` + HITL) and realistic latency SLAs.
 - **D.** Set `temperature=0.0` and `output_config={"effort": "low"}` in the `ADR` to justify both commitments.
 
@@ -246,7 +246,7 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
   - **Why Correct:** Enforcing typed synthesis contracts with explicit failure/degraded status propagation (**A**) stops the orchestrator from silently dropping out-of-stock warnings, while propagating distributed `OTel` trace spans across subagent boundaries (**C**) makes timeout hops immediately visible.
   - **Why Other Options Are Incorrect:**
     - **B:** Passing the orchestrator's entire raw conversation history and system prompt into every subagent bloats context and causes cross-task distraction.
-    - **D:** Upgrading from `Sonnet 4.6` to `Opus 4.6` cannot fix orchestrator wrapper code that swallows exceptions as `""`.
+    - **D:** Upgrading from `Sonnet 5.5` to `Opus 5.5` cannot fix orchestrator wrapper code that swallows exceptions as `""`.
   - **When to Pick Which (Exam Hint):** Pick typed failure/degraded status contracts plus distributed `OTel` tracing across subagent boundaries whenever partial failures must be surfaced; use graceful fallback summaries only when missing a subagent is explicitly acceptable.
 
 - **Q5: B.**
@@ -278,12 +278,12 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 
 - **Q8: A.**
   - **Domain & Main Topic:** Domain 2 · Model-Specific Cache Minimum Floors
-  - **Why Correct:** When static content is already placed first, `0%` cache hits on a `1,400`-token prefix occur because `1,400` tokens falls below `Haiku 4.5`'s `4,096`-token minimum cache floor.
+  - **Why Correct:** When static content is already placed first, `0%` cache hits on a `1,400`-token prefix occur because `1,400` tokens falls below `Haiku 5.5`'s `4,096`-token minimum cache floor.
   - **Why Other Options Are Incorrect:**
-    - **B:** `Haiku 4.5` supports prompt caching on `system` prompts once the static prefix meets its `4,096`-token floor.
+    - **B:** `Haiku 5.5` supports prompt caching on `system` prompts once the static prefix meets its `4,096`-token floor.
     - **C:** Static `system` prompts belong in the `system` parameter before `messages`, not after the first `user` turn.
     - **D:** `cache_control` operates independently of `Citations` and `thinking`.
-  - **When to Pick Which (Exam Hint):** Ensure static prefixes meet the model's floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`/`5`, `2,048` on `opus-4-7`, `4,096` on `opus-4-5`/`opus-4-6`/`haiku-4-5`); switch to `Sonnet 4.6` if your static prefix sits between `1,024` and `4,095` tokens.
+  - **When to Pick Which (Exam Hint):** Ensure static prefixes meet the model's floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`/`5`, `2,048` on `opus-4-7`, `4,096` on `opus-4-5`/`opus-4-6`/`haiku-4-5`); switch to `Sonnet 5.5` if your static prefix sits between `1,024` and `4,095` tokens.
 
 - **Q9: B.**
   - **Domain & Main Topic:** Domain 2 · Long-Horizon Context Lifecycle
@@ -360,7 +360,7 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
   - **Domain & Main Topic:** Domain 4 · LLM-as-Judge Biases (Position & Verbosity)
   - **Why Correct:** Randomizing or swapping `A/B` candidate presentation order across paired trials (**A**) neutralizes **position bias**, and using length-normalized rubric criteria calibrated against human SMEs (**D**) neutralizes **verbosity bias**.
   - **Why Other Options Are Incorrect:**
-    - **B:** Switching to `Haiku 4.5` with `temperature=1.0` adds scoring noise without fixing systematic order or length bias.
+    - **B:** Switching to `Haiku 5.5` with `temperature=1.0` adds scoring noise without fixing systematic order or length bias.
     - **C:** Increasing `max_tokens` on Candidate A does not force Candidate A to match Candidate B's length or fix rubric skew.
   - **When to Pick Which (Exam Hint):** Pick randomized A/B position swapping and length-normalized rubrics whenever using pairwise LLM-as-judge; use deterministic assertions when outputs have an exact ground-truth answer.
 
@@ -377,14 +377,14 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
   - **Domain & Main Topic:** Domain 4 · Trace-Based Root Cause Isolation (Retrieval vs. Model)
   - **Why Correct:** Because traces show the retriever returned `top_k=3` irrelevant chunks and missed the pricing table, the root cause is retrieval failure—fixed by Contextual Retrieval, hybrid search, and an explicit abstention rule.
   - **Why Other Options Are Incorrect:**
-    - **A:** Upgrading to `Opus 4.6` cannot recover a pricing table that was never retrieved into the context window.
+    - **A:** Upgrading to `Opus 5.5` cannot recover a pricing table that was never retrieved into the context window.
     - **B:** XML tags delimit untrusted text against prompt injection, not missing retrieval chunks.
     - **D:** Idempotency keys prevent duplicate tool writes, not empty or irrelevant RAG results.
   - **When to Pick Which (Exam Hint):** Fix retrieval (chunking, hybrid search, reranking, abstention) whenever traces show missing evidence; upgrade the model tier only when evidence is present in context and reasoning still fails.
 
 - **Q20: A.**
   - **Domain & Main Topic:** Domain 4 · Model Retirement & Structured Output Migration
-  - **Why Correct:** Migrating to `claude-sonnet-4-6` before the `2026-11-30` retirement date and enforcing `output_config={"format": ...}` eliminates markdown wrappers deterministically and re-baselines the eval suite safely.
+  - **Why Correct:** Migrating to `claude-sonnet-5-5` before the `2026-11-30` retirement date and enforcing `output_config={"format": ...}` eliminates markdown wrappers deterministically and re-baselines the eval suite safely.
   - **Why Other Options Are Incorrect:**
     - **B:** Staying on `claude-sonnet-4-5-20250929` past `2026-11-30` risks a hard production outage when the model retires.
     - **C:** Excluding the 5% failing evals hides formatting regressions rather than fixing them.

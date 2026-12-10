@@ -16,24 +16,9 @@ Domain 5 accounts for **12%** of scored items on the Claude Certified Developer 
 
 ---
 
-## 2. Prerequisites, Architect Transfer & Developer Gaps
+## 2. Prerequisites & Exam Focus
 
-### 2.1 Prerequisites: Tokenization, Pricing Tiers, and Latency Basics
-Before studying Domain 5, you should be comfortable with:
-- Basic Messages Application Programming Interface (`API`) request/response structure (`model`, `system`, `messages`, `tools`, `max_tokens`, and `usage` counters).
-- Reading token-based billing tables (input tokens, output tokens, and cache read/write multipliers).
-- Running a simple evaluation script with Python 3.12+ and the `anthropic` Software Development Kit (`SDK`, `>=2.14.0`).
-
-### 2.2 Architect Foundations Knowledge That Transfers
-If you have studied Claude Certified Architect — Professional (`CCAR-P`), your high-level mental models transfer directly:
-- **Capability-tier trade-offs:** Balancing `Haiku`, `Sonnet`, `Opus`, and `Fable` across accuracy, latency, and unit economics.
-- **Cost vs. latency framing:** Knowing when a synchronous Service Level Agreement (`SLA`) rules out asynchronous batch processing, and why model upgrades require golden-set regression gating before production cutover.
-
-### 2.3 Developer-Specific Knowledge Gaps
-The `CCDV-F` developer exam tests exact API mechanics and quantitative calculations that go beyond architectural concepts:
-- **Generation & thinking mechanics:** Understanding how `output_config.effort`, adaptive thinking, and `max_tokens` replace legacy `budget_tokens` and sampling knobs on modern models.
-- **Model tier & lifecycle discipline:** Navigating tier trade-offs (including the `Haiku 5.5` long-context pricing cliff), pinned model IDs, and regression-gated deprecation cutovers.
-- **Cache prefixes & quantitative accounting:** Enforcing exact prefix ordering, model-specific cache floors, cache-aware rate limits, Batch API stacking, and Time To First Token (`TTFT`) vs. total latency attribution.
+Before studying Domain 5, make sure you are comfortable with Messages API token accounting (`usage` counters, input/output multipliers) and Python `anthropic>=2.14.0`. On `CCDV-F`, this domain tests **quantitative reasoning**: `thinking={"type": "adaptive"}` + `output_config.effort` (rejecting legacy `budget_tokens` and `temperature`/`top_p`/`top_k` on `4.7+`/`5.x`), `Haiku 5.5` `> 100K` `5x` price cliff, exact `Tools -> System -> Messages` cache floors (`512`/`1,024`/`2,048`/`4,096`), cache-aware `ITPM`, and regression-gated model cutovers.
 
 ---
 

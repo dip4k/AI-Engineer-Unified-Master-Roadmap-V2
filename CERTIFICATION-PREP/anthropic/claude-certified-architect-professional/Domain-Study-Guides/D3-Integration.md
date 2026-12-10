@@ -44,6 +44,8 @@ Before tackling Domain 3, make sure you understand:
 
 ## 3. Core Mental Model
 
+**In plain terms:** Connecting Claude to company tools is like giving a new employee access to internal apps. You only give them the specific buttons they need for their job, verify who is asking before running anything sensitive, and attach a unique receipt number to actions like payments so a slow network never causes a double charge.
+
 Every integration sits on three competing axes: **Capability & Context Cost**, **Trust & Authorization**, and **Latency & Reliability**. Expanding tool access naively hurts all three at once—more tools consume more input tokens, widen the privilege blast radius, and confuse tool selection.
 
 ```mermaid

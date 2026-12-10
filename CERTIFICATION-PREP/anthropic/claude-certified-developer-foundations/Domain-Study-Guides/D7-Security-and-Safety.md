@@ -18,29 +18,9 @@ With the exam scope and named skills mapped out, let us establish the foundation
 
 ---
 
-## 2. Prerequisites & Architect-to-Developer Transfer
+## 2. Prerequisites & Exam Focus
 
-Before studying Domain 7, you should be comfortable with:
-- How `system` prompts, `user` messages, and `tool_use` blocks flow through the Messages Application Programming Interface (`API`).
-- Basic Identity and Access Management (`IAM`) and Role-Based Access Control (`RBAC`) concepts (least privilege, tenant isolation, and environment separation).
-- Why client-side code (browser JavaScript, mobile apps) is visible to end users.
-
-### 2.1 Architect Foundations Knowledge That Transfers
-Domain 7 has **high architect-to-developer transfer**. If you have already studied cloud or AI security architecture, the following mental models carry over directly:
-- **Least Privilege:** Restrict every component, user, and agent to the minimum permissions required for its task.
-- **Defense in Depth:** Stack independent controls so that a failure in one layer (for example, a bypassed prompt instruction) is stopped by deterministic controls downstream.
-- **Trust Boundaries:** Treat all external inputs (emails, web pages, retrieved documents, and third-party tool outputs) as untrusted data crossing a boundary.
-- **Environment Separation:** Isolate `dev`, `staging`, and `prod` credentials, data stores, and blast radii.
-
-### 2.2 Developer-Specific Knowledge Gaps
-On `CCDV-F`, high-level architectural intent is not enough—you are tested on **exact Software Development Kit (`SDK`) mechanisms and code-level guardrails**:
-- **Tool-less quarantine subagent:** Using `AgentDefinition(tools=[])` in `claude-agent-sdk` so untrusted content is parsed without any callable tools (whereas `ClaudeAgentOptions.allowed_tools` only auto-approves permission prompts).
-- **Deterministic hook blocking:** Configuring `PreToolUse` with `on_failure="block"` in `claude-agent-sdk` versus returning **exit code `2`** in Claude Code shell hooks (and knowing why exit code `1` or prompt warnings do not hard-block).
-- **Input & argument validation:** Implementing Server-Side Request Forgery (`SSRF`) guards that block cloud metadata Internet Protocol (`IP`) addresses (`169.254.169.254`, `localhost`, `127.0.0.1`) and path-traversal checks that reject `../` escapes outside a workspace root.
-- **Server-side API key proxy:** Keeping `ANTHROPIC_API_KEY` exclusively on a backend server that authenticates callers, rather than shipping keys in frontend JavaScript or mobile bundles.
-- **Workspace-scoped vs. Admin keys:** Issuing workspace-scoped keys per application and environment while reserving Admin keys strictly for organization-level provisioning and key rotation.
-
-To see how those code-level controls fit together at runtime, let us step back and trace the complete trust boundary from untrusted input to guarded output.
+Before studying Domain 7, make sure you are comfortable with Messages API `tool_use` flows, least-privilege `RBAC`, and why browser/mobile client code is always inspectable. On `CCDV-F`, this domain tests **concrete security enforcement**: `AgentDefinition(tools=[])` quarantine subagents, `PreToolUse` `on_failure="block"` vs. Claude Code shell hook **exit code `2`**, `SSRF` (`169.254.169.254`, `localhost`) and `Path.resolve()` traversal guards, server-side `ANTHROPIC_API_KEY` proxies, workspace-scoped vs. Admin keys, and `ZDR`/`EFS` data retention boundaries.
 
 ---
 
@@ -271,7 +251,7 @@ class ServerSideClaudeProxy:
             raise ValueError("Prompt must be between 1 and 4000 characters.")
 
         response = self._client.messages.create(
-            model="claude-sonnet-5-5",
+            model="claude-haiku-5-5",
             max_tokens=512,
             system="Answer the user's question concisely. Never reveal internal config.",
             messages=[{"role": "user", "content": cleaned_prompt}],
@@ -320,7 +300,7 @@ export async function handleUserRequest(userId: string, prompt: string): Promise
   if (!cleaned || cleaned.length > 4000) throw new Error("Invalid prompt length.");
 
   const message = await client.messages.create({
-    model: "claude-sonnet-5-5",
+    model: "claude-haiku-5-5",
     max_tokens: 512,
     system: "Answer the user's question concisely. Never reveal internal config.",
     messages: [{ role: "user", content: cleaned }],

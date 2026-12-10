@@ -40,6 +40,8 @@ Before working through Domain 2, ensure you understand:
 
 ## 3. Core Mental Model
 
+**In plain terms:** Imagine handing an assistant a binder before every task. If the unchanging company handbook is at the front of the binder, they can skip re-reading it every time—but if you stick a sticky note with today's customer name on page 1, they have to re-read the whole binder from scratch.
+
 Think of Claude's context window as a **strictly ordered, finite attention budget** rather than a free scratchpad. Every token from index `0` onward affects both **cacheability** (whether the prefix can be reused at `0.05x`–`0.1x` cost) and **attention quality** (whether stale tool outputs or sprawling instructions cause context rot).
 
 ```mermaid
@@ -242,7 +244,7 @@ def build_claude_5_5_request(document_text: str) -> dict[str, Any]:
     }
 
     return {
-        "model": "claude-sonnet-5-5",
+        "model": "claude-haiku-5-5",
         "max_tokens": 2048,
         "thinking": {"type": "adaptive"},
         "system": [
@@ -278,7 +280,7 @@ if __name__ == "__main__":
 ```python
 # INVALID on Claude 4.7+/5.x (causes HTTP 400):
 invalid_payload = {
-    "model": "claude-sonnet-5-5",
+    "model": "claude-haiku-5-5",
     "thinking": {"type": "enabled", "budget_tokens": 2048},   # Rejected on 4.7+/5.x
     "citations": {"enabled": True},                           # Incompatible with output_config.format
     "output_config": {"format": {"type": "json_schema", "schema": {}}},
@@ -360,7 +362,7 @@ print("Fixed: ", calculate_daily_cache_cost(10_000, 100, 4_000, 1_000, 3.00))
 | **Adaptive Thinking (`effort`)** | **Legacy `budget_tokens`** | Adaptive thinking lets `4.7+` and `5.x` scale reasoning dynamically; `budget_tokens` is fixed-cap and rejected (`400`) on `4.7+` and `5.x` | Look for `claude-sonnet-5-5` or `claude-opus-4-7` in the stem | Always use adaptive thinking with `output_config.effort` on `4.7+` and `5.x` models instead of `budget_tokens`. |
 | **Context Editing** | **Compaction** | Context editing strips stale tool and thinking blocks; compaction summarizes older conversation turns | Look for huge raw search payloads (editing) versus multi-hour turn history (compaction) | Use context editing to prune bulky tool payloads in-place, and use compaction to summarize long turn histories. |
 | **`compact-2026-01-12`** | **`compact-2026-09-04`** | `2026-01-12` is threshold-triggered (incompatible with `context-management-2025-06-27`); `2026-09-04` is on-demand | Look for "cannot combine with `clear_tool_uses`" | Choose `compact-2026-01-12` for automatic threshold triggers, and choose `compact-2026-09-04` for explicit phase boundaries. |
-| **Assistant Prefill** | **Structured Outputs (`output_config.format`)** | Prefill (`400` on `4.6+`) nudges output text; `output_config.format` enforces a JSON schema deterministically | Look for `"model": "claude-sonnet-5-5"` paired with a guaranteed JSON requirement | Never use assistant prefill on `4.6+` or `5.x` models; enforce JSON schemas with `output_config.format` or `.parse()`. |
+| **Assistant Prefill** | **Structured Outputs (`output_config.format`)** | Prefill (`400` on `4.6+`) nudges output text; `output_config.format` enforces a JSON schema deterministically | Look for `"model": "claude-haiku-5-5"` paired with a guaranteed JSON requirement | Never use assistant prefill on `4.6+` or `5.x` models; enforce JSON schemas with `output_config.format` or `.parse()`. |
 
 ---
 

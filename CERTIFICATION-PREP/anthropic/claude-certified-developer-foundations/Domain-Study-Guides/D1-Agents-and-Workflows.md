@@ -18,26 +18,9 @@ Before diving into those three skills, verify that your Python async fundamental
 
 ---
 
-## 2. Prerequisites & Architect-to-Developer Transfer
+## 2. Prerequisites & Exam Focus
 
-Before studying Domain 1 in depth, make sure you are comfortable with:
-
-- **Python `async`/`await` and async context managers (`async with`):** `claude-agent-sdk` uses asynchronous generators (`query()`) and async context managers (`ClaudeSDKClient`).
-- **Basic Messages API tool-use turn structure:** How Claude emits a `tool_use` content block with an `id`, pauses with `stop_reason="tool_use"`, and resumes when your code supplies a matching `tool_result` block in the next `user` turn.
-- **Cloud deployment basics:** Knowing the difference between calling Anthropic's first-party (`1P`) Application Programming Interface (`API`) directly versus deploying Claude through **Amazon Bedrock**, **Google Vertex AI**, or **Microsoft Foundry** inside a private enterprise network.
-
-### Architect Foundations Knowledge That Transfers vs. Developer-Specific Gaps
-
-If you already hold **Claude Certified Architect — Foundations (`CCAR-F`)** or have studied system-level agent design, your high-level architectural judgment transfers directly. What is new on `CCDV-F` is **implementation-level exactness**: exact SDK entry points, hook return schemas, history-replay invariants, and runtime-parity boundaries.
-
-| Area | Transfers Directly from Architect Foundations | New Developer-Specific Mastery Required (`CCDV-F`) |
-|---|---|---|
-| **Control Architecture** | Workflow vs. agent taxonomy (Prompt Chaining, Routing, Parallelization, Orchestrator-Workers, Evaluator-Optimizer) and bounded autonomy. | Implementing custom `while stop_reason == "tool_use":` loops with `max_turns` / `max_budget_usd` termination guards in Python (`anthropic>=2.14.0`). |
-| **SDK & Lifecycle Control** | Knowing that deterministic guardrails beat prompt-only rules and that subagents isolate noisy context. | Choosing `query()` (stateless) vs. `ClaudeSDKClient` (stateful + hooks), writing exact `HookMatcher` callbacks (`PreToolUse`, `PostToolUse`, `Stop`), and setting `on_failure="block"`. |
-| **History & Thinking State** | Multi-turn tool-use mental model (`tool_use` followed by `tool_result`). | Preserving `ThinkingBlock` (`type: "thinking"`, `signature`) **verbatim** to avoid HTTP `400`, and replaying `stop_reason == "pause_turn"` assistant turns unchanged. |
-| **Runtime & Cloud Parity** | Choosing between managed sandboxing and self-hosted Virtual Private Cloud (`VPC`) execution. | Knowing **Claude Managed Agents (`managed-agents-2026-04-01`)** is available on the `1P` Anthropic API and in **Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway**, whereas **Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs** require self-hosted `claude-agent-sdk`. |
-
-With those implementation boundaries in mind, we can establish the core decision model that governs every Domain 1 question.
+Before diving into Domain 1, make sure you are comfortable with Python `async`/`await` (`async with`), basic Messages API `tool_use` / `tool_result` turns, and the difference between Anthropic's first-party (`1P`) API and cloud deployments (**Amazon Bedrock**, **Google Vertex AI**, **Microsoft Foundry**). Unlike high-level architecture exams, `CCDV-F` tests **exact code-level invariants**: `query()` vs. `ClaudeSDKClient`, `HookMatcher` return schemas with `on_failure="block"`, verbatim `ThinkingBlock` signature replay, and Managed Agents cloud-parity limits.
 
 ---
 
@@ -95,7 +78,7 @@ Engineering teams often reach for a Reasoning and Acting (`ReAct`) autonomous ag
 | **Evaluator-Optimizer** | Generator produces a draft; evaluator critiques against criteria in a retry loop. | Iterative refinement with clear grading rubrics (e.g., translation polish, Structured Query Language (`SQL`) syntax repair) up to a hard iteration cap. | Do not use when there is no objective evaluation rubric or when single-pass accuracy is already high. |
 | **Autonomous Agent Loop** | Model inspects environment/tool outputs and chooses next tool until `end_turn` or `max_turns`. | Open-ended investigation (incident debugging, multi-hop research) where you accept higher token variance and enforce strict tool/step bounds. | Do not use for deterministic pipelines (e.g., invoice Portable Document Format (`PDF`) -> tax validation -> Enterprise Resource Planning (`ERP`) write). |
 
-Reference: [Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents).
+Reference: [Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents) and the runnable 10-pattern suite in [Core Agent Types, Patterns & Architectures (`Agent-Patterns/`)](../Agent-Patterns/README.md).
 
 #### Self-Hosted (`claude-agent-sdk`) vs. Claude Managed Agents
 
@@ -106,7 +89,7 @@ Reference: [Building Effective Agents](https://www.anthropic.com/engineering/bui
 ```python
 # Fixed workflow: your Python code owns every step in a predictable sequence
 extracted = client.messages.parse(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=512,
     messages=messages,
     output_format=Invoice,  # Constrained decoding guarantees schema-valid parsed_output
@@ -116,7 +99,7 @@ assert extracted.parsed_output.total_usd == round(subtotal + tax, 2)
 
 # Bounded agent loop: Claude chooses tools dynamically inside a hard max_turns ceiling
 options = ClaudeAgentOptions(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_turns=6,                      # Prevents runaway token/tool loops
     allowed_tools=["Read", "Grep"],   # Auto-approves read-only inspection tools
 )
@@ -143,7 +126,7 @@ from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, query
 
 # 1. Configure shared agent boundaries, allowed tools, and permission policy
 options = ClaudeAgentOptions(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_turns=8,                             # Hard cap on model-tool round trips
     allowed_tools=["Read", "Grep", "Glob"],  # Auto-approved without prompting
     disallowed_tools=["Bash"],               # Blocked even if allowed elsewhere
@@ -281,7 +264,7 @@ When you manage the Messages API history directly (outside `claude-agent-sdk`), 
 messages.append({"role": "assistant", "content": response.content})
 if response.stop_reason == "pause_turn":
     # Replay the assistant turn unchanged so the server resumes its internal tool loop
-    response = client.messages.create(model="claude-sonnet-5-5", max_tokens=2048, messages=messages)
+    response = client.messages.create(model="claude-haiku-5-5", max_tokens=2048, messages=messages)
 ```
 
 ```python
@@ -291,7 +274,7 @@ from claude_agent_sdk import ClaudeAgentOptions
 filtered_blocks = [block for block in api_response.content if block.type != "thinking"]
 conversation_history.append({"role": "assistant", "content": filtered_blocks})
 broken_agent_options = ClaudeAgentOptions(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     allowed_tools=["Read", "Grep"],
     # Missing setting_sources means isolated SDK mode skips user/project/local CLAUDE.md and settings.json
 )
@@ -299,7 +282,7 @@ broken_agent_options = ClaudeAgentOptions(
 # VALID: preserves response.content verbatim and explicitly loads all setting_sources scopes
 conversation_history.append({"role": "assistant", "content": api_response.content})
 valid_agent_options = ClaudeAgentOptions(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     allowed_tools=["Read", "Grep"],
     setting_sources=["user", "project", "local"],  # Explicitly opt in to CLAUDE.md and .claude/settings.json
 )
@@ -316,7 +299,7 @@ valid_agent_options = ClaudeAgentOptions(
 ```python
 # Coordinator configured to spawn parallel subagents in one turn
 coordinator_options = ClaudeAgentOptions(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_turns=6,                      # Caps coordinator planning/synthesis rounds
     allowed_tools=["Read", "Agent"],  # "Agent" enables subagent delegation
     permission_mode="dontAsk",        # Auto-denies unapproved tools so unattended runs never hang
@@ -387,7 +370,7 @@ from claude_agent_sdk import (
 async def main() -> None:
     """Run a stateless single-turn query() agent and verify terminal ResultMessage."""
     options = ClaudeAgentOptions(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_turns=3,                      # Tight turn cap for a simple read-only task
         allowed_tools=["Read", "Glob"],   # Restricts auto-approved tools to read-only inspection
     )
@@ -551,7 +534,7 @@ async def verify_audit_on_stop(
 async def run_agent() -> None:
     """Configure ClaudeSDKClient with fail-closed lifecycle hooks and run a query."""
     options = ClaudeAgentOptions(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_turns=8,
         allowed_tools=["run_sql", "read_schema"],
         disallowed_tools=["Bash", "Write"],  # Explicitly block shell/file mutation tools
@@ -619,10 +602,10 @@ def run_raw_messages_loop(
 
     for _ in range(max_turns):
         response = client.messages.create(
-            model="claude-sonnet-4-6",
+            model="claude-haiku-5-5",
             max_tokens=2048,
-            # Legacy budget_tokens applies to 4.x models; 4.7+/5.x require adaptive thinking
-            thinking={"type": "enabled", "budget_tokens": 1024},
+            thinking={"type": "adaptive"},
+            output_config={"effort": "medium"},
             tools=tools,
             messages=messages,
         )
@@ -689,7 +672,7 @@ In a raw Messages API loop, each `client.messages.create()` call returns **one `
   "id": "msg_01X9...",
   "type": "message",
   "role": "assistant",
-  "model": "claude-sonnet-4-6",
+  "model": "claude-haiku-5-5",
   "stop_reason": "tool_use",
   "content": [
     {
@@ -712,7 +695,7 @@ In a raw Messages API loop, each `client.messages.create()` call returns **one `
   "id": "msg_01XA...",
   "type": "message",
   "role": "assistant",
-  "model": "claude-sonnet-4-6",
+  "model": "claude-haiku-5-5",
   "stop_reason": "end_turn",
   "content": [
     {
@@ -735,7 +718,7 @@ In a raw Messages API loop, each `client.messages.create()` call returns **one `
 3. **1-to-1 `tool_use_id` matching:** Every `tool_use` block in `resp.content` must receive a matching `tool_result` block in the immediate next `user` turn **before** any `text` block, keeping strict `user -> assistant -> user` alternation.
 4. **Block-type filtering:** Extract text with `[b.text for b in resp.content if b.type == "text"]` instead of `resp.content[0].text`.
 
-> **Model note (`claude-sonnet-4-6` vs. `claude-sonnet-5-5`):** Example 3 pins `claude-sonnet-4-6` to show explicit `thinking={"type": "enabled", "budget_tokens": 1024}` history replay on Claude 4.x integrations; for new greenfield agents, prefer `claude-sonnet-5-5` (as in Examples 1–2), which enforces the same verbatim `ThinkingBlock` invariant.
+> **Model note (`claude-haiku-5-5` vs. `claude-sonnet-5-5`):** Example 3 uses `claude-haiku-5-5` with `thinking={"type": "adaptive"}` and `output_config={"effort": "medium"}` as the fast default; switch to `claude-sonnet-5-5` when multi-step coding or complex reasoning requires it—both enforce the same verbatim `ThinkingBlock` preservation invariant.
 
 ### Example 4: Claude Managed Agents (`managed-agents-2026-04-01`) & TypeScript Parity
 
@@ -748,7 +731,7 @@ client = Anthropic()  # Reads ANTHROPIC_API_KEY from server environment
 # Managed Agents beta header is supported on 1P Anthropic API and Bedrock AgentCore Preview only
 agent = client.beta.agents.create(
     name="triage-agent",
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     system="Investigate logs and summarize root causes concisely.",
     betas=["managed-agents-2026-04-01"],
 )
@@ -776,7 +759,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 for await (const message of query({
   prompt: "List TypeScript files in src/ and summarize the entry point.",
   options: {
-    model: "claude-sonnet-5-5",
+    model: "claude-haiku-5-5",
     maxTurns: 3,                  // Bound agent turns to prevent runaway loops
     allowedTools: ["Read", "Glob"], // Auto-approve read-only tools without prompting
   },
@@ -801,13 +784,7 @@ Practice all Domain 1 patterns offline (zero API spend) or in live mode using [D
 
 ## 6. Decision Frameworks & Constraint-Flip Scenarios
 
-When you read an exam scenario, start by identifying the **binding constraint**—such as a strict Service Level Agreement (`SLA`), a private network requirement, or an irreversible financial action—before picking a pattern.
-
-### Architecture Selection Rule of Thumb
-1. **When the steps are known upfront and you need a strict audit trail or predictable `SLA`:** Choose a **Workflow** (`Prompt Chaining`, `Routing`, or `Parallelization`) so your application code controls every transition.
-2. **When the number of subtasks is unknown until runtime:** Choose **Orchestrator-Workers** in a flat hub-and-spoke layout so a coordinator can split work dynamically.
-3. **When the task requires open-ended investigation with tool feedback:** Choose a **Bounded Agent Loop** protected by `max_turns` and deterministic `PreToolUse` hooks.
-4. **When the workload runs on Google Vertex AI, Microsoft Foundry, or an air-gapped custom `VPC`:** Choose a **Self-Hosted `claude-agent-sdk`** harness, because Claude Managed Agents is unavailable on Vertex AI, Microsoft Foundry, and air-gapped custom VPCs (it is available on the `1P` Anthropic API and in Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway).
+When you read an exam scenario, identify the **binding constraint** first (strict `SLA`/auditability -> Workflow; unknown subtasks -> Orchestrator-Workers; open-ended tools -> Bounded Agent Loop; Vertex AI / Foundry / air-gapped `VPC` -> self-hosted `claude-agent-sdk`) and watch how changing one constraint flips the answer:
 
 ### Constraint-Flip Scenarios: How Changing One Requirement Shifts the Agent Design
 

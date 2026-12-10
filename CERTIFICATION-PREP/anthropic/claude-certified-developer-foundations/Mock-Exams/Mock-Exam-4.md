@@ -76,7 +76,7 @@
 - A. It fails—Claude Managed Agents is available on the first-party Anthropic API and in Public Preview on Amazon Bedrock (AgentCore), but unavailable on Google Cloud Vertex AI and Microsoft Foundry.
 - B. It succeeds if `betas=["managed-agents-2026-04-01"]` is passed in the `AnthropicVertex` client call.
 - C. Vertex AI accepts the beta header and provisions a managed container in Google Cloud Run.
-- D. It works on Vertex AI only when paired with `claude-haiku-4-5` and `thinking` disabled.
+- D. It works on Vertex AI only when paired with `claude-haiku-5-5` and `thinking` disabled.
 
 **M11 (D2).** A developer tests a prompt on `claude.ai` with a file attachment and gets great citations, then copies only the prompt text into a bare `client.messages.create()` call without the file or system prompt. Why does the API call fail to reproduce the output?
 - A. The Messages API requires setting `citations={"enabled": True}` explicitly whenever a user prompt asks for sources.
@@ -315,7 +315,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
   - ❌ **Why Other Options Are Incorrect:**
     - **B:** Passing `betas=["managed-agents-2026-04-01"]` to `AnthropicVertex` is unsupported and does not enable Managed Agents on Vertex AI.
     - **C:** Vertex AI does not provision Managed Agents containers in Cloud Run.
-    - **D:** Managed Agents unavailability on Vertex AI applies across all model tiers, including `claude-haiku-4-5`.
+    - **D:** Managed Agents unavailability on Vertex AI applies across all model tiers, including `claude-haiku-5-5`.
   - 💡 **When to Pick Which (Exam Hint):** Use a self-hosted harness (`claude-agent-sdk` or custom Python loop) on Vertex AI or Microsoft Foundry (or air-gapped VPCs); use Managed Agents on the first-party Anthropic API or in Public Preview on Amazon Bedrock (AgentCore).
 
 - **M11: C** — **Domain 2 · Applications and Integration (Surface Boundary Differences)**

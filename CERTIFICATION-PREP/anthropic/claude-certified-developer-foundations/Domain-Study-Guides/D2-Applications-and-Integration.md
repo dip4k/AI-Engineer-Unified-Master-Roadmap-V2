@@ -19,33 +19,9 @@ Before diving into code-level mechanics, verify which foundational concepts tran
 
 ---
 
-## 2. Prerequisites & Architect-to-Developer Transfer
+## 2. Prerequisites & Exam Focus
 
-Before studying Domain 2, make sure you are comfortable with:
-
-- **HTTP status codes and exponential backoff:** Knowing why `4xx` client errors generally mean "fix your request" while `5xx` and transient `429` capacity errors benefit from jittered retries.
-- **Python `anthropic>=2.14.0` Software Development Kit (`SDK`) basics:** Installing `anthropic`, creating `Anthropic()`, and using Pydantic models for structured schema validation.
-- **JavaScript Object Notation (`JSON`) Schema fundamentals:** Understanding `type`, `properties`, `required`, and `additionalProperties: false`.
-
-### Architect Foundations Knowledge That Transfers
-
-If you have completed the Claude Certified Architect (`CCAR-P`) track or designed distributed Large Language Model (`LLM`) systems, the following architectural instincts transfer directly to `CCDV-F` Domain 2:
-
-- **Application boundaries:** Separating what belongs in your application's backend harness (`system` prompts, workspace rules, tool execution) from what the model generates.
-- **Synchronous vs. batch trade-offs:** Choosing real-time interactive APIs when sub-5-second latency or Zero Data Retention (`ZDR`) is required, versus offloading large non-urgent workloads to the Message Batches API (`50%` cost discount, `24h` window, no `ZDR`).
-- **Cloud-provider deployment topology:** Recognizing that first-party Anthropic API, Amazon Bedrock, Google Vertex AI, and Microsoft Foundry differ in payload caps and feature support.
-
-### Developer-Specific Knowledge Gaps
-
-Unlike architecture-level exams, `CCDV-F` Domain 2 tests exact **code-level API and SDK mechanics** that require hands-on developer preparation:
-
-- **Messages API lifecycle & headers:** Constructing valid `POST /v1/messages` payloads with `x-api-key`, `anthropic-version: 2023-06-01`, and `anthropic-beta` headers, and knowing there is no automatic `Idempotency-Key` on `/v1/messages`.
-- **`AsyncAnthropic` async streaming:** Implementing `async with client.messages.stream(...)` without blocking an async event loop, and distinguishing `content_block_stop` from `message_stop` while reading `message_delta.delta.stop_reason`.
-- **`response.usage` token accounting:** Tracking `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, and `cache_read_input_tokens` accurately across non-cached and cached turns.
-- **Error-body classification:** Differentiating transient `429 rate_limit_error` (retry with jittered backoff) from hard `429 enforced_spend_limit_reached` (halt and alert immediately), as well as `400` incompatibilities (`budget_tokens` on `4.7+`/`5.x`, assistant prefill on `4.6+`).
-- **Files API & cloud parity:** Using `files-api-2025-04-14` on the first-party API while avoiding `400` failures on Microsoft Foundry or `32 MB` payload rejections on Bedrock and Vertex AI.
-
-With those prerequisites in place, let us anchor your intuition around the single mental model that governs every Messages API call.
+Before studying Domain 2, make sure you are comfortable with HTTP status semantics (`4xx` client fixes vs. transient `5xx`/`429`), the Python `anthropic>=2.14.0` SDK (`Anthropic`, `AsyncAnthropic`, Pydantic `.parse()`), and JSON Schema (`additionalProperties: false`). On `CCDV-F`, this domain tests **exact API mechanics**: `x-api-key` + `anthropic-version` headers (no `Idempotency-Key` on `/v1/messages`), `message_stop` vs. `content_block_stop`, `429 rate_limit_error` vs. `enforced_spend_limit_reached`, `400` incompatibilities (`budget_tokens` on `4.7+`/`5.x`, prefill on `4.6+`), and Files API cloud-parity limits.
 
 ---
 
@@ -103,7 +79,7 @@ Because `POST /v1/messages` is completely stateless, Anthropic's servers do not 
 ```python
 # Restrict Claude to at most one tool call per turn and filter blocks safely
 response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=1024,
     # disable_parallel_tool_use prevents concurrent tool_use blocks when your loop handles one at a time
     tool_choice={"type": "auto", "disable_parallel_tool_use": True},
@@ -179,7 +155,7 @@ class Invoice(BaseModel):
 
 # Constrained decoding guarantees response.parsed_output matches Invoice
 response = client.messages.parse(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=512,  # Must be large enough to emit the full JSON object without truncation
     messages=[{"role": "user", "content": "Extract invoice INV-42 ($149.99)."}],
     output_format=Invoice,  # SDK compiles Invoice into output_config["format"]
@@ -221,7 +197,7 @@ batch = client.messages.batches.create(
     requests=[{
         "custom_id": "doc-001",  # Required correlation ID to match async results to inputs
         "params": {
-            "model": "claude-sonnet-5-5",
+            "model": "claude-haiku-5-5",
             "max_tokens": 512,
             "messages": [{"role": "user", "content": "..."}],
         },
@@ -264,7 +240,7 @@ async def handle_support_request(user_query: str, session_history: list[dict]) -
     client = AsyncAnthropic()  # Reads ANTHROPIC_API_KEY from server environment
     messages = [*session_history, {"role": "user", "content": user_query}]
     response = await client.messages.create(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_tokens=512,
         system=style_rules,
         messages=messages,
@@ -435,7 +411,7 @@ def extract_invoice(raw_text: str) -> InvoiceSummary:
     """Extract structured invoice fields using adaptive thinking and .parse()."""
     client = Anthropic()
     response = client.messages.parse(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_tokens=512,
         # Claude 4.7+/5.x require adaptive thinking + effort (legacy budget_tokens returns HTTP 400)
         thinking={"type": "adaptive"},
@@ -468,7 +444,7 @@ When `client.messages.parse()` (or `client.messages.create()`) returns HTTP `200
   "id": "msg_01K4...",
   "type": "message",
   "role": "assistant",
-  "model": "claude-sonnet-5-5",
+  "model": "claude-haiku-5-5",
   "stop_reason": "end_turn",
   "content": [
     {
@@ -528,7 +504,7 @@ def call_with_resilience(
 
         try:
             with client.messages.stream(
-                model="claude-sonnet-5-5",
+                model="claude-haiku-5-5",
                 max_tokens=1024,
                 messages=messages,
             ) as stream:
@@ -652,7 +628,7 @@ async def stream_and_account_usage(prompt: str) -> dict[str, int | str | None]:
     chunks: list[str] = []
 
     async with client.messages.stream(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_tokens=512,
         messages=[{"role": "user", "content": prompt}],
     ) as stream:
@@ -694,7 +670,7 @@ import Anthropic from "@anthropic-ai/sdk";
 const client = new Anthropic(); // Reads ANTHROPIC_API_KEY from environment
 
 const stream = client.messages.stream({
-  model: "claude-sonnet-5-5",
+  model: "claude-haiku-5-5",
   max_tokens: 512,
   messages: [{ role: "user", content: "Summarize HTTP 429 retry rules." }],
 });
@@ -712,12 +688,7 @@ Having seen how these patterns look in working code, let us distill them into fa
 
 ## 6. Decision Frameworks & Constraint-Flip Scenarios
 
-When evaluating an integration question on the exam, look first for the **binding operational constraint**—such as sub-5-second latency, strict Zero Data Retention (`ZDR`), or a cloud-provider boundary—and let that constraint eliminate invalid architectures.
-
-### Quick Integration Decision Rules
-- **When you need an interactive user interface (`< 5s` latency) or strict `ZDR`:** Choose the **Realtime Messages API** with `stream=True`, because it streams tokens immediately and supports `ZDR` agreements.
-- **When you have an offline bulk job (`<= 100K` requests or `256 MB`) that can wait up to 24 hours without `ZDR`:** Choose the **Message Batches API** to cut input and output token costs by `50%`.
-- **When you run repeated multi-turn question-answering over a large PDF (`> 32 MB`):** Choose the **Files API (`files-api-2025-04-14`)** on the first-party Anthropic API, or chunk and pre-extract the document on Bedrock, Vertex AI, and Microsoft Foundry.
+When evaluating an integration question, identify the **binding constraint** first (`< 5s` latency or `ZDR` -> Realtime API; offline `<= 100K` req / `256 MB` without `ZDR` -> Batches API `50%` off; `> 32 MB` PDFs -> `files-api-2025-04-14` on `1P` API or chunk on Bedrock/Vertex/Foundry) and trace how one changed requirement flips the architecture:
 
 ### Constraint-Flip Scenarios: How Latency, Volume, or ZDR Flips the Integration
 

@@ -11,7 +11,7 @@ Each diagnostic case presents a realistic broken architecture, configuration, tr
 
 ```json
 {
-  "model": "claude-sonnet-4-6",
+  "model": "claude-haiku-5-5",
   "container": {
     "skills": [{"type": "anthropic", "skill_id": "xlsx", "version": "latest"}]
   },
@@ -66,7 +66,7 @@ async def run_tax_subagent(payload: dict) -> str:
 
 ```python
 response = client.messages.create(
-    model="claude-sonnet-4-8",
+    model="claude-haiku-5-5",
     max_tokens=8192,
     thinking={"type": "enabled", "budget_tokens": 4096},
     messages=[

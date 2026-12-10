@@ -33,7 +33,7 @@ RETIRED_MODELS: dict[str, str] = {
     "claude-sonnet-4-5": "2026-11-30",
 }
 
-VALID_EFFORT_LEVELS = frozenset({"low", "medium", "high", "max"})
+VALID_EFFORT_LEVELS = frozenset({"low", "medium", "high", "xhigh", "max"})
 
 
 @dataclass(frozen=True)

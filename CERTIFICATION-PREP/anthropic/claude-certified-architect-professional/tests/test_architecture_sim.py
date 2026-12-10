@@ -31,16 +31,16 @@ class TestArchitectureSim(unittest.TestCase):
         self.assertFalse(res.cache_eligible)
         self.assertEqual(res.effective_daily_input_units, 500_000.0)
 
-    def test_prefix_below_haiku_45_floor_skips_caching(self) -> None:
+    def test_prefix_below_haiku_55_floor_skips_caching(self) -> None:
         res = simulate_prompt_cache_economics(
-            model="claude-haiku-4-5",
-            static_prefix_tokens=2048,
+            model="claude-haiku-5-5",
+            static_prefix_tokens=256,
             dynamic_suffix_tokens=500,
             dynamic_before_breakpoint=False,
             calls_per_day=100,
         )
         self.assertFalse(res.cache_eligible)
-        self.assertIn("4096", res.reason)
+        self.assertIn("512", res.reason)
 
     def test_valid_sonnet_55_cache_cuts_input_units(self) -> None:
         res = simulate_prompt_cache_economics(

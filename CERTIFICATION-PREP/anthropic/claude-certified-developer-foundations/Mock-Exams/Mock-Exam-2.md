@@ -28,7 +28,7 @@
 - A. Managed Agents is unavailable on Vertex AI; self-host on GCP or route to the 1P Anthropic API (or Amazon Bedrock AgentCore Public Preview).
 - B. Enable the `managed-agents-2026-04-01` beta header on `AnthropicVertex()` requests.
 - C. Deploy `FastMCP` inside Cloud Run to unlock Anthropic-managed container sandboxes.
-- D. Switch to `claude-haiku-4-5`, which includes native Managed Agents support on Vertex AI.
+- D. Switch to `claude-haiku-5-5`, which includes native Managed Agents support on Vertex AI.
 
 **M03 (D1).** Your orchestrator agent delegates SQL query generation to a worker subagent and expects a strict JSON payload back. During execution, you force `tool_choice={"type": "any"}` while `thinking={"type": "adaptive"}` is enabled on `claude-opus-5-5`. What is the result?
 - A. Claude runs adaptive thinking first and then invokes the highest-scoring tool.
@@ -162,10 +162,10 @@
 - C. The Python SDK splits the call into two sequential requests automatically.
 - D. HTTP `400`; they conflict, so embed citation fields in the JSON schema instead.
 
-**M25 (D6).** A `claude-sonnet-4-6` migration fails with HTTP `400` when an existing helper appends `{"role": "assistant", "content": "{"}` at the end of `messages` to force JSON output. Why?
-- A. `messages` arrays on `claude-sonnet-4-6` cannot end with a `user` role turn.
+**M25 (D6).** A `claude-haiku-5-5` migration fails with HTTP `400` when an existing helper appends `{"role": "assistant", "content": "{"}` at the end of `messages` to force JSON output. Why?
+- A. `messages` arrays on `claude-haiku-5-5` cannot end with a `user` role turn.
 - B. Prefill returns `400` on `4.6+`/`5.x`; use `output_config.format` or `.parse()`.
-- C. `claude-sonnet-4-6` requires XML `<json>` output tags instead of raw JSON braces.
+- C. `claude-haiku-5-5` requires XML `<json>` output tags instead of raw JSON braces.
 - D. Unescaped `{` characters are rejected in `messages` unless `strict: true` is set.
 
 **M26 (D6).** A compliance QA assistant must answer questions strictly from 35 KB of supplied policy PDFs (~10,000 tokens), cite exact source clauses, and return `"not found"` when a policy is silent. Which approach best satisfies all three requirements?
@@ -247,7 +247,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
   - ❌ **Why Other Options Are Incorrect:**
     - **B:** Passing the `managed-agents-2026-04-01` header on `AnthropicVertex()` does not enable Managed Agents on Vertex AI.
     - **C:** `FastMCP` is a legacy `mcp 1.x` server library and does not unlock Managed Agents inside Cloud Run.
-    - **D:** `claude-haiku-4-5` is a model tier, not a Vertex AI Managed Agents runtime.
+    - **D:** `claude-haiku-5-5` is a model tier, not a Vertex AI Managed Agents runtime.
   - 💡 **When to Pick Which (Exam Hint):** Pick Claude Managed Agents only on the **1P Anthropic API** or **Amazon Bedrock (Public Preview via AgentCore)**; pick a self-hosted harness (`claude-agent-sdk` or custom Python loop) whenever **Vertex AI** or **Microsoft Foundry** is required.
 
 - **M03: D** — **Domain 1 · Agents and Workflows (`tool_choice` with Thinking)**
@@ -427,7 +427,7 @@ Use `score_mock_exam(answers, answer_key, domain_map)` in [cert_diagnostics.py](
   - ✅ **Why Correct:** Trailing assistant prefill returns HTTP `400` on Claude `4.6+` and `5.x` models; you must replace prefill with `output_config={"format": ...}` or `.parse(output_format=...)`.
   - ❌ **Why Other Options Are Incorrect:**
     - **A:** Messages actually *should* end with a `user` turn (or `tool_result`) on `4.6+`/`5.x` rather than an assistant prefill.
-    - **C:** `claude-sonnet-4-6` supports JSON natively via `output_config.format` and does not require XML.
+    - **C:** `claude-haiku-5-5` supports JSON natively via `output_config.format` and does not require XML.
     - **D:** Curly braces `{` are allowed in message content; it is the trailing `assistant` role turn that triggers HTTP `400`.
   - 💡 **When to Pick Which (Exam Hint):** Remove all trailing `{"role": "assistant", ...}` prefill messages when upgrading to `4.6+` or `5.x`, and switch to `output_config.format` or `.parse()`.
 

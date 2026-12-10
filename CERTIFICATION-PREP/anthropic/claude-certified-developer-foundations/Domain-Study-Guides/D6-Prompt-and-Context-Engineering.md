@@ -19,28 +19,9 @@ With the exam scope and four named skills mapped out, let's check which architec
 
 ---
 
-## 2. Prerequisites & Architect-to-Developer Transfer
+## 2. Prerequisites & Exam Focus
 
-Before studying Domain 6, you should be comfortable with:
-- Separating `system` instructions from `messages` turns in the Messages Application Programming Interface (`API`).
-- Basic JavaScript Object Notation (`JSON`) Schema and Pydantic `BaseModel` validation in Python 3.12+.
-- The difference between supplying full documents in context versus retrieving chunks in Retrieval-Augmented Generation (`RAG`).
-
-### Architect Foundations Knowledge That Transfers
-Domain 6 has **very high** overlap with Claude Certified Architect – Professional (`CCAR-P`, Architect Foundations). You can reuse your mental models for:
-- **Context rot and attention dilution:** Why stuffing `1M`-token windows with stale history degrades recall and rule adherence.
-- **Extensible Markup Language (`XML`) structural boundaries:** Isolating untrusted inputs and retrieved documents inside `<instructions>`, `<ticket>`, and `<document id="...">` tags.
-- **Full-context vs. RAG trade-offs:** Using cached full-corpus context for small, static corpora (`<= 80K–100K` tokens, `80_000` default threshold) and switching to Hybrid `RAG` for large or rapidly changing corpora.
-
-### Developer-Specific Knowledge Gaps
-On `CCDV-F`, you are tested on **exact SDK/API mechanics and defensive application code** that go beyond high-level architecture:
-- **`output_config.format` + Citations API incompatibility:** Enabling both in a single `messages.create()` call returns `HTTP 400`; you must implement a **two-step pipeline** (cite first, then extract structured JSON).
-- **Compaction vs. context-editing compatibility:** Threshold compaction (`compact-2026-01-12`) cannot be combined with `context-management-2025-06-27` (`clear_tool_uses_20250919`) in the same request—use on-demand compaction (`compact-2026-09-04`) when pairing with tool-output pruning.
-- **Defensive JSON parsing (`defensive_json_parse`):** Stripping markdown code fences and validating with Pydantic (`model_validate`) on fallback or two-step extraction paths instead of trusting raw `json.loads()`.
-- **XML input sanitization (`html.escape`):** Escaping `<` and `>` in untrusted user text so an attacker cannot inject `</document>` or `</ticket>` to break out of XML delimiters.
-- **Citations API coordinate systems:** Portable Document Format (`PDF`) citations use **1-indexed page numbers**, whereas plain-text citations use **0-indexed character offsets**.
-
-Keeping those exact API constraints in mind, the next section builds a unified mental model for how healthy context, structured prompts, and validated outputs fit together.
+Before studying Domain 6, make sure you are comfortable with separating `system` from `messages` in the Messages API, Pydantic `BaseModel` / JSON Schema validation, and full-context vs. Retrieval-Augmented Generation (`RAG`) trade-offs. On `CCDV-F`, this domain tests **exact SDK contracts**: the `output_config.format` + Citations `HTTP 400` conflict (requiring a 2-step Cite-then-Extract pipeline), `compact-2026-01-12` vs. `compact-2026-09-04` compatibility with `clear_tool_uses_20250919`, `html.escape` XML sanitization, defensive JSON fallback parsing, and `1`-indexed PDF vs. `0`-indexed text citation coordinates.
 
 ---
 
@@ -94,11 +75,11 @@ Long-running coding agents and multi-turn support sessions accumulate thousands 
 
 ```python
 # INVALID: combining threshold compaction (compact-2026-01-12) with context-management-2025-06-27 returns HTTP 400
-# bad = client.beta.messages.create(model="claude-sonnet-5-5", max_tokens=1024, betas=["context-management-2025-06-27", "compact-2026-01-12"], messages=messages)
+# bad = client.beta.messages.create(model="claude-haiku-5-5", max_tokens=1024, betas=["context-management-2025-06-27", "compact-2026-01-12"], messages=messages)
 
 # VALID: pair tool-output pruning with on-demand compaction (compact-2026-09-04)
 response = client.beta.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=1024,
     # On-demand compaction (compact-2026-09-04) avoids the HTTP 400 conflict with context-management-2025-06-27
     betas=["context-management-2025-06-27", "compact-2026-09-04"],
@@ -170,7 +151,7 @@ import html
 # Escape < and > (keeping quotes readable) so untrusted text cannot close </ticket> early
 safe_ticket = html.escape(raw_ticket_text, quote=False)
 response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=256,
     # Keep durable classification and abstention rules in system (higher trust tier than user)
     system="Classify <ticket> into billing, technical, or other. Return 'not_found' if SLA date is absent.",
@@ -199,7 +180,7 @@ Downstream code (databases, billing APIs, user interfaces) breaks when a model w
 ```python
 # Enforce strict JSON output via output_config.format (must set additionalProperties: False)
 response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=512,
     messages=[{"role": "user", "content": "Classify ticket #881."}],
     output_config={
@@ -239,7 +220,7 @@ When you use the native Citations API, pass each source as a `"type": "document"
 # INVALID: combining citations with output_config.format triggers HTTP 400,
 # and non-null "string" on optional fields pressures Claude into fabricating values
 invalid_combined_response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=512,
     messages=[{
         "role": "user",
@@ -273,7 +254,7 @@ invalid_combined_response = client.messages.create(
 # VALID: 2-step Cite-then-Extract pipeline with nullable optional fields (["string", "null"])
 # Step 1: Grounded generation with Citations API only (no output_config.format)
 cited_answer_response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=512,
     messages=[{
         "role": "user",
@@ -296,7 +277,7 @@ cited_answer_text = "".join(
 
 # Step 2: Constrained JSON extraction from the grounded answer with nullable optional fields
 structured_extraction_response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=256,
     messages=[{"role": "user", "content": f"Extract fields from:\n{cited_answer_text}"}],
     output_config={
@@ -355,7 +336,7 @@ def parse_ticket(ticket_text: str) -> TicketClassification:
     """Extract structured ticket fields using SDK schema enforcement."""
     client = anthropic.Anthropic()
     response = client.messages.parse(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_tokens=256,
         system=(
             "Classify into 'billing', 'technical', or 'other'. "
@@ -473,7 +454,7 @@ function defensiveJsonParse<T>(rawText: string): T {
 /** Request grammar-constrained JSON output and parse the text block defensively. */
 async function classifyClaim(client: Anthropic, prompt: string): Promise<ClaimDecision> {
   const response = await client.messages.create({
-    model: "claude-sonnet-5-5",
+    model: "claude-haiku-5-5",
     max_tokens: 256,
     output_config: {
       format: {

@@ -134,7 +134,7 @@ def run_support_loop(
     # Cap turns deterministically so a stuck tool loop escalates instead of spinning forever.
     for turn in range(1, max_turns + 1):
         response = client.messages.create(
-            model="claude-sonnet-5-5",
+            model="claude-haiku-5-5",
             max_tokens=1024,
             # Adaptive thinking emits ThinkingBlocks that must be preserved verbatim across tool turns.
             thinking={"type": "adaptive"},

@@ -1,89 +1,112 @@
 # CCAR-P Architect Quick-Reference Cheat Sheet
 
+Use this sheet as a plain-English field guide for your exam prep. Every table separates the **core architectural idea** from the **exact platform rules** so you can scan and remember them quickly without wading through dense jargon.
+
 ---
 
-## 1. Deployment Surface Parity Matrix
+## 1. Where Should Claude Run? (Deployment Surface Comparison)
 
-| Capability / Constraint | Anthropic API | Amazon Bedrock | Google Vertex AI | Microsoft Foundry |
+Think of this choice as a trade-off between **where your data is processed** and **how fast you get new Anthropic features**:
+
+| Capability or Constraint | Anthropic API | Amazon Bedrock | Google Vertex AI | Microsoft Foundry |
 |---|---|---|---|---|
-| **Processing Residency in Customer Cloud** | No (Zero-Data Retention covers retention only, not processing location) | Yes (AWS region) | Yes (GCP region) | Yes (Azure region) |
-| **Feature Velocity** | Day-one GA/Beta | Marketplace lag | Marketplace lag | Marketplace lag |
-| **Claude Managed Agents** | **Supported (GA)** | **Public Preview** *(AWS-hosted harness)* | **Unavailable** | **Unavailable** |
-| **Dynamic Filtering** | Supported | Supported (where rolled out) | Supported (where rolled out) | **HTTP `400` Excluded** |
-| **Agent Skills** | Supported | Supported (where rolled out) | Supported (where rolled out) | **HTTP `400` Excluded** |
-| **Programmatic Tool Calling (`PTC`)** | Supported | Supported (where rolled out) | Supported (where rolled out) | **HTTP `400` Excluded** |
-| **Files API** | Supported | N/A (use S3) | N/A (use GCS) | **HTTP `400` Excluded** |
-| **Session State & Loop Hosting** | Managed or Self-Hosted | Self-Hosted (`Agent SDK` / loop) | Self-Hosted (`Agent SDK` / loop) | Self-Hosted (`Agent SDK` / loop) |
+| **Keeps Processing Inside Your Cloud Account** | No (Zero-Data Retention stops logging, not location) | Yes (inside your AWS region) | Yes (inside your Google Cloud region) | Yes (inside your Azure region) |
+| **Speed of New Feature Releases** | Day-one access | Arrives after cloud rollout | Arrives after cloud rollout | Arrives after cloud rollout |
+| **Claude Managed Agents (Hosted Loop)** | **Supported (General Availability)** | **Public Preview** *(AWS-hosted)* | **Not available** | **Not available** |
+| **Dynamic Filtering** | Supported | Supported (where rolled out) | Supported (where rolled out) | **Blocked (HTTP `400`)** |
+| **Agent Skills** | Supported | Supported (where rolled out) | Supported (where rolled out) | **Blocked (HTTP `400`)** |
+| **Programmatic Tool Calling** | Supported | Supported (where rolled out) | Supported (where rolled out) | **Blocked (HTTP `400`)** |
+| **Files API** | Supported | Use Amazon S3 instead | Use Google Cloud Storage instead | **Blocked (HTTP `400`)** |
+| **Who Runs the Agent Loop** | Anthropic or your own code | Your own code (`Agent SDK`) | Your own code (`Agent SDK`) | Your own code (`Agent SDK`) |
 
 ---
 
-## 2. Retrieval Architecture Matrix
+## 2. How Should Claude Fetch Knowledge? (Retrieval Selection)
 
-| Dimension | Full-Corpus Context | Pre-Built RAG Pipeline | Agentic Search with Tools |
+Pick the simplest way to get facts into Claude that still fits your document size and speed target:
+
+| Dimension | Put Everything in the Prompt | Pre-Built Search Pipeline (`RAG`) | Agentic Search with Tools |
 |---|---|---|---|
-| **Best Corpus Size** | Fits `<= 60%` of context window | `1M+` tokens / enterprise knowledge base | Dynamic repos, live APIs, multi-hop |
-| **Update Frequency** | Static / infrequent | Periodic indexing (daily/hourly) | Real-time / continuously mutating |
-| **Latency Profile** | Low-to-moderate (with prompt caching) | **Lowest predictable `p95`** | Highest (multi-turn tool loops) |
-| **Must-Have Config** | Static corpus before cache breakpoint | **Contextual Retrieval** + hybrid + abstention | `max_steps` cap + partial-evidence fallback |
+| **Best Document Size** | Fits comfortably (`<= 60%` of the context window) | Large knowledge bases (`1M+` tokens) | Live codebases, APIs, or multi-step investigations |
+| **How Often Docs Change** | Rarely (static manuals or policies) | Periodically (daily or hourly indexing) | Constantly (real-time data) |
+| **Speed Profile** | Fast to moderate when cached | **Fastest and most predictable** | Slowest (takes multiple turns) |
+| **Key Setup Rule** | Put static docs *before* the cache breakpoint | Combine keyword + vector search, Contextual Retrieval, and an "I don't know" fallback | Set a step limit (`max_steps`) and return partial notes if a step fails |
 
 ---
 
-## 3. HITL Reversibility Gate Matrix
+## 3. When Should a Human Approve an Action? (Reversibility Guide)
 
-| Action Category | Example | Gate Placement | Why |
+Do not ask a human to approve every click, and never trust a model's confidence score for high-stakes actions. Decide based on **whether the action can be undone**:
+
+| Action Type | Everyday Example | Where the Check Belongs | Plain-English Reason |
 |---|---|---|---|
-| **Read-Only** | Lookup account, read ticket | **No gate** | Zero side effects; gating wastes human time |
-| **Reversible + Auditable** | Update contact address | **No pre-execution gate; record an audit log** | Can be rolled back cleanly from the audit trail |
-| **Constrainable Output** | Send confirmation email | **Deterministic code constraint** | Restrict recipient to on-file address in code |
-| **Irreversible / High Stakes** | Immediate billing charge, delete prod data | **Pre-execution HITL gate** | Cannot be undone; never rely on confidence score |
+| **Read-Only** | Looking up an account or reading a ticket | **No human approval** | Nothing changes, so pausing wastes human time. |
+| **Easy to Undo** | Updating a customer's contact address | **No pause; write an audit log** | If something goes wrong, you can roll it back cleanly. |
+| **Easy to Lock Down in Code** | Sending a confirmation email | **Code rule, not human review** | Have your app pull the verified email on file instead of letting Claude pick one. |
+| **Hard or Impossible to Undo** | Charging a card or deleting production data | **Pause for human approval first** | Once executed, it cannot be undone, even if Claude sounds 99% sure. |
 
 ---
 
-## 4. Exact Model, Cache & SDK Rules
+## 4. Exact Platform Rules to Remember
 
-- **Cache Token Minimum Floors:** `512` (`5.2`/`5.5` models), `1,024` (`sonnet-4-6`, `sonnet-4-8`, `sonnet-5`), `2,048` (`opus-4-7`), `4,096` (`opus-4-5`, `opus-4-6`, `haiku-4-5`). Always place static tools, system prompts, and Skills *before* dynamic user input (`Tools`, then `System`, then `Messages`).
-- **Claude `4.7+` / `5.x` Thinking:** Use `thinking={"type": "adaptive"}` + `output_config={"effort": ...}`; `budget_tokens` returns `400`.
-- **Assistant Prefill:** Returns `400` on `4.6+`; use `output_config={"format": ...}` or `.parse()`.
-- **Structured Outputs + Citations:** Incompatible on the same request.
-- **Compaction:** `compact-2026-01-12` (threshold—incompatible with `context-management-2025-06-27`) vs. `compact-2026-09-04` (on-demand). Pin exact **Case Facts** outside compaction summaries.
-- **MCP Python (`mcp>=2.0.0`):** `MCPServer` (`from mcp.server import MCPServer`) and `streamable_http_client`. Team MCP configs go in `.mcp.json` (`${ENV_VAR}` expansion); personal in `~/.claude.json`.
-- **Claude Code CI Permission Mode & Skills:** Use `dontAsk` with explicit allowlists (`bypassPermissions` strictly for isolated sandboxes). Use `context: fork` in `SKILL.md` for noisy log/test skills, and send code to a **fresh reviewer instance** rather than same-chat self-review.
+Instead of memorizing everything in one breath, group the exact API and Claude Code rules into four simple buckets:
+
+### A. Prompt Caching Rules
+- **Put unchanging content first:** Always order your request as **Tools**, then **System Prompt**, then **User Messages**. If a user ID or timestamp appears at the very top, caching fails completely.
+- **Keep session settings steady:** Changing `tool_choice`, reasoning `effort`, or `citations` mid-conversation breaks the cache for later turns.
+- **Meet the minimum prefix size** (if your static prefix is shorter, caching is silently skipped):
+  - **`512` tokens:** Claude `5.2` and `5.5` models
+  - **`1,024` tokens:** `claude-sonnet-4-6`, `claude-sonnet-4-8`, and `claude-sonnet-5`
+  - **`2,048` tokens:** `claude-opus-4-7`
+  - **`4,096` tokens:** `claude-opus-4-5`, `claude-opus-4-6`, and `claude-haiku-4-5`
+
+### B. Reasoning, Formatting & Long Sessions
+- **Adaptive thinking on `4.7+` and `5.x`:** Use `thinking={"type": "adaptive"}` paired with `output_config={"effort": ...}`. Sending the older `budget_tokens` parameter returns an HTTP `400` error.
+- **Structured JSON without prefill:** Starting an assistant message with `"{"` returns HTTP `400` on Claude `4.6+` and `5.x`. Use `output_config={"format": ...}` or `.parse()` instead.
+- **Do not mix Structured Outputs and Citations:** Turning both on in the same API call is unsupported.
+- **Long-running session compaction:** Use `compact-2026-01-12` for automatic threshold-based compaction (note that it cannot be combined with `context-management-2025-06-27`), or `compact-2026-09-04` to compact on demand. Always pin exact IDs, dates, and dollar amounts outside summaries so they are never rounded away.
+
+### C. Connecting Tools Safely (`MCP` & Python)
+- **Modern Python `MCP` (`mcp>=2.0.0`):** Use `MCPServer` (from `mcp.server`) and `streamable_http_client`.
+- **Where config files live:** Put shared team tool configs in `.mcp.json` (using `${ENV_VAR}` placeholders instead of hardcoded secrets) and personal laptop overrides in `~/.claude.json`.
+
+### D. Claude Code in Teams & Automation
+- **Unattended `CI` pipelines:** Run with **`dontAsk`** plus an explicit allowlist of safe tools. Save `bypassPermissions` strictly for isolated, disposable sandboxes with zero production secrets.
+- **Noisy skills & code review:** Add `context: fork` in `SKILL.md` so noisy test or log output stays out of the main chat, and always send AI-written code to a **fresh reviewer session** rather than asking the same chat to review its own work.
 
 ---
 
-## 5. Look-Alike Pairs & Red-Flag Elimination Filters
+## 5. Look-Alike Pairs That Trip Candidates Up
 
-| Look-Alike Pair | Exact Difference |
+| Look-Alike Pair | How They Actually Differ in Plain English |
 |---|---|
-| **`isError` (MCP) vs. `is_error` (API)** | MCP uses camelCase (`isError`), whereas the Messages API `tool_result` block uses snake_case (`is_error`). Returning zero search hits is a valid empty set (`isError: false`), not an error. |
-| **`tool_choice` + Thinking (`400` Trap)** | When extended or adaptive thinking is active, **only `"auto"` or `"none"`** is valid (`"any"` or forced `{"type": "tool", ...}` returns `400`). Changing `tool_choice`, `effort`, or `citations` mid-session invalidates cached blocks. |
-| **`.mcp.json` vs. `~/.claude.json`** | `.mcp.json` is project-scoped and shared via Git using `${ENV_VAR}` secret expansion, whereas `~/.claude.json` stores personal per-laptop configuration. |
-| **`--allowedTools` vs. `--tools` (CLI)** | `--allowedTools` auto-approves matching tools without prompting, whereas `--tools` restricts which built-in tools exist in the session. |
-| **`Glob` vs. `Grep` vs. `Edit` Fallback** | Use `Glob` to match file paths and `Grep` to search file text. Use `Edit` when you have a unique anchor string; if the match is not unique, expand the anchor context or fall back to `Read` followed by `Write` for the full file. |
+| **`isError` (`MCP`) vs. `is_error` (Messages API)** | `MCP` tool servers use camelCase `isError`, while the Messages API uses snake_case `is_error`. Also remember: finding **zero matching records** is a normal empty result (`isError: false`), not an error. |
+| **`tool_choice` with Thinking Enabled** | When extended or adaptive thinking is turned on, `tool_choice` can only be `"auto"` or `"none"`. Forcing `"any"` or a specific tool returns HTTP `400`. |
+| **`.mcp.json` vs. `~/.claude.json`** | `.mcp.json` is checked into Git for the whole team (with `${ENV_VAR}` secrets), while `~/.claude.json` holds your personal settings on your own laptop. |
+| **`--allowedTools` vs. `--tools` (CLI)** | `--allowedTools` auto-approves matching tools without prompting you, while `--tools` controls which built-in tools are available in the session at all. |
+| **`Glob` vs. `Grep` vs. `Edit` Fallback** | Use `Glob` to find file names, `Grep` to search text inside files, and `Edit` when you have a unique anchor string. If the match is not unique, add more surrounding context or fall back to `Read` + `Write`. |
 
 ---
 
-## 6. High-Frequency Exam Traps & Red-Flag Distractors
+## 6. Six High-Frequency Exam Traps
 
-1. **Zero-Data Retention Is Not Cloud Residency:** Enabling Zero-Data Retention (`ZDR`) on the first-party API governs payload retention only and never satisfies a cloud-boundary processing residency requirement.
-2. **Timeouts Do Not Replace Idempotency:** Raising client timeouts or prompting Claude to "check first" never stops duplicate side effects during client retries. Enforce deterministic **idempotency keys** on the tool server, because `/v1/messages` does not support an `Idempotency-Key` header.
-3. **Single-Trial Evaluations Hide Variance:** Running one trial per test case cannot separate a true configuration change from stochastic variance, so always run multiple paired trials.
-4. **Confidence-Gated Human-in-the-Loop (`HITL`) Is Unsafe:** Model self-reported confidence is never a reliable gate for irreversible actions; route irreversible or high-stakes actions through deterministic pre-execution human approval.
-5. **Silent Subagent Swallowing and Empty-List Timeouts:** Never return an empty list (`[]`) on an API timeout (which masquerades as zero results found), and never mark zero valid search hits as `isError: true`. Propagate typed failure states alongside explicit Coverage Notes.
-6. **Conflicting Sources and the Second-LLM JSON Trap:** Never average conflicting figures (such as blending USD 1.2 billion and USD 1.4 billion into USD 1.3 billion); instead, present both figures side by side with their dates and source citations. Never add a second LLM call to convert prose into JSON; enforce `output_config.format` or `strict: true` on the first call.
+1. **Zero-Data Retention is not cloud residency:** Turning on Zero-Data Retention (`ZDR`) on the Anthropic API means Anthropic does not store your data afterward—it does *not* keep processing inside your AWS, Google Cloud, or Azure account.
+2. **Longer timeouts do not prevent duplicate payments:** If a network retry happens after a payment tool already ran, only a unique **idempotency key** on the tool server stops a double charge. (The `/v1/messages` endpoint does not accept `Idempotency-Key`.)
+3. **One test run is not enough:** Because model outputs vary slightly from run to run, comparing two prompts with a single trial per test case hides random noise. Always run multiple paired trials.
+4. **Never gate irreversible actions on model confidence:** A model can sound very confident while being wrong. Always put a deterministic human approval step in front of irreversible actions.
+5. **Do not hide timeouts behind empty lists:** Returning `[]` when a database times out looks like "no results found." Return a clear error object (`isError: true`) so the orchestrator knows something broke.
+6. **Never average conflicting facts or add a second LLM just to format JSON:** If two sources disagree (like `$1.2B` vs. `$1.4B`), show both with their dates and citations rather than inventing `$1.3B`. And enforce JSON schemas on the *first* model call using `output_config.format`.
 
 ---
 
-## 7. Domain 6 & Domain 7 Quick Check
+## 7. Quick Check for Domains 6 & 7
 
-### Domain 6: Stakeholder Communication and Lifecycle Management (`7%`)
+### Domain 6: Stakeholder Communication & Lifecycle (`7%`)
+- **Push back on impossible promises:** Replace `"100% accuracy"` or `"zero hallucinations in 300 ms"` with measurable goals like golden-set groundedness (`>= 98%`), clear "I don't know" rules, and realistic response-time targets.
+- **Write honest Architecture Decision Records (`ADR`s):** Name the binding constraint, what you gave up, and what risks still remain—never claim a system prompt eliminates security risk completely.
+- **Complete the operations handoff:** Before launch, give the on-call team exact pinned model IDs, retirement dates, fallback triggers, quota alerts, and clear ownership for every external tool server.
 
-- **Reject Unsupportable `SLA`s:** Push back immediately on impossible guarantees (such as `"100% accuracy"` or `"zero hallucinations at 300 ms"`) and replace them with measurable targets covering retrieval recall, abstention rate, `p95` latency tiers, and `HITL` escalation thresholds.
-- **Write Honest `ADR`s:** Every Architecture Decision Record (`ADR`) must state the binding constraint, rejected alternatives, explicit trade-offs, and honest **residual risk** without overstating certainty about probabilistic model behavior.
-- **Complete Operational Handoff:** Before production cutover, verify that runbooks include escalation paths, rollback or fallback triggers, model deprecation schedules, quota and cache-hit alerts, and clear ownership boundaries.
-
-### Domain 7: Developer Productivity and Operational Enablement (`8%`)
-
-- **Plugins vs. Managed Settings:** Distribute proven team workflows (skills, hooks, subagents, commands, and `.mcp.json` with `${ENV_VAR}` expansion) as **versioned plugins** via a marketplace, while enforcing non-overridable security boundaries centrally through **managed settings**.
-- **All Six Claude Code Permission Modes:** Know when to use `default` (prompts on first use), `acceptEdits` (auto-accepts file edits while prompting for commands), `plan` (read-only analysis and planning), `auto` (automated permission classifier), `dontAsk` (auto-denies any tool not explicitly listed in `allow` rules, ideal for unattended `CI` with `-p`), and `bypassPermissions` (skips all checks, safe only inside isolated ephemeral sandboxes).
-- **Code Ownership and Fresh Review:** Preserve human accountability through mandatory human `PR` ownership, automated test and security gates, and **fresh-context reviewer instances** rather than same-chat self-review.
+### Domain 7: Developer Productivity & Enablement (`8%`)
+- **Plugins for sharing, Managed Settings for safety:** Share proven workflows across teams as **versioned plugins** in an internal marketplace, and lock down security rules centrally with **managed settings**.
+- **Know all six Claude Code permission modes:** `default` (asks first), `acceptEdits` (auto-approves file edits, asks for commands), `plan` (read-only), `auto` (policy classifier checks safety), `dontAsk` (denies anything not pre-approved—best for `CI`), and `bypassPermissions` (skips all checks—isolated sandboxes only).
+- **Keep humans accountable for code:** Require human Pull Request (`PR`) ownership, automated test gates, and fresh-context code review.

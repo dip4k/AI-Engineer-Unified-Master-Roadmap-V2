@@ -10,10 +10,10 @@
 ## Domain 1: Solution Design and Architecture (`M1`–`M6`)
 
 **M1.** An insurance underwriting platform processes 12,000 claim packets per hour. Step 1 extracts 14 structured policy fields in `< 350 ms`; Step 2 evaluates ambiguous multi-clause coverage disputes only on the 8% of packets flagged as edge cases. Which architecture maximizes value under a strict `$0.015`/packet budget?
-- **A.** Route 100% of packets through a 5-turn `Opus 4.6` agentic loop with `effort="high"` and full policy context.
+- **A.** Route 100% of packets through a 5-turn `Opus 5.5` agentic loop with `effort="high"` and full policy context.
 - **B.** Route 100% through cached `Haiku` structured output (`< 350 ms`) and escalate only the 8% disputes.
-- **C.** Run `Sonnet 4.6` with `effort="high"` and 25 few-shot examples on every incoming claim packet.
-- **D.** Submit all 12,000 packets per hour through the asynchronous Batch API with `Opus 4.6` to cut unit cost.
+- **C.** Run `Sonnet 5.5` with `effort="high"` and 25 few-shot examples on every incoming claim packet.
+- **D.** Submit all 12,000 packets per hour through the asynchronous Batch API with `Opus 5.5` to cut unit cost.
 
 **M2.** A SaaS analytics vendor runs a single-container Python backend (`FastAPI` + `Agent SDK`) that caches a `35,000`-token semantic schema in memory and opens 10 concurrent `MCP` connections per user session. During a Monday 9 a.m. login surge (500 concurrent users), memory spikes and requests fail with `ConnectionError`. Which component fails first?
 - **A.** Anthropic's prompt cache key-hashing service saturating under 500 concurrent session lookups.
@@ -25,7 +25,7 @@
 - **A.** A deterministic **workflow** (SQL fetch -> cached Sonnet -> arithmetic check).
 - **B.** An unbounded autonomous agent loop with `max_steps=50` so Claude can re-query SQL tables dynamically.
 - **C.** A 3-layer nested subagent hierarchy where each Markdown section spawns its own subagent orchestrator.
-- **D.** Full-corpus loading of 10 years of raw tick data before a prompt cache breakpoint on `Opus 4.6`.
+- **D.** Full-corpus loading of 10 years of raw tick data before a prompt cache breakpoint on `Opus 5.5`.
 
 **M4.** An engineering team splits a legacy Java-to-Python migration into `ScannerSubagent` and `TranslatorSubagent`. `ScannerSubagent` writes a 90k-token raw AST dump into a shared scratchpad, and `TranslatorSubagent` frequently hits token limits and drops edge-case methods. Which two decomposition fixes solve this? *(Select TWO)*
 - **A.** Merge both subagents into a single 195k-token prompt so cross-class dependencies stay in one context.
@@ -40,43 +40,43 @@
 - **D.** Microsoft Foundry in `eastus` using `Files API` and `Agent Skills` over ExpressRoute peering.
 
 **M6.** A pharmaceutical company automates clinical-trial adverse-event reporting: (1) extract event dates and dosage from PDF intake forms, (2) draft preliminary MedDRA coding suggestions, (3) sign and transmit the regulatory FDA MedWatch filing. How should responsibilities be allocated?
-- **A.** Automate all three steps end to end on `Opus 4.6` with `effort="high"` and zero human review.
+- **A.** Automate all three steps end to end on `Opus 5.5` with `effort="high"` and zero human review.
 - **B.** Keep PDF extraction (1) manual, automate MedWatch transmission (3), and skip MedDRA coding (2).
-- **C.** Auto-transmit MedWatch filings (3) whenever `Sonnet 4.6` self-reported confidence exceeds `0.90`.
+- **C.** Auto-transmit MedWatch filings (3) whenever `Sonnet 5.5` self-reported confidence exceeds `0.90`.
 - **D.** Automate extraction (1), collaborate on coding (2), and require sign-off on (3).
 
 ---
 
 ## Domain 2: Claude Models, Prompting, and Context Engineering (`M7`–`M11`)
 
-**M7.** An architecture team configures prompt caching on `Opus 4.6` for a legal-review pipeline. Their request sends `1,200` tokens of `Tools`, `2,100` tokens of `System` instructions, and a cache breakpoint right after `System` (`3,300` tokens total). Cache read metrics stay at `0%`. Why?
-- **A.** `Opus 4.6` has a `4,096`-token minimum cache floor (`3,300 < 4,096`), so the prefix misses.
+**M7.** An architecture team configures prompt caching on `Opus 5.5` for a legal-review pipeline. Their request sends `1,200` tokens of `Tools`, `2,100` tokens of `System` instructions, and a cache breakpoint right after `System` (`3,300` tokens total). Cache read metrics stay at `0%`. Why?
+- **A.** `Opus 5.5` has a `4,096`-token minimum cache floor (`3,300 < 4,096`), so the prefix misses.
 - **B.** `Tools` must be placed *after* `Messages` in the request payload to qualify for prompt caching.
-- **C.** `Opus 4.6` does not support prompt caching on `Tools` arrays and only caches `System` text blocks.
-- **D.** Prompt cache breakpoints require `output_config={"effort": "low"}` on `Opus 4.6` to activate.
+- **C.** `Opus 5.5` does not support prompt caching on `Tools` arrays and only caches `System` text blocks.
+- **D.** Prompt cache breakpoints require `output_config={"effort": "low"}` on `Opus 5.5` to activate.
 
-**M8.** A high-volume classification service on `Sonnet 4.6` places `Messages` (dynamic user ticket), then `System` (1,800-token rubric), then `Tools` (1,200-token schemas) in its cache-key mental model, and toggles `output_config={"effort": "low"}` vs `"high"` per request while expecting a shared cache hit on the `System` + `Tools` prefix. Why does the cache hit rate collapse?
-- **A.** `Sonnet 4.6` requires a `4,096`-token static prefix before `Tools` and `System` can be cached.
+**M8.** A high-volume classification service on `Sonnet 5.5` places `Messages` (dynamic user ticket), then `System` (1,800-token rubric), then `Tools` (1,200-token schemas) in its cache-key mental model, and toggles `output_config={"effort": "low"}` vs `"high"` per request while expecting a shared cache hit on the `System` + `Tools` prefix. Why does the cache hit rate collapse?
+- **A.** `Sonnet 5.5` requires a `4,096`-token static prefix before `Tools` and `System` can be cached.
 - **B.** Toggling `effort` never affects cache keys; the miss occurs solely because `Tools` is `1,200` tokens.
 - **C.** Cache prefixes require `Tools -> System -> Messages` order, and varying `effort` invalidates hits.
 - **D.** `Tools` definitions cannot be cached alongside `System` prompts when `output_config` is present.
 
-**M9.** A team runs `Haiku 4.5` on a `1,600`-token static system prompt + `400`-token user query (`2,000` tokens before the cache breakpoint) and observes `0%` cache hits. Switching the exact same payload to `Sonnet 4.6` immediately achieves `92%` cache hits. What explains the difference?
-- **A.** `Haiku 4.5` forbids `System` prompts longer than `1,024` tokens when `cache_control` is attached.
-- **B.** `Haiku 4.5` has a `4,096`-token cache floor (`2,000 < 4,096`), whereas `Sonnet 4.6` has `1,024`.
-- **C.** `Sonnet 4.6` automatically disables adaptive `thinking` when a `cache_control` breakpoint is set.
-- **D.** `Haiku 4.5` requires `compact-2026-09-04` to be enabled in beta headers before caching activates.
+**M9.** A team runs `Haiku 5.5` on a `1,600`-token static system prompt + `400`-token user query (`2,000` tokens before the cache breakpoint) and observes `0%` cache hits. Switching the exact same payload to `Sonnet 5.5` immediately achieves `92%` cache hits. What explains the difference?
+- **A.** `Haiku 5.5` forbids `System` prompts longer than `1,024` tokens when `cache_control` is attached.
+- **B.** `Haiku 5.5` has a `4,096`-token cache floor (`2,000 < 4,096`), whereas `Sonnet 5.5` has `1,024`.
+- **C.** `Sonnet 5.5` automatically disables adaptive `thinking` when a `cache_control` breakpoint is set.
+- **D.** `Haiku 5.5` requires `compact-2026-09-04` to be enabled in beta headers before caching activates.
 
-**M10.** A long-running `Opus 4.6` coding agent uses server-side compaction (`compact-2026-09-04`) to summarize turns once context grows large. A developer sets the compaction prefix to `400` tokens and sees no compaction caching benefit, and on another call pairs `compact-2026-01-12` with `clear_tool_uses_20250919` and gets `400`. Which pair of facts explains both issues?
-- **A.** Compaction requires `budget_tokens=8192` and assistant prefill `{` on `Opus 4.6` tool calls.
-- **B.** `clear_tool_uses_20250919` only supports `Haiku 4.5` and rejects `Opus 4.6` compaction requests.
+**M10.** A long-running `Opus 5.5` coding agent uses server-side compaction (`compact-2026-09-04`) to summarize turns once context grows large. A developer sets the compaction prefix to `400` tokens and sees no compaction caching benefit, and on another call pairs `compact-2026-01-12` with `clear_tool_uses_20250919` and gets `400`. Which pair of facts explains both issues?
+- **A.** Compaction requires `budget_tokens=8192` and assistant prefill `{` on `Opus 5.5` tool calls.
+- **B.** `clear_tool_uses_20250919` only supports `Haiku 5.5` and rejects `Opus 5.5` compaction requests.
 - **C.** Server-side compaction is automatically disabled whenever `Tools` schemas are present in the payload.
 - **D.** Compaction floor is `512`, and `compact-2026-01-12` conflicts with `context-management-2025-06-27`.
 
-**M11.** A customer-support classifier on `Sonnet 4.6` receives a 200-word product review and must output `{sentiment, category, urgency}`. Currently, the prompt uses 12 lengthy few-shot examples (`4,500` tokens) plus `thinking={"type": "adaptive"}` with `effort="high"`, pushing `p95` latency to `3.9 s` (SLA is `900 ms`). What prompting change fixes latency without sacrificing schema reliability?
+**M11.** A customer-support classifier on `Sonnet 5.5` receives a 200-word product review and must output `{sentiment, category, urgency}`. Currently, the prompt uses 12 lengthy few-shot examples (`4,500` tokens) plus `thinking={"type": "adaptive"}` with `effort="high"`, pushing `p95` latency to `3.9 s` (SLA is `900 ms`). What prompting change fixes latency without sacrificing schema reliability?
 - **A.** Use **zero-shot structured output** (`output_config={"format": ...}`) + `effort="low"`.
-- **B.** Add 20 more few-shot examples before a cache breakpoint so `Sonnet 4.6` classifies in fewer tokens.
-- **C.** Use an assistant prefill `"{\"sentiment\":"` on `Sonnet 4.6` and keep `thinking={"type": "adaptive"}`.
+- **B.** Add 20 more few-shot examples before a cache breakpoint so `Sonnet 5.5` classifies in fewer tokens.
+- **C.** Use an assistant prefill `"{\"sentiment\":"` on `Sonnet 5.5` and keep `thinking={"type": "adaptive"}`.
 - **D.** Raise `effort` to `"max"` and keep all 12 few-shot examples so the first classification pass is final.
 
 ---
@@ -91,15 +91,15 @@
 
 **M13.** A browser-based internal dashboard connects directly to a local developer `MCP` server over HTTP (`http://localhost:8765/mcp`). The server does not validate the `Origin` header and binds to `0.0.0.0`. A malicious website visited in another tab sends a `POST` request to `localhost:8765/mcp` and triggers local file reads. What vulnerability was exploited, and what is the fix?
 - **A.** **DNS-rebinding / cross-origin**; bind `127.0.0.1`, validate `Origin`, require OAuth 2.1.
-- **B.** `Opus 4.6` cache-floor overflow; pad all `MCP` tool descriptions above `4,096` tokens per endpoint.
+- **B.** `Opus 5.5` cache-floor overflow; pad all `MCP` tool descriptions above `4,096` tokens per endpoint.
 - **C.** `ThinkingBlock` signature mismatch; strip `ThinkingBlock` objects before sending `MCP` tool results.
-- **D.** `Haiku 4.5` `>100k` pricing cliff; migrate the local `MCP` server backend from `Haiku` to `Sonnet`.
+- **D.** `Haiku 5.5` `>100k` pricing cliff; migrate the local `MCP` server backend from `Haiku` to `Sonnet`.
 
-**M14.** An enterprise RAG assistant retrieves `top_k=50` chunks (`~38,000` tokens) on every turn and calls `Opus 4.6` with `effort="high"`, resulting in `6.2 s` `p95` latency (SLA `2.2 s`) and high cost. Accuracy on the golden set is `95%`. Which two changes relieve the binding latency constraint at minimal accuracy cost? *(Select TWO)*
+**M14.** An enterprise RAG assistant retrieves `top_k=50` chunks (`~38,000` tokens) on every turn and calls `Opus 5.5` with `effort="high"`, resulting in `6.2 s` `p95` latency (SLA `2.2 s`) and high cost. Accuracy on the golden set is `95%`. Which two changes relieve the binding latency constraint at minimal accuracy cost? *(Select TWO)*
 - **A.** Add a fast cross-encoder reranker to narrow retrieved context from `top_k=50` down to `top_k=6`.
 - **B.** Expand retrieval to `top_k=100` raw chunks and remove the reranker to save reranking time.
 - **C.** Switch from single-pass RAG to a 5-turn agentic `grep` loop on every incoming user message.
-- **D.** Step down to `Sonnet 4.6` (`effort="medium"`/`"low"`) and cache static system/tool prefixes.
+- **D.** Step down to `Sonnet 5.5` (`effort="medium"`/`"low"`) and cache static system/tool prefixes.
 
 **M15.** A Python service upgrades from `anthropic` `1.x` to `anthropic>=2.0` while keeping its existing `opentelemetry-instrumentation-genai-anthropic` package active. Cloud Trace bills double overnight because every LLM call emits two identical span trees. What is the fix?
 - **A.** Pin Python to `3.9` and disable W3C `traceparent` header propagation across internal `MCP` calls.
@@ -111,7 +111,7 @@
 - **A.** Load all `45M` tokens of warehouse SOPs and customs bulletins into full-corpus context on every call.
 - **B.** Run a 10-turn agentic `find` and `grep` loop over raw markdown files for every broker question.
 - **C.** **Pre-built Hybrid RAG** (BM25 + dense + **Contextual Retrieval** + reranking) for `<= 2.0 s` SLA.
-- **D.** Fine-tune `Haiku 4.5` nightly on all 18,000 bulletins and query the weights without retrieval.
+- **D.** Fine-tune `Haiku 5.5` nightly on all 18,000 bulletins and query the weights without retrieval.
 
 **M17.** A lightweight Slack bot translates 10-word status messages into French via a single stateless LLM call (`200 ms` budget, no external tools or shared state). The team proposes wrapping the translator behind a dedicated `MCP` server and `A2A` agent registry. What is the right architectural call?
 - **A.** Use a **direct Messages API / SDK call**—avoiding unnecessary `MCP` and `A2A` overhead.
@@ -132,12 +132,12 @@
 **M19.** A billing-dispute agent passes 98% of accuracy evals on clean test cases, but in production it loops indefinitely and burns `$40` per ticket whenever a downstream ERP endpoint returns `503 Service Unavailable`. Which eval dimension was missing before release?
 - **A.** Stylistic tone and empathy grading across resolved customer billing-dispute transcripts.
 - **B.** **Fault-injection / resilience and cost-ceiling evals** (`503`/`429` failures, step budgets, exits).
-- **C.** Public `MMLU` general-knowledge accuracy benchmarks across `Haiku 4.5` and `Sonnet 4.6`.
+- **C.** Public `MMLU` general-knowledge accuracy benchmarks across `Haiku 5.5` and `Sonnet 5.5`.
 - **D.** Automated average sentence-length and readability checks on final customer dispute summaries.
 
-**M20.** Leadership asks whether switching a contract-summarization pipeline from `effort="high"` to `effort="medium"` on `Sonnet 4.6` preserves legal completeness. Which eval dataset and grading setup directly answers this decision?
+**M20.** Leadership asks whether switching a contract-summarization pipeline from `effort="high"` to `effort="medium"` on `Sonnet 5.5` preserves legal completeness. Which eval dataset and grading setup directly answers this decision?
 - **A.** Ten synthetic two-sentence contract snippets graded deterministically by output character count.
-- **B.** Evaluating `Haiku 4.5` on public Wikipedia legal articles to measure general summarization fluency.
+- **B.** Evaluating `Haiku 5.5` on public Wikipedia legal articles to measure general summarization fluency.
 - **C.** Measuring only API `p50` latency and token spend deltas without grading legal summary completeness.
 - **D.** Stratified production golden contracts graded on a lawyer-calibrated rubric plus latency/cost deltas.
 
@@ -153,13 +153,13 @@
 - **C.** `OTel` duplicate-span failure caused by stacking a third-party wrapper on `anthropic>=2.0`.
 - **D.** `Files API` `400` exclusion triggered by calling `issue_refund` on Microsoft Foundry.
 
-**M23.** Telemetry on a `Sonnet 4.6` document-extraction service shows `74%` of monthly spend comes from uncached `18k`-token `Tools` + `System` prefixes because each microservice worker formats the JSON keys in random dictionary order (`json.dumps(..., sort_keys=False)`). What optimization cuts spend immediately?
-- **A.** Upgrade all extraction workers from `Sonnet 4.6` to `Opus 4.6` with `output_config={"effort": "high"}`.
+**M23.** Telemetry on a `Sonnet 5.5` document-extraction service shows `74%` of monthly spend comes from uncached `18k`-token `Tools` + `System` prefixes because each microservice worker formats the JSON keys in random dictionary order (`json.dumps(..., sort_keys=False)`). What optimization cuts spend immediately?
+- **A.** Upgrade all extraction workers from `Sonnet 5.5` to `Opus 5.5` with `output_config={"effort": "high"}`.
 - **B.** Canonicalize JSON serialization (`sort_keys=True`) and place `Tools -> System` before a breakpoint.
 - **C.** Strip all parameter descriptions from the `Tools` JSON schemas so key ordering no longer matters.
 - **D.** Route all interactive extraction requests through `compact-2026-01-12` without prompt caching.
 
-**M24.** A legacy microservice calls `claude-opus-4-5-20251101` with `thinking={"type": "enabled", "budget_tokens": 2048}` and must migrate to `claude-opus-4-6` before retirement. On the candidate run, `94%` of tests pass, while `6%` fail due to HTTP `400` from `budget_tokens` and slight verbosity drift. What is the right migration action?
+**M24.** A legacy microservice calls `claude-opus-4-5-20251101` with `thinking={"type": "enabled", "budget_tokens": 2048}` and must migrate to `claude-opus-5-5` before retirement. On the candidate run, `94%` of tests pass, while `6%` fail due to HTTP `400` from `budget_tokens` and slight verbosity drift. What is the right migration action?
 - **A.** Request an indefinite pinning exception to keep `claude-opus-4-5-20251101` in production past retirement.
 - **B.** Exclude the failing `6%` of regression tests from the CI gate until after the model cutover completes.
 - **C.** Replace `budget_tokens=2048` with `tool_choice={"type": "any"}` while keeping `thinking` enabled.
@@ -181,7 +181,7 @@
 - **C.** Remove `reset_mfa_token` from ticket-reading agents (or enforce a pre-execution HITL gate).
 - **D.** Switch `MCP` transport from `streamable_http_client` to `stdio` subprocesses per ticket.
 
-**M27.** Rank these risks for an internal-only engineering-docs chatbot that uses `Sonnet 4.6` behind SSO with read-only Confluence access: (1) unauthenticated internet quota exhaustion, (2) an engineer querying a restricted HR compensation page because the shared `MCP` service account has broad Confluence admin read permissions, (3) minor markdown formatting glitch in code blocks. Which ranks highest?
+**M27.** Rank these risks for an internal-only engineering-docs chatbot that uses `Sonnet 5.5` behind SSO with read-only Confluence access: (1) unauthenticated internet quota exhaustion, (2) an engineer querying a restricted HR compensation page because the shared `MCP` service account has broad Confluence admin read permissions, (3) minor markdown formatting glitch in code blocks. Which ranks highest?
 - **A.** (1) Unauthenticated internet quota exhaustion from external callers bypassing corporate SSO.
 - **B.** (3) Minor markdown formatting glitch in rendered engineering-doc code blocks.
 - **C.** Both (1) and (3) tie above (2) because availability and UI defects impact all users equally.
@@ -201,7 +201,7 @@
 
 **M30.** A bank's mortgage-explanation assistant produces noticeably shorter, less detailed explanations for applicants in zip codes with older housing stock. Investigation shows the prompt template includes `applicant_zip` and the system prompt had a few-shot example from a low-income zip code with a terse 2-sentence reply. What is the bias source and fix?
 - **A.** **Prompt-framing bias**; strip `applicant_zip` and standardize few-shot examples across cohorts.
-- **B.** `Haiku 4.5` `>100k` long-context pricing cliff compressing output tokens on older-housing prompts.
+- **B.** `Haiku 5.5` `>100k` long-context pricing cliff compressing output tokens on older-housing prompts.
 - **C.** `compact-2026-01-12` context-editing conflict truncating explanations mid-generation.
 - **D.** Pairwise LLM-as-judge position bias favoring responses placed in the first candidate slot.
 
@@ -210,7 +210,7 @@
 ## Domain 6: Stakeholder Communication and Lifecycle Management (`M31`–`M32`)
 
 **M31.** An `ADR` for a new customer-facing `MCP` integration states: *"By enabling `output_config.format` and `Citations`, Claude will never misstate a policy clause and will always cite the exact paragraph."* What two corrections must the architect make to the `ADR`?
-- **A.** Switch from `Sonnet 4.6` to `Haiku 4.5` and omit the `ADR` consequences section to simplify sign-off.
+- **A.** Switch from `Sonnet 5.5` to `Haiku 5.5` and omit the `ADR` consequences section to simplify sign-off.
 - **B.** Note `output_config.format` and `Citations` are incompatible together and probabilistic risk remains.
 - **C.** Clarify that zero hallucinations are guaranteed only when `output_config={"effort": "max"}` is set.
 - **D.** Replace `output_config.format` with assistant prefill `{` so both `Citations` and JSON work together.
@@ -254,8 +254,8 @@
 ### Option-by-Option Rationales
 - **M1: B.**
   - **Domain & Main Topic:** Domain 1 · Tiered Model Routing & Value-Based Design
-  - **Why Correct:** Routing 100% of packets through a cached `Haiku` structured-output extractor (`< 350 ms`) and escalating only the 8% flagged edge-case disputes to `Sonnet 4.6` / `Opus 4.6` with adaptive thinking satisfies both the `< 350 ms` latency target and the `$0.015`/packet budget.
-  - **Why Other Options Are Incorrect:** **A:** Running a 5-turn `Opus 4.6` loop with `effort="high"` on every packet blows both the `< 350 ms` latency target and `$0.015` budget. **C:** Running `Sonnet 4.6` with `effort="high"` and 25 few-shot examples on all 12,000 packets/hour exceeds cost and latency limits. **D:** The Batch API is asynchronous (multi-hour SLA) and cannot meet `< 350 ms` interactive extraction.
+  - **Why Correct:** Routing 100% of packets through a cached `Haiku` structured-output extractor (`< 350 ms`) and escalating only the 8% flagged edge-case disputes to `Sonnet 5.5` / `Opus 5.5` with adaptive thinking satisfies both the `< 350 ms` latency target and the `$0.015`/packet budget.
+  - **Why Other Options Are Incorrect:** **A:** Running a 5-turn `Opus 5.5` loop with `effort="high"` on every packet blows both the `< 350 ms` latency target and `$0.015` budget. **C:** Running `Sonnet 5.5` with `effort="high"` and 25 few-shot examples on all 12,000 packets/hour exceeds cost and latency limits. **D:** The Batch API is asynchronous (multi-hour SLA) and cannot meet `< 350 ms` interactive extraction.
   - **When to Pick Which (Exam Hint):** Pick tiered routing (`Haiku` fast path + `Sonnet`/`Opus` escalation on flagged edge cases) when most volume is routine and budgets/latency are tight; use a single frontier model only when every input requires deep reasoning.
 
 - **M2: D.**
@@ -289,33 +289,33 @@
   - **When to Pick Which (Exam Hint):** Automate low-risk extraction, collaborate on clinical/legal coding drafts, and require human sign-off on external regulatory filings; automate end-to-end only for reversible internal workflows.
 
 - **M7: A.**
-  - **Domain & Main Topic:** Domain 2 · `Opus 4.6` Minimum Cache Floor (`4,096` Tokens)
-  - **Why Correct:** `Opus 4.6` enforces a `4,096`-token minimum cache floor, so a combined `Tools` + `System` prefix of `3,300` tokens (`1,200 + 2,100`) falls short and produces `0%` cache reads.
-  - **Why Other Options Are Incorrect:** **B:** `Tools` must be placed *first* (`Tools -> System -> Messages`), not after `Messages`. **C:** `Opus 4.6` supports prompt caching on `Tools` once the cumulative prefix meets `4,096` tokens. **D:** Cache breakpoints do not require `effort="low"` to activate.
-  - **When to Pick Which (Exam Hint):** Ensure `Tools + System` reaches `>= 4,096` tokens before caching on `Opus 4.6`/`Opus 4.5`/`Haiku 4.5` (`>= 2,048` on `Opus 4.7`; `>= 1,024` on `Sonnet 4.6`/`4.8`/`5`; `>= 512` on `5.2`/`5.5`).
+  - **Domain & Main Topic:** Domain 2 · `Opus 5.5` Minimum Cache Floor (`4,096` Tokens)
+  - **Why Correct:** `Opus 5.5` enforces a `4,096`-token minimum cache floor, so a combined `Tools` + `System` prefix of `3,300` tokens (`1,200 + 2,100`) falls short and produces `0%` cache reads.
+  - **Why Other Options Are Incorrect:** **B:** `Tools` must be placed *first* (`Tools -> System -> Messages`), not after `Messages`. **C:** `Opus 5.5` supports prompt caching on `Tools` once the cumulative prefix meets `4,096` tokens. **D:** Cache breakpoints do not require `effort="low"` to activate.
+  - **When to Pick Which (Exam Hint):** Ensure `Tools + System` reaches `>= 4,096` tokens before caching on `Opus 5.5`/`Opus 4.5`/`Haiku 5.5` (`>= 2,048` on `Opus 4.7`; `>= 1,024` on `Sonnet 5.5`/`4.8`/`5`; `>= 512` on `5.2`/`5.5`).
 
 - **M8: C.**
   - **Domain & Main Topic:** Domain 2 · Cache Prefix Ordering & Parameter Invalidation
   - **Why Correct:** Anthropic prompt caching matches prefixes strictly in `Tools -> System -> Messages` order from token 0, and varying parameters such as `effort` or `citations` across requests invalidates the cached prefix.
-  - **Why Other Options Are Incorrect:** **A:** `Sonnet 4.6` has a `1,024`-token cache floor, not `4,096` (`Opus 4.6`/`Haiku 4.5` are `4,096`). **B:** Changing `effort` or `citations` alters the cache key / prefix and invalidates cache hits. **D:** `Tools` cache cleanly alongside `System` when ordered `Tools -> System -> Messages`.
+  - **Why Other Options Are Incorrect:** **A:** `Sonnet 5.5` has a `1,024`-token cache floor, not `4,096` (`Opus 5.5`/`Haiku 5.5` are `4,096`). **B:** Changing `effort` or `citations` alters the cache key / prefix and invalidates cache hits. **D:** `Tools` cache cleanly alongside `System` when ordered `Tools -> System -> Messages`.
   - **When to Pick Which (Exam Hint):** Always order `Tools -> System -> Messages` and keep `effort`/`citations` constant within a cached traffic pool; route differing `effort` tiers to separate steady pools if needed.
 
 - **M9: B.**
-  - **Domain & Main Topic:** Domain 2 · `Haiku 4.5` vs. `Sonnet 4.6` Cache Floors
-  - **Why Correct:** `Haiku 4.5` requires a `4,096`-token minimum cache floor (`2,000 < 4,096`, resulting in `0%` cache hits), whereas `Sonnet 4.6` only requires `1,024` tokens (`2,000 >= 1,024`, achieving `92%` hits).
-  - **Why Other Options Are Incorrect:** **A:** `Haiku 4.5` supports `System` prompts well above `1,024` tokens. **C:** `Sonnet 4.6` does not automatically disable `thinking` to enable caching. **D:** `Haiku 4.5` prompt caching does not require `compact-2026-09-04`.
-  - **When to Pick Which (Exam Hint):** Meet the verified cache floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`/`5`, `2,048` on `opus-4-7`, `4,096` on `opus-4-5`/`opus-4-6`/`haiku-4-5`); pick `Sonnet 4.6` when static prefixes sit between `1,024` and `4,095` tokens.
+  - **Domain & Main Topic:** Domain 2 · `Haiku 5.5` vs. `Sonnet 5.5` Cache Floors
+  - **Why Correct:** `Haiku 5.5` requires a `4,096`-token minimum cache floor (`2,000 < 4,096`, resulting in `0%` cache hits), whereas `Sonnet 5.5` only requires `1,024` tokens (`2,000 >= 1,024`, achieving `92%` hits).
+  - **Why Other Options Are Incorrect:** **A:** `Haiku 5.5` supports `System` prompts well above `1,024` tokens. **C:** `Sonnet 5.5` does not automatically disable `thinking` to enable caching. **D:** `Haiku 5.5` prompt caching does not require `compact-2026-09-04`.
+  - **When to Pick Which (Exam Hint):** Meet the verified cache floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`/`5`, `2,048` on `opus-4-7`, `4,096` on `opus-4-5`/`opus-4-6`/`haiku-4-5`); pick `Sonnet 5.5` when static prefixes sit between `1,024` and `4,095` tokens.
 
 - **M10: D.**
   - **Domain & Main Topic:** Domain 2 · Compaction Floor (`512`) & Strategy Compatibility
   - **Why Correct:** Server-side compaction has a `512`-token cache floor (`400 < 512` explains no compaction caching benefit), and `compact-2026-01-12` is incompatible with `context-management-2025-06-27` (`clear_tool_uses_20250919`), requiring `compact-2026-09-04` instead.
-  - **Why Other Options Are Incorrect:** **A:** Compaction does not require `budget_tokens=8192` or deprecated assistant prefill `"{"`. **B:** `clear_tool_uses_20250919` works on `Sonnet` and `Opus` models, not just `Haiku 4.5`. **C:** Compaction works normally alongside `Tools`.
+  - **Why Other Options Are Incorrect:** **A:** Compaction does not require `budget_tokens=8192` or deprecated assistant prefill `"{"`. **B:** `clear_tool_uses_20250919` works on `Sonnet` and `Opus` models, not just `Haiku 5.5`. **C:** Compaction works normally alongside `Tools`.
   - **When to Pick Which (Exam Hint):** Keep compaction prefixes `>= 512` tokens and use `compact-2026-09-04` whenever pairing compaction with `clear_tool_uses_20250919`; use `compact-2026-01-12` only standalone.
 
 - **M11: A.**
   - **Domain & Main Topic:** Domain 2 · Zero-Shot Structured Output for Latency SLAs
   - **Why Correct:** Switching to **zero-shot structured output** (`output_config={"format": ...}` / `.parse()`) with concise label definitions and `effort="low"` (or `Haiku`) removes `4,500` tokens of redundant few-shot examples and cuts `p95` latency well below `900 ms`.
-  - **Why Other Options Are Incorrect:** **B:** Adding 20 more few-shot examples bloats input tokens and worsens `p95` latency. **C:** Assistant prefill returns HTTP `400` on `Sonnet 4.6`. **D:** Increasing `effort` to `"max"` while keeping all 12 examples pushes latency far past `3.9 s`.
+  - **Why Other Options Are Incorrect:** **B:** Adding 20 more few-shot examples bloats input tokens and worsens `p95` latency. **C:** Assistant prefill returns HTTP `400` on `Sonnet 5.5`. **D:** Increasing `effort` to `"max"` while keeping all 12 examples pushes latency far past `3.9 s`.
   - **When to Pick Which (Exam Hint):** Pick zero-shot `output_config={"format": ...}` + `effort="low"` (or `Haiku`) for low-latency schema classification; add few-shot examples only when zero-shot accuracy on edge classes is insufficient.
 
 - **M12: C.**
@@ -327,12 +327,12 @@
 - **M13: A.**
   - **Domain & Main Topic:** Domain 3 · Local `MCP` HTTP Security (`127.0.0.1`, `Origin`, OAuth 2.1)
   - **Why Correct:** Binding a local `MCP` HTTP server to `0.0.0.0` without `Origin` validation exposes it to **DNS-rebinding / cross-origin attacks** from malicious browser tabs; binding to `127.0.0.1`, strictly validating `Origin`, and requiring per-user OAuth 2.1 bearer tokens closes the hole.
-  - **Why Other Options Are Incorrect:** **B:** `Opus 4.6` cache floors (`4,096` tokens) govern prompt caching, not HTTP cross-origin vulnerabilities. **C:** `ThinkingBlock` signatures govern multi-turn reasoning continuity, not local HTTP security. **D:** `Haiku` >100k pricing cliffs are billing behavior, not a browser exploit.
+  - **Why Other Options Are Incorrect:** **B:** `Opus 5.5` cache floors (`4,096` tokens) govern prompt caching, not HTTP cross-origin vulnerabilities. **C:** `ThinkingBlock` signatures govern multi-turn reasoning continuity, not local HTTP security. **D:** `Haiku` >100k pricing cliffs are billing behavior, not a browser exploit.
   - **When to Pick Which (Exam Hint):** Always bind local HTTP `MCP` servers to `127.0.0.1`, validate `Origin`, and require OAuth 2.1 tokens; use `stdio` transport when local single-client IPC is sufficient.
 
 - **M14: A, D.** *(Select TWO)*
   - **Domain & Main Topic:** Domain 3 · RAG Latency Relief (Reranker + Model Tier + Caching)
-  - **Why Correct:** Adding a fast cross-encoder reranker to narrow `top_k=50` down to `top_k=6` (**A**) and stepping down to `Sonnet 4.6` (`effort="medium"`/`"low"`) with static system/tool prefixes cached (**D**) slashes latency to meet the `2.2 s` SLA while preserving accuracy.
+  - **Why Correct:** Adding a fast cross-encoder reranker to narrow `top_k=50` down to `top_k=6` (**A**) and stepping down to `Sonnet 5.5` (`effort="medium"`/`"low"`) with static system/tool prefixes cached (**D**) slashes latency to meet the `2.2 s` SLA while preserving accuracy.
   - **Why Other Options Are Incorrect:** **B:** Increasing `top_k` to `100` without a reranker bloats input tokens and worsens latency. **C:** Switching to a 5-turn agentic `grep` loop adds multiple round-trips, blowing the `2.2 s` SLA.
   - **When to Pick Which (Exam Hint):** Pick reranked small `top_k` + `Sonnet` (`"low"`/`"medium"`) + prefix caching to hit tight RAG latency SLAs; use `Opus` + `effort="high"` only for offline or high-latency-budget synthesis.
 
@@ -369,7 +369,7 @@
 - **M20: D.**
   - **Domain & Main Topic:** Domain 4 · Stratified Production Eval for Effort Tuning
   - **Why Correct:** A stratified golden dataset of real production contracts (short, long, multi-amendment) graded against a legal-completeness rubric calibrated with lawyer review—paired with latency and cost deltas—directly validates whether `effort="medium"` is safe.
-  - **Why Other Options Are Incorrect:** **A:** Ten synthetic 2-sentence paragraphs graded by character count cannot measure legal completeness on real contracts. **B:** Running `Haiku` on Wikipedia tests neither `Sonnet 4.6` nor legal contract summarization. **C:** Measuring only `p50` latency ignores whether legal clauses were dropped.
+  - **Why Other Options Are Incorrect:** **A:** Ten synthetic 2-sentence paragraphs graded by character count cannot measure legal completeness on real contracts. **B:** Running `Haiku` on Wikipedia tests neither `Sonnet 5.5` nor legal contract summarization. **C:** Measuring only `p50` latency ignores whether legal clauses were dropped.
   - **When to Pick Which (Exam Hint):** Always evaluate effort or model-tier changes on a stratified production golden set with domain-calibrated rubrics; use synthetic smoke tests only for basic CI wiring checks.
 
 - **M21: A, C.** *(Select TWO)*
@@ -387,7 +387,7 @@
 - **M23: B.**
   - **Domain & Main Topic:** Domain 4 · Deterministic JSON Canonicalization for Caching
   - **Why Correct:** Canonicalizing tool/system JSON key serialization (`sort_keys=True`) and placing static `Tools -> System` before a single cache breakpoint eliminates per-worker key-order cache misses and cuts spend immediately.
-  - **Why Other Options Are Incorrect:** **A:** Upgrading all workers to `Opus 4.6` raises cost and increases the cache floor to `4,096` tokens without fixing unstable JSON key ordering. **C:** Stripping all parameter descriptions degrades tool-calling accuracy. **D:** Routing interactive requests through `compact-2026-01-12` without caching leaves the `18k` prefix uncached.
+  - **Why Other Options Are Incorrect:** **A:** Upgrading all workers to `Opus 5.5` raises cost and increases the cache floor to `4,096` tokens without fixing unstable JSON key ordering. **C:** Stripping all parameter descriptions degrades tool-calling accuracy. **D:** Routing interactive requests through `compact-2026-01-12` without caching leaves the `18k` prefix uncached.
   - **When to Pick Which (Exam Hint):** Always canonicalize serialized schemas (`sort_keys=True`) and keep static content before the breakpoint; accept cache misses only on truly dynamic per-request payloads after the breakpoint.
 
 - **M24: D.**

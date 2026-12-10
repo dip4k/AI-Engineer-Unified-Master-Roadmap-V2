@@ -86,8 +86,10 @@ flowchart TD
 
 ## 5. Recommended Study Sequence
 
-1. **Baseline & Blueprint:** Read [Exam-Blueprint.md](./Exam-Blueprint.md) and review [Coverage-Matrix.md](./Coverage-Matrix.md) to spot any core curriculum modules (`M00`–`M14`) you should revisit first.
-2. **Domain Mastery:** Work through Domain Guides `D1`–`D7` in weight order (`D3` 21%, `D1` 18%, `D4` 17%, `D5` 16%, `D2` 13%, `D7` 8%, `D6` 7%).
+Choose your timeline in [LEARNING-ACTION-PLAN.md](./LEARNING-ACTION-PLAN.md#3-choose-your-study-track-by-timeline) (**2-Day Rapid Sprint**, **7-Day Focused Prep**, or **14-Day Full Mastery**), or follow the standard 5-step progression below:
+
+1. **Baseline & Blueprint:** Read [Exam-Blueprint.md](./Exam-Blueprint.md), [Pre-Dec-7-to-Dec-7-Delta.md](./Pre-Dec-7-to-Dec-7-Delta.md), and [Coverage-Matrix.md](./Coverage-Matrix.md) to spot any core curriculum modules (`M00`–`M14`) you should revisit first.
+2. **Domain Mastery:** Work through Domain Guides `D1`–`D7` in weight order (`D3` 21%, `D1` 18%, `D4` 17%, `D5` 16%, `D2` 13%, `D7` 8%, `D6` 7%) alongside the two Cross-Domain Deep-Dives in `Architecture-Scenarios/`.
 3. **Applied Architecture & Diagnosis:** Solve [Scenarios.md](./Architecture-Scenarios/Scenarios.md) and [Diagnostics.md](./Decision-Tradeoffs/Diagnostics.md), and run `python -m unittest discover -s tests -t . -v` to experiment with [cert_diagnostics.py](./cert_diagnostics.py).
-4. **Timed Practice & Repair:** Complete [Questions.md](./Question-Bank/Questions.md), log every miss in [Error-Notebook.md](./Error-Notebook.md), and sit [Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) through [Mock-Exam-6.md](./Mock-Exams/Mock-Exam-6.md) under a strict 60-minute pace per set (matching the 120-minute 70-item exam rate).
-5. **Final Review:** Run through [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md) and [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) the day before your exam.
+4. **Timed Practice & Repair:** Complete [Questions.md](./Question-Bank/Questions.md), log every miss in [Error-Notebook.md](./Error-Notebook.md), sit [Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) through [Mock-Exam-6.md](./Mock-Exams/Mock-Exam-6.md) at a 60-minute pace (`35` items each), and finish with the 120-minute [Mock-Exam-7-Full-Length.md](./Mock-Exams/Mock-Exam-7-Full-Length.md) (`70` items).
+5. **Final Review:** Run through [CCAR-P-Complete-Exam-Refresher.md](./Refreshers/CCAR-P-Complete-Exam-Refresher.md), [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md), and [Exam-Distractors-and-Lookalikes.md](./Cheat-Sheets/Exam-Distractors-and-Lookalikes.md) the day before your exam.

@@ -39,7 +39,17 @@ flowchart TD
 
 ---
 
-## 3. Exact 10-Hour / 14-Day Study Plan
+## 3. Choose Your Study Track by Timeline
+
+| Study Track | Best For | Exact Sequence |
+|---|---|---|
+| **2-Day Rapid Sprint (`~4 hours`)** | Experienced Claude builders taking the exam within 48 hours | Read [Pre-Dec-7-to-Dec-7-Delta.md](./Pre-Dec-7-to-Dec-7-Delta.md) → [Exam-Distractors-and-Lookalikes.md](./Cheat-Sheets/Exam-Distractors-and-Lookalikes.md) → [CCAR-P-Complete-Exam-Refresher.md](./Refreshers/CCAR-P-Complete-Exam-Refresher.md) → sit [Mock-Exam-7-Full-Length.md](./Mock-Exams/Mock-Exam-7-Full-Length.md) (`70` items, `120` min) → log misses in [Error-Notebook.md](./Error-Notebook.md) → [Pre-Exam-Refresher.md](./Refreshers/Pre-Exam-Refresher.md). |
+| **7-Day Focused Prep (`~10 hours`)** | Architects with prior API/agent experience who need `v1.1` precision | Complete Days 1–4 across `D3`, `D1`, `D4`, `D5` guides + both Cross-Domain Deep-Dives (`Architecture-Scenarios/`), Day 5 on `D2`, `D7`, `D6` + `Diagnostics.md`, Day 6 on `Mock-Exam-1`–`3` + `Mock-Exam-7`, and Day 7 on `Error-Notebook.md` + `Pre-Exam-Refresher.md`. |
+| **14-Day Full Mastery (`~16 hours`)** | Complete end-to-end preparation across all 39 skills and Python labs | Follow the full 5-phase plan below: all 7 Domain Guides (`D1`–`D7`), all 21 Scenarios, all 7 `.ipynb` Notebooks, the Capstone, `Questions.md`, all 7 Mock Exams (`Mock 1`–`7`), and final refreshers. |
+
+---
+
+## 4. Exact 10-Hour / 14-Day Study Plan
 
 ### Phase 1: Orientation (`45 minutes`)
 1. Read [Exam-Blueprint.md](./Exam-Blueprint.md) and [Pre-Dec-7-to-Dec-7-Delta.md](./Pre-Dec-7-to-Dec-7-Delta.md) to lock in the `70`-item `v1.1` weights (`18/13/21/17/16/7/8`).

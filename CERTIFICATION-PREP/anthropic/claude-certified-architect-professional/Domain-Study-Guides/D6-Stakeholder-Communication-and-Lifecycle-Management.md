@@ -33,6 +33,8 @@ Before studying Domain 6, you should already understand:
 
 ## 3. Core Mental Model
 
+**In plain terms:** A good architect never promises `100%` perfection from a system that works on probabilities. Instead, you tell stakeholders clearly what the system can and cannot guarantee, write down what you traded away and why, and hand the operations team a clear playbook before launch.
+
 An enterprise architect's job is **intellectual honesty under competing constraints**. Stakeholders naturally ask for everything at once—perfect accuracy, instant responses, strict regional residency, zero operational overhead, and day-one access to every new Claude feature. In practice, physical latency, probabilistic Large Language Model (`LLM`) behavior, and cloud-boundary isolation create hard boundaries that no prompt can wish away.
 
 Your mental model for Domain 6 follows a three-stage lifecycle chain:
@@ -144,6 +146,21 @@ Use this side-by-side redline pattern when reviewing draft statements of work or
 | **Cache-Hit, `429`, & `529` Runbooks** | A dynamic prefix change drops prompt-cache hit rates and doubles overnight spend, or `529` mid-stream `SSE` drops leave `SRE` without `request-id` capture procedures or backoff playbooks. | Numeric alert thresholds for cache-hit drops, `429` vs. `enforced_spend_limit_reached` triage steps, and `529` `SSE` recovery runbooks. |
 | **`MCP` Owner & `OAuth` Rotation Schedule** | Expiring `OAuth` tokens or an unresponsive upstream `MCP` billing/CRM server breaks tool execution across all agents while `SRE` pages the wrong team at `2:00 AM`. | Named `MCP` server owners, health-check endpoints, on-call escalation contacts, and automated `OAuth` credential rotation calendars. |
 | **`CI` Golden-Set Regression Gate** | A routine system-prompt tweak or model patch ships to production unverified, causing silent accuracy regressions or unauthorized tool-call failures that are only discovered by users. | Automated golden-set evaluation suite wired into Continuous Integration (`CI`) as a blocking release gate before any prompt or model change. |
+
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    H["Handoff Package\n(Model IDs + Quotas)"] --> R["Runbooks & Alerts\n(429, 529, Cache Drop)"]
+    R --> D["Dependency Owners\n(MCP + OAuth Rotation)"]
+    D --> G["CI Golden-Set Gate\n(Blocks Drift on Upgrade)"]
+    G --> Ops["24/7 SRE Readiness\n(Zero Tribal Knowledge)"]
+```
 
 ---
 

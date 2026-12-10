@@ -38,6 +38,8 @@ Before studying Domain 5, you should already understand:
 
 ## 3. Core Mental Model
 
+**In plain terms:** Never rely on a polite instruction in a prompt to enforce security, because outside documents and user messages share the same reading stream. Real safety comes from your own code—scrubbing private details before sending them, checking every tool request before it runs, and pausing for a human whenever an action cannot be undone.
+
 Think of governance and safety as **defense in depth around deterministic boundaries**, never as a single prompt instruction. A language model is a probabilistic text generator: it cannot enforce security policy on its own because untrusted inputs share the same token stream as system instructions.
 
 Therefore, an architect separates the system into two zones:

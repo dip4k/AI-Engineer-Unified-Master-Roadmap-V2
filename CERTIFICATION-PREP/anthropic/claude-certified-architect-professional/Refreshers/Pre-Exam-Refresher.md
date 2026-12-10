@@ -1,77 +1,77 @@
 # CCAR-P Pre-Exam Rapid Refresher (15–30 Minutes)
 
-Read this sheet the night before or morning of your `CCAR-P` exam. It compresses the highest-weight decisions across all 7 domains (`v1.1 · Effective December 7, 2026`).
+Read this page the night before or morning of your `CCAR-P` exam. It pulls together the highest-weight decisions across all 7 domains (`v1.1 · Effective December 7, 2026`) in plain, direct English so you can walk into the exam calm and decisive.
 
 ---
 
 ## 1. The 60-Second Architect Mindset
 
-Every `CCAR-P` scenario question has **one binding constraint** and **two or three plausible-sounding distractors** that either:
-- Pretend you can satisfy conflicting constraints with zero trade-offs (always reject "no trade-off required" options),
-- Solve an infrastructure/code problem (retries, auth, PII, irreversible gates) with a **system prompt instruction** instead of a deterministic control, or
-- Apply a heavy-handed fix (gating every tool call, upgrading to Opus, monolithic context loading) that breaks the latency or cost SLA.
+Almost every `CCAR-P` scenario has **one hard rule that cannot be broken** and **two or three tempting wrong choices** that fail in one of three predictable ways:
+- **No-Trade-Off Fantasy:** They pretend you can get strict cloud residency, day-one beta features, and zero-ops hosting all at the same time.
+- **Prompt-Only Fix:** They try to solve a code or security problem (such as duplicate payments, authentication, or irreversible actions) by writing a polite rule in the system prompt instead of enforcing it in application code.
+- **Heavy-Handed Overkill:** They put human approval on read-only lookups, send simple routing to Opus, or load dozens of tools into every turn, blowing your latency or cost budget.
 
 ---
 
 ## 2. Domain-by-Domain Rapid Flashcards
 
-| Domain (Weight) | Question Prompt | Instant Architect Answer |
+| Domain (Weight) | Scenario Question | Plain-English Architect Answer |
 |---|---|---|
-| **D1 (18%)** | Cloud-boundary residency vs. day-one features & Managed Agents? | Cloud residency is the binding constraint, so choose **Amazon Bedrock, Google Vertex AI, or Microsoft Foundry**, and accept marketplace feature lag alongside a self-hosted `Agent SDK` or custom loop. |
-| **D1 (18%)** | Microsoft Foundry returns `400` on which features? | Microsoft Foundry returns `400` on `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API`, and it does not support `Claude Managed Agents`. |
-| **D2 (13%)** | Prompt cache hit rate is `0%` despite `cache_control`? | Dynamic tokens appeared *before* static tokens, or the prefix is below the model floor (`512`, `1,024`, `2,048`, or `4,096` tokens). |
-| **D2 (13%)** | `4.7+`/`5.x` returns `400` on `budget_tokens` or prefill? | Use `thinking={"type": "adaptive"}` with `output_config={"effort": ...}` for reasoning, and use `output_config={"format": ...}` for structured outputs. |
-| **D3 (21%)** | Client retries after timeout cause duplicate payments? | Attach deterministic **idempotency keys** on the side-effecting tool endpoint. |
-| **D3 (21%)** | `4M` docs, `< 2 s` SLA, daily updates? | Use **Pre-Built Hybrid RAG with Contextual Retrieval** and an explicit abstention fallback. |
-| **D3 (21%)** | `65` tools bloating every turn's input tokens? | Apply **Progressive Discovery** and least-privilege tool scoping per subagent. |
-| **D4 (17%)** | Pairwise LLM-as-judge disagrees with human SMEs? | Randomize A/B order for position bias, use length-neutral rubrics for verbosity bias, and pin and calibrate the judge for drift and self-preference. |
-| **D4 (17%)** | Comparing Config A vs. Config B reliably within budget? | Run paired multi-trial evaluations (`pass@k` or variance-aware trials per case) rather than a single trial per case. |
-| **D5 (16%)** | 6-step workflow with 1 irreversible billing step is too slow? | Place a pre-execution `HITL` gate **only** on the billing step, enforce a deterministic code constraint on the email step, and record an audit log for the reversible edit. |
-| **D5 (16%)** | Indirect prompt injection from RAG docs / MCP responses? | Delimit untrusted data, enforce least-privilege tools, validate parameters deterministically, and sanitize outputs. |
-| **D6 (7%)** | Draft SLA promises "100% accuracy at 300 ms" or ADR hides risk? | Flag the unsupportable commitment and revise the `ADR` to state binding constraints, trade-offs, and residual risk explicitly. |
-| **D7 (8%)** | Rolling out Claude Code org-wide + unattended CI? | Distribute workflows via **versioned plugins in a private marketplace**, lock security via **managed settings**, run CI with **`dontAsk`** (never `bypassPermissions`), and require human `PR` ownership. |
+| **D1 (`18%`)** | Data must stay in AWS/GCP/Azure, but the team wants day-one features and Managed Agents. | Cloud residency wins. Deploy on **Amazon Bedrock, Google Vertex AI, or Microsoft Foundry**, accept marketplace feature lag, and run your own `Agent SDK` loop. |
+| **D1 (`18%`)** | Which features fail with HTTP `400` on Microsoft Foundry? | Microsoft Foundry blocks `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API` with `400`, and does not support `Claude Managed Agents`. |
+| **D2 (`13%`)** | Prompt caching is enabled, yet the cache hit rate is `0%`. | Dynamic user data appeared *before* unchanging instructions, or your static prefix is shorter than the model's minimum (`512`, `1,024`, `2,048`, or `4,096` tokens). |
+| **D2 (`13%`)** | Claude `4.7+` or `5.x` returns `400` on `budget_tokens` or `"{"` prefill. | Switch to `thinking={"type": "adaptive"}` with `output_config={"effort": ...}`, and use `output_config={"format": ...}` for guaranteed JSON. |
+| **D3 (`21%`)** | Network retries after a timeout cause duplicate vendor payments. | Attach a unique **idempotency key** to every payment call on the tool server so retries never double-charge. |
+| **D3 (`21%`)** | You have 4 million docs, daily updates, and a `< 2 s` speed target. | Use **Pre-Built Hybrid `RAG`** (keyword + vector search, reranking, and Contextual Retrieval) with a clear "not found" fallback. |
+| **D3 (`21%`)** | Loading `65` tools into every prompt bloats input tokens and hurts accuracy. | Use **Progressive Discovery** (start with a short tool index and load full schemas only when needed) and limit each subagent to `4–5` focused tools. |
+| **D4 (`17%`)** | Your automated LLM judge disagrees with human reviewers. | Randomize A/B answer order (fixes position bias), score with length-neutral rubrics (fixes verbosity bias), and pin/calibrate the judge against human gold labels. |
+| **D4 (`17%`)** | You need to compare Config A vs. Config B reliably on a fixed budget. | Run **multiple paired trials per test case** rather than a single run, so random model variation does not masquerade as a real improvement. |
+| **D5 (`16%`)** | A 6-step workflow is too slow because humans approve every step, including 1 billing charge. | Put human approval **only** in front of the irreversible billing charge, lock down email recipients in code, and log reversible edits for rollback. |
+| **D5 (`16%`)** | Untrusted text in `RAG` docs or `MCP` responses tries to hijack the agent. | Wrap untrusted text in XML tags, separate read tools from write tools, validate tool arguments in code, and strip unsafe external links before rendering. |
+| **D6 (`7%`)** | A draft `SLA` promises `"100% accuracy at 300 ms"`, or an `ADR` claims prompts stop all attacks. | Push back on impossible promises, replace them with measurable golden-set targets, and document the real trade-offs and remaining risks honestly in the `ADR`. |
+| **D7 (`8%`)** | How do you roll out Claude Code across teams and run it safely in `CI`? | Share workflows as **versioned plugins** via a private marketplace, enforce org security with **managed settings**, run `CI` with **`dontAsk`** (never `bypassPermissions`), and require human `PR` ownership. |
 
 ---
 
 ## 3. Exam-Day Pacing Plan (`70` Items / `120` Minutes)
 
-- **Target pace:** `1.6` minutes per item (`~22` items every `35` minutes), leaving `~10` minutes at the end to review flagged items.
-- **Unscored items:** `10` of `70` items are unscored and unmarked—treat every item equally and never leave any question blank.
-- **Multi-select check:** Each item states how many responses to select; verify your selection count before clicking Next.
+- **Target pace:** Spend about **`1.6` minutes per question** (`~22` questions every `35` minutes), leaving `~10` minutes at the end to check flagged items.
+- **Unscored questions:** `10` of the `70` items are unscored pretest questions mixed invisibly—treat every question equally and never leave any blank.
+- **Multi-select check:** Every item tells you how many answers to pick; double-check your count before moving on.
 
-### Domain-Weight Pacing & Triage Cues
+### Where Your Points Come From
 
-The top four domains (**D3**, **D1**, **D4**, **D5**) account for **`72%`** of your scored exam. Use the table below to avoid over-investing time on low-weight edge cases while protecting accuracy on high-weight architecture and integration items:
+The top four domains (**D3**, **D1**, **D4**, **D5**) make up **`72%`** of your scored exam. Use this table to keep your time aligned with the points:
 
-| Priority | Domain | Exam Weight | Approx. Scored Items (of 60) | Pacing & Triage Cue |
+| Priority | Domain | Weight | Approx. Scored Items (of 60) | What to Watch For |
 |---|---|---|---|---|
-| **1** | **D3: Integration** | **`21%`** | `12–13` | Largest domain—read tool, auth (`RFC 8707`), retrieval, and retry/idempotency constraints carefully before eliminating options. |
-| **2** | **D1: Solution Design & Architecture** | **`18%`** | `11` | Identify the single binding constraint (residency vs. features, orchestrator vs. subagent) and reject "zero trade-off" distractors. |
-| **3** | **D4: Evaluation, Testing & Optimization** | **`17%`** | `10` | Distinguish retrieval failure from generation failure in traces, and spot judge bias or single-trial variance traps. |
-| **4** | **D5: Governance, Safety & Risk** | **`16%`** | `9–10` | Match controls to reversibility and exposure; reject prompt-only security fixes. |
-| **5** | **D2: Claude Models, Prompting & Context** | **`13%`** | `8` | Check cache prefix order and model-tier floors (`512`/`1,024`/`2,048`/`4,096`), adaptive thinking `effort`, and structured outputs. |
-| **6** | **D7: Developer Productivity & Enablement** | **`8%`** | `5` | Default to versioned plugins + managed settings + `dontAsk` (never `bypassPermissions`) + human `PR` ownership. |
-| **7** | **D6: Stakeholder Communication & Lifecycle** | **`7%`** | `4` | Flag unsupportable `SLA` guarantees and require honest residual-risk documentation in `ADR`s; do not burn `>2.5` minutes on a single item. |
+| **1** | **D3: Integration** | **`21%`** | `12–13` | Check tool scoping, `OAuth 2.1` audience binding, search speed limits, and idempotency keys carefully. |
+| **2** | **D1: Solution Design & Architecture** | **`18%`** | `11` | Find the one hard constraint (cloud residency vs. features, simple workflow vs. agent) and reject "zero trade-off" answers. |
+| **3** | **D4: Evaluation, Testing & Optimization** | **`17%`** | `10` | Separate search failures from model errors in traces, and spot single-trial or judge-bias traps. |
+| **4** | **D5: Governance, Safety & Risk** | **`16%`** | `9–10` | Match controls to whether an action can be undone, and reject prompt-only security fixes. |
+| **5** | **D2: Claude Models, Prompting & Context** | **`13%`** | `8` | Check cache order (`Tools`, `System`, `Messages`), model prefix minimums, adaptive thinking, and structured JSON. |
+| **6** | **D7: Developer Productivity & Enablement** | **`8%`** | `5` | Default to versioned plugins, managed settings, `dontAsk` in `CI`, and human `PR` review. |
+| **7** | **D6: Stakeholder Communication & Lifecycle** | **`7%`** | `4` | Reject impossible `SLA`s and require honest remaining-risk notes in `ADR`s; do not spend more than `2.5` minutes on one item. |
 
 ---
 
 ## 4. Five Pre-Exam Teach-Back Prompts
 
-Before sitting the exam, explain each prompt out loud in 60 seconds without looking at your notes, then verify against the self-check cues below:
+Before sitting the exam, explain each idea out loud in plain English for 60 seconds, then check your answer below:
 
-1. **Residency vs. Zero-Data Retention (`D1`):** Explain why enabling Zero-Data Retention (`ZDR`) on the first-party Anthropic API does *not* satisfy a cloud-boundary data-residency mandate, and what runtime/feature trade-offs you accept when moving to Amazon Bedrock, Google Vertex AI, or Microsoft Foundry.
-2. **Prompt Cache Floors & Prefix Ordering (`D2`):** Explain why placing dynamic user metadata above static system instructions drops cache hit rates to `0%`, and state the minimum cacheable prefix floors across `5.2`/`5.5`, `sonnet-4-6`/`4-8`, `opus-4-7`, and `haiku-4-5`/`opus-4-5`.
-3. **Idempotency & Progressive Discovery (`D3`):** Explain why increasing client timeouts or adding system-prompt warnings fails to stop duplicate charges on `429`/timeout retries, and contrast Progressive Discovery against monolithic tool loading.
-4. **Calibrated Judges & Reversibility-Based HITL (`D4` & `D5`):** Explain how position bias, verbosity bias, judge drift, and self-preference distort pairwise evaluations, and why Human-in-the-Loop (`HITL`) gates belong strictly on irreversible/high-stakes actions rather than every tool call or model confidence scores.
-5. **Unsupportable SLAs & Org-Wide Claude Code Rollout (`D6` & `D7`):** Explain how to push back on an unsupportable `99.99%` accuracy `SLA` in an `ADR`, and why org-wide Claude Code standardization requires versioned plugins, managed settings, and `dontAsk` instead of copy-pasted `.claude/` folders and `bypassPermissions`.
+1. **Residency vs. Zero-Data Retention (`D1`):** Why does Zero-Data Retention (`ZDR`) on the Anthropic API *not* satisfy a rule that data must stay inside AWS, Google Cloud, or Azure?
+2. **Prompt Caching (`D2`):** Why does putting a user ID at the top of the prompt drop your cache hit rate to `0%`, and why do short prompts silently miss caching on older models?
+3. **Idempotency & Progressive Discovery (`D3`):** Why do longer HTTP timeouts fail to stop double payments, and why is loading `60` tools upfront worse than loading a short index first?
+4. **Fair Judges & Reversibility (`D4` & `D5`):** How do you keep an automated judge fair compared to human reviewers, and why should human approval sit *only* in front of actions that cannot be undone?
+5. **Honest `ADR`s & Team Rollout (`D6` & `D7`):** How do you push back on a `"100% accuracy"` `SLA`, and why should teams distribute Claude Code workflows as plugins with `dontAsk` in `CI`?
 
 <details>
-<summary>Self-Check Cues (Verify After Speaking Out Loud)</summary>
+<summary>Quick Self-Check Answers (Open After Speaking Out Loud)</summary>
 
-- **Prompt 1:** `ZDR` governs retention duration (`0`), not processing geography/cloud boundary. `Google Vertex AI` and `Microsoft Foundry` have no `Claude Managed Agents` (self-host `Agent SDK` / loop; Bedrock offers Managed Agents in public preview only), and `Foundry` returns HTTP `400` on `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API`.
-- **Prompt 2:** Prefix matching starts at token `0`, so any early dynamic token invalidates the entire tail. Minimum cacheable prefix floors are `512` tokens for `5.2`/`5.5` models, `1,024` tokens for `sonnet-4-6`/`4-8`, `2,048` tokens for `opus-4-7`, and `4,096` tokens for `haiku-4-5`/`opus-4-5`.
-- **Prompt 3:** Retries replay side effects executed before the client saw a response, so only deterministic **idempotency keys** on the endpoint prevent duplicates. Progressive Discovery loads a compact index first and fetches full schemas or Skills on demand, cutting input tokens and `TTFT`.
-- **Prompt 4:** Fix judges by randomizing `A`/`B` order, using length-neutral rubrics, pinning models, and calibrating Cohen's kappa against human `SME`s alongside deterministic assertions for compliance. Gate `HITL` strictly by reversibility: read-only actions need no gate, reversible actions need an audit log, and irreversible or high-stakes actions require a pre-execution `HITL` gate.
-- **Prompt 5:** Replace unsupportable `SLA`s with measurable engineering targets (retrieval recall, abstention rate, tiered latency) and document residual risk in the `ADR`. Distribute workflows via **versioned plugins**, lock permissions via **managed settings**, use **`dontAsk`** in unattended `CI`, and enforce human `PR` code ownership.
+- **1 (`D1`):** `ZDR` only stops Anthropic from saving data after the call—it does not keep computing inside your cloud account. Moving to `Vertex AI` or `Foundry` gives cloud residency, but you lose `Claude Managed Agents` (Bedrock has public preview only) and Foundry blocks `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API` with HTTP `400`.
+- **2 (`D2`):** Caching matches strictly from Token `0`, so any changing text at the top breaks every block after it. Also, prefixes shorter than the model's floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`, `2,048` on `opus-4-7`, `4,096` on `haiku-4-5`/`opus-4-5`) are silently ignored.
+- **3 (`D3`):** When a payment succeeds on the server right before a network timeout, a retry replays it unless the tool server checks a unique **idempotency key**. Progressive Discovery loads a compact index first and fetches full tool schemas on demand, saving tokens and improving tool choice.
+- **4 (`D4` & `D5`):** Randomize A/B order, use length-neutral rubrics, and calibrate against human gold labels. Put human approval only on irreversible, high-stakes actions; let read-only lookups run freely and log reversible edits.
+- **5 (`D6` & `D7`):** Replace `"100% accuracy"` with measurable golden-set targets (`>= 98%` groundedness) and document remaining risks honestly in the `ADR`. Distribute workflows via versioned plugins, enforce safety with managed settings, run `CI` with `dontAsk`, and keep human `PR` ownership.
 
 </details>

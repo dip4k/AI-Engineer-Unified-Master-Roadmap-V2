@@ -96,7 +96,7 @@ elif response.stop_reason == "end_turn":
     reply_text = "".join(block.text for block in response.content if block.type == "text")
 
 # Streaming SSE: only message_stop is terminal; read stop_reason from message_delta
-async with async_client.messages.stream(model="claude-sonnet-5-5", max_tokens=2048, messages=messages) as stream:
+async with async_client.messages.stream(model="claude-haiku-5-5", max_tokens=2048, messages=messages) as stream:
     async for event in stream:
         if event.type == "message_delta":
             stop_reason = event.delta.stop_reason
@@ -148,7 +148,7 @@ schema = {
 }
 # Enforce strict JSON schema + adaptive thinking (omit temperature/budget_tokens on 5.x)
 response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=2048,
     thinking={"type": "adaptive"},
     output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},

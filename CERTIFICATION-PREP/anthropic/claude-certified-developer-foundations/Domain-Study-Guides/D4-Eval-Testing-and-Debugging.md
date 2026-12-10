@@ -17,32 +17,9 @@ With the exam blueprint mapped out, let us check the foundational skills you nee
 
 ---
 
-## 2. Prerequisites & Architect-to-Developer Transfer
+## 2. Prerequisites & Exam Focus
 
-Before studying Domain 4, make sure you are comfortable with:
-
-- **Python `unittest` and JavaScript Object Notation (`JSON`) parsing:** Writing fast, deterministic assertions that run in Continuous Integration / Continuous Delivery (`CI/CD`) pipelines on every Pull Request (`PR`).
-- **Basic probability (`p^k` and `1 - (1 - p)^k`):** Understanding why a single-trial `80%` success rate behaves very differently across `k=5` independent runs depending on whether you need *at least one* success or *all five* to succeed.
-- **Reading Application Programming Interface (`API`) traces:** Inspecting `system`, `messages`, `tool_use` / `tool_result`, retrieved documents, and `stop_reason` in a logged execution trace.
-
-### Architect Foundations Knowledge That Transfers
-
-If you have studied `Claude Certified Architect (CCAR)` / Architect Foundations, your **moderate-to-high** transfer gives you a head start on *what* quality looks like:
-
-- **Defining quality criteria:** Translating business requirements (accuracy, groundedness, safe refusal, latency) into explicit grading rubrics.
-- **Golden-set concepts:** Maintaining a fixed, versioned dataset of representative inputs and expected outcomes instead of ad-hoc "vibe checks."
-- **Evaluation vs. traditional testing:** Recognizing that deterministic unit tests verify code invariants, whereas probabilistic model outputs require statistical evaluation over distributions.
-
-### Developer-Specific Knowledge Gaps & Strengthening Areas
-
-The developer exam goes deeper into **hands-on evaluation engineering and trace diagnosis**, where architects typically need extra practice:
-
-- **LLM-as-judge calibration:** Measuring how reliably an automated judge agrees with human reviewers—using **Cohen's kappa (`κ >= 0.70`)** to account for agreement that could happen by chance—while mitigating position, verbosity, and self-preference biases and pinning judge model snapshots.
-- **Statistical interpretation:** Distinguishing `pass@k` from `pass^k`, avoiding misleading average scores across heterogeneous tasks, and computing **`Precision`, `Recall`, and `F1`** for classification, retrieval, and guardrail triggers.
-- **Regression testing & release gates:** Separating near-`100%` regression suites from lower-pass-rate capability evals so a model upgrade with a higher average cannot silently break critical production cases.
-- **Layer isolation in traces:** Systematically separating **integration-layer defects** (empty `retrieved_chunks`, broken Access Control List (`ACL`) filters, `stop_reason == "max_tokens"`, dropped `tool_result` turns) from **model-output defects** before rewriting prompts.
-
-Now that the prerequisites and developer-specific gaps are clear, the next section establishes the core mental model for how an automated evaluation funnel and layer-isolation workflow fit together.
+Before studying Domain 4, make sure you are comfortable with Python `unittest`, JSON assertions, basic probability (`p^k` and `1 - (1 - p)^k`), and reading logged API traces (`retrieved_chunks`, `tool_use` / `tool_result`, `stop_reason`). On `CCDV-F`, this domain tests **hands-on eval engineering**: calibrating LLM judges with **Cohen's kappa (`κ >= 0.70`)**, mitigating position/verbosity/self-preference/drift biases, distinguishing `pass@k` from `pass^k`, tracking `Precision`/`Recall`/`F1`, and isolating **integration-layer defects** before rewriting prompts.
 
 ---
 
@@ -190,7 +167,7 @@ judge_messages = [
     }
 ]
 judge_response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-haiku-5-5",
     max_tokens=256,
     messages=judge_messages,  # Clean context: zero generator scratchpad or self-review bias
 )
@@ -387,7 +364,7 @@ When your Tier 3 judge runs via `output_config.format` (with an `"UNKNOWN"` esca
 ```json
 {
   "id": "msg_01J4...",
-  "model": "claude-haiku-4-5-20251001",
+  "model": "claude-haiku-5-5",
   "stop_reason": "end_turn",
   "content": [
     {
@@ -470,7 +447,7 @@ async function evalResponse(
 
   // Tier 3: Pinned fresh-instance LLM judge (avoid moving aliases to prevent judge drift)
   const judgeResponse = await client.messages.create({
-    model: "claude-haiku-4-5", // Pin exact snapshot in production CI
+    model: "claude-haiku-5-5", // Pin exact model ID in production CI
     max_tokens: 150,
     messages: [
       {

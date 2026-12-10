@@ -18,30 +18,9 @@ With the Domain 8 blueprint weights and named skills mapped out, the next step i
 
 ---
 
-## 2. Prerequisites & Architect-to-Developer Transfer
+## 2. Prerequisites & Exam Focus
 
-Before studying Domain 8, you should be comfortable with:
-- The Messages Application Programming Interface (`API`) `tool_use` and `tool_result` turn cycle.
-- JavaScript Object Notation (`JSON`) Schema basics (`type`, `properties`, `required`, `additionalProperties`).
-- Standard Input/Output (`stdio`) subprocesses versus Hypertext Transfer Protocol (`HTTP`) services in Python 3.12+.
-
-### 2.1 Architect Foundations Knowledge That Transfers
-
-If you have already studied **Claude Certified Architect (`CCAR-P`)**, three core mental models transfer directly to `CCDV-F`:
-- **Tool Design Principles:** Writing unambiguous descriptions, shaping minimal actionable responses (never dumping 50-KB raw rows), and separating valid empty search sets from operational failures.
-- **MCP Primitives:** Understanding the three Model Context Protocol (`MCP`) primitives and who controls each—**Tools** (model-controlled), **Resources** (application-controlled), and **Prompts** (user-controlled).
-- **Capability Selection:** Deciding cleanly among Built-In Tools (vendor-hosted), Custom App Tools (single-app logic), Skills (`SKILL.md` procedural playbooks with no external input/output (`I/O`)), and MCP Servers (shared external connectors).
-
-### 2.2 Developer-Specific Knowledge Gaps
-
-`CCDV-F` goes beyond architecture diagrams and tests exact SDK signatures, wire formats, and security controls:
-- **`MCPServer` v2 (`mcp>=2.3.0`):** `FastMCP` was renamed to `MCPServer` (`from mcp.server import MCPServer`), and `streamablehttp_client` was renamed to `streamable_http_client` alongside the high-level `Client` (`initialize()`, `list_tools()`, `call_tool()`).
-- **Casing & Error Semantics:** MCP `CallToolResult` uses camelCase **`isError`**, whereas Messages API `tool_result` blocks use snake_case **`is_error`**—and `0` search hits must return `false` in both.
-- **Schema & `tool_choice` Constraints:** `strict: true` requires `additionalProperties: false` on object schemas, and combining `tool_choice="any"` (or a forced tool) with extended/adaptive thinking triggers **HTTP `400`**.
-- **Remote MCP Security:** Streamable HTTP endpoints require **Open Authorization (`OAuth`) 2.1** (Request for Comments `RFC 8707` Resource Indicators, `RFC 9207` Issuer Identification, and `RFC 9728` Protected Resource Metadata) plus strict **`Origin` header validation** to prevent Domain Name System (`DNS`) rebinding and Cross-Site Request Forgery (`CSRF`).
-- **Catalog Scaling (`tool_search`):** Large tool catalogs (>20–30 tools) require splitting into 4–5 tool specialists or enabling `tool_search` (`tool_search_tool_regex_20251119` / `_bm25_20251119`) with `defer_loading: true`.
-
-Once you know where the developer-specific SDK and protocol rules sit, you can anchor them to a single mental model for how local and remote tools connect to Claude.
+Before studying Domain 8, make sure you are comfortable with Messages API `tool_use` / `tool_result` turns, JSON Schema (`additionalProperties: false`), and `stdio` vs. HTTP services. On `CCDV-F`, this domain tests **exact SDK and protocol details**: `MCPServer` (`mcp>=2.3.0`, renamed from `FastMCP`) and `streamable_http_client`, `isError` (MCP) vs. `is_error` (API) with `0` hits = `false`, `strict: true` + `additionalProperties: false`, `tool_search` (`defer_loading`), OAuth 2.1 (`RFC 8707/9207/9728`, `CIMD`) + `Origin` checks, untrusted `ToolAnnotations`, and choosing between Built-in Tools, Custom Tools, Skills, and MCP Servers.
 
 ---
 

@@ -123,7 +123,7 @@ def stream_one_turn(
     saw_message_stop = False
 
     with client.messages.stream(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_tokens=2048,
         thinking={"type": "adaptive"},
         tools=tools,
@@ -232,7 +232,7 @@ def call_stream_with_resilience(
 
         try:
             with client.messages.stream(
-                model="claude-sonnet-5-5",
+                model="claude-haiku-5-5",
                 max_tokens=1024,
                 messages=messages,
             ) as stream:
@@ -302,7 +302,7 @@ client = Anthropic()
 # INVALID (returns HTTP 400): Never combine threshold compaction (compact-2026-01-12)
 # with context-management-2025-06-27 (clear_tool_uses_20250919) in the same request.
 # bad_response = client.beta.messages.create(
-#     model="claude-sonnet-5-5",
+#     model="claude-haiku-5-5",
 #     max_tokens=1024,
 #     betas=["context-management-2025-06-27", "compact-2026-01-12"],
 #     context_management={"edits": [{"type": "clear_tool_uses_20250919"}]},
@@ -316,7 +316,7 @@ def call_with_pruning_and_pinned_facts(
 ) -> Any:
     """Prune stale tool payloads safely while pinning exact Case Facts."""
     response = client.beta.messages.create(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_tokens=1024,
         system=[
             {

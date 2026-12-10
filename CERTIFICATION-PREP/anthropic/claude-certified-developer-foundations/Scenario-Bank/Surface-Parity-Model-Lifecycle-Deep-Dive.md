@@ -65,8 +65,8 @@ import os
 from typing import Any
 from anthropic import Anthropic
 
-# Pin exact dated model ID in config/environment—never use floating aliases in prod/CI.
-PINNED_MODEL = os.environ.get("CLAUDE_PINNED_MODEL", "claude-sonnet-5-5-20260929")
+# Pin exact model ID in config/environment—never use floating aliases in prod/CI.
+PINNED_MODEL = os.environ.get("CLAUDE_PINNED_MODEL", "claude-haiku-5-5")
 
 
 def build_cloud_portable_document_message(pdf_bytes: bytes, question: str) -> list[dict[str, Any]]:
@@ -118,7 +118,7 @@ def call_portable(client: Anthropic, pdf_bytes: bytes, question: str) -> str:
 
 ## 5. Usage Flow 2: Safe Model-Upgrade Migration Checklist (`D2.3`, `D5.2`)
 
-**Use Case:** Migrating a regulated extraction service off a retiring snapshot onto `claude-sonnet-5-5-20260929`.
+**Use Case:** Migrating a regulated extraction service off a retiring snapshot onto `claude-sonnet-5-5` (or `claude-haiku-5-5` for high-volume extraction under `100K` tokens).
 
 1. **Audit deprecated parameters first:** Remove `temperature=0.0`, `budget_tokens`, and assistant prefill (`{"role": "assistant", "content": "{"}`), all of which return `HTTP 400` on `4.6+`/`5.x`.
 2. **Adopt `thinking={"type": "adaptive"}` + `output_config={"effort": ...}`:** Tune `effort` (`"low"`, `"medium"`, `"high"`, `"max"`) per task complexity.

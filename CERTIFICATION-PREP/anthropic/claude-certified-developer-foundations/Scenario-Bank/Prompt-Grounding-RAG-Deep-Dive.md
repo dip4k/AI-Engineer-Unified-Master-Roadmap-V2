@@ -80,7 +80,7 @@ def ask_handbook_grounded(
     )
 
     response = client.messages.create(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_tokens=1024,
         # Keep grounding and abstention rules in system; place the static document in user.
         system=(
@@ -126,7 +126,7 @@ def query_uploaded_pdf_with_citations(client: Anthropic, pdf_bytes: bytes, quest
     uploaded = client.beta.files.upload(file=("handbook.pdf", pdf_bytes, "application/pdf"))
 
     response = client.beta.messages.create(
-        model="claude-sonnet-5-5",
+        model="claude-haiku-5-5",
         max_tokens=1024,
         # The files-api beta header is required to reference file_id in document blocks.
         betas=["files-api-2025-04-14"],

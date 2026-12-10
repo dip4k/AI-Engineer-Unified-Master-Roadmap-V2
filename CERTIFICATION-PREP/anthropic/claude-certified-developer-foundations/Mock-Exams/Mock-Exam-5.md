@@ -132,7 +132,7 @@
 - C. Switch from `claude-sonnet-5-5` to `claude-opus-5-5` so the model infers missing policy clauses.
 - D. Lower the LLM-as-judge Cohen's $\kappa$ threshold from `0.70` to `0.40` so empty-retrieval runs pass CI.
 
-**M20 (D5).** A team upgrades from `claude-opus-4-6` to `claude-opus-5-5` and keeps `thinking={"type": "enabled", "budget_tokens": 8192}` in their request builder. Every call fails with HTTP `400`. Why?
+**M20 (D5).** A team upgrades from `claude-opus-4-5-20251101` to `claude-opus-5-5` and keeps `thinking={"type": "enabled", "budget_tokens": 8192}` in their request builder. Every call fails with HTTP `400`. Why?
 - A. `claude-opus-5-5` requires `stream=True` whenever `thinking` is enabled with a budget above `4,096` tokens.
 - B. `8192` exceeds the `4,096`-token prompt-cache floor, causing `thinking` and `cache_control` to conflict.
 - C. `claude-opus-5-5` rejects `budget_tokens` (`400`); migrate to `thinking={"type": "adaptive"}` and `effort`.

@@ -53,7 +53,7 @@
 **M06 (D1).** Why does a `claude-agent-sdk` subagent start with `messages = []` instead of inheriting the parent orchestrator's full conversation history?
 - A. To isolate context and prevent prior irrelevant turns from polluting the subtask.
 - B. Because `claude-agent-sdk` forbids passing any prompt text to subagents.
-- C. Because subagents only run on `claude-haiku-4-5` which lacks multi-turn support.
+- C. Because subagents only run on `claude-haiku-5-5` which lacks multi-turn support.
 - D. To avoid counting the subagent's tokens against the workspace rate limit.
 
 **M07 (D1).** You are choosing between stateless `query()` and stateful `ClaudeSDKClient` in `claude-agent-sdk`. When is `ClaudeSDKClient` required?
@@ -148,7 +148,7 @@
 - A. `claude.ai` injects its own system instructions and formatting context; bare API calls only see what your request sends.
 - B. The Messages API strips Markdown tables unless `stream=True`.
 - C. `anthropic>=2.14.0` disables Markdown unless `output_config.format` is set.
-- D. Bare API calls default to `claude-haiku-4-5` which cannot emit tables.
+- D. Bare API calls default to `claude-haiku-5-5` which cannot emit tables.
 
 **M22 (D2).** A Python service must pin a specific production model snapshot and verify it in CI after `claude-sonnet-4-5-20250929` retired on `2026-11-30`. Why is pinning dated model IDs + regression gating required in SDLC?
 - A. Moving aliases can shift behavior silently; pinned snapshot IDs plus CI regression evals prevent unverified production drift and catch retirements early.
@@ -256,7 +256,7 @@
 
 **M38 (D4).** Why do we maintain **separate** regression evals (`~100%` target) and capability evals (`60%–80%` stretch target)?
 - A. So a model or prompt change that improves average capability scores cannot silently break critical production behaviors without failing the PR gate.
-- B. Because regression evals only run on `claude-haiku-4-5`.
+- B. Because regression evals only run on `claude-haiku-5-5`.
 - C. Because capability evals do not allow golden sets.
 - D. To avoid measuring `Precision` and `Recall` on guardrails.
 
@@ -325,7 +325,7 @@
 **M48 (D6).** A long-running coding agent accumulates 65,000 tokens of stale `read_file` outputs, causing latency spikes and goal drift. You also want to pair tool-output pruning (`context-management-2025-06-27` / `clear_tool_uses_20250919`) with compaction. Which compaction beta works with it?
 - A. `compact-2026-01-12` (threshold compaction).
 - B. `compact-2026-09-04` (on-demand compaction), because `compact-2026-01-12` + `context-management-2025-06-27` in one request returns `HTTP 400`.
-- C. Neither; compaction only works on `claude-haiku-4-5`.
+- C. Neither; compaction only works on `claude-haiku-5-5`.
 - D. `files-api-2025-04-14`.
 
 **M49 (D6).** After threshold compaction summarizes an earlier support conversation, Claude rounds `"$149.99"` to `"~$150"` and forgets the order ID `"ORD-10492"`. How do you prevent loss of exact identifiers?

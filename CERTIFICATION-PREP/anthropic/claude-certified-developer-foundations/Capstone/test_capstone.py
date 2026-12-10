@@ -138,7 +138,7 @@ class TestCapstoneAllDomains(unittest.TestCase):
         self.assertEqual(valid_plan["token_floor"], 512)
 
         bad_order = validate_layered_cache_plan(
-            model="claude-sonnet-4-6",
+            model="claude-haiku-5-5",
             sections=[
                 {"section": "system", "tokens": 600, "breakpoint": False},
                 {"section": "tools", "tokens": 600, "breakpoint": True},
@@ -148,11 +148,11 @@ class TestCapstoneAllDomains(unittest.TestCase):
         self.assertTrue(any("Out-of-order" in err for err in bad_order["errors"]))
 
         below_floor = validate_layered_cache_plan(
-            model="claude-opus-4-7",
-            sections=[{"section": "tools", "tokens": 1024, "breakpoint": True}],
+            model="claude-haiku-5-5",
+            sections=[{"section": "tools", "tokens": 256, "breakpoint": True}],
         )
         self.assertFalse(below_floor["valid"])
-        self.assertTrue(any("below claude-opus-4-7 floor of 2048" in err for err in below_floor["errors"]))
+        self.assertTrue(any("below claude-haiku-5-5 floor of 512" in err for err in below_floor["errors"]))
 
     # --- D6: Context Routing, XML Escaping, Abstention & 2-Step JSON ---
     def test_d6_context_routing_xml_and_abstention(self) -> None:

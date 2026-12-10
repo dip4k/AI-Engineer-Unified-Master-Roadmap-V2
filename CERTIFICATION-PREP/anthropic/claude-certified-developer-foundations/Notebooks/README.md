@@ -2,11 +2,11 @@
 
 This folder contains **8 domain-aligned Jupyter notebooks** (`.ipynb`) for hands-on code practice across every domain and all **24 named skills** of the **Claude Certified Developer – Foundations (`CCDV-F`)** exam (`v1.1`).
 
-All notebooks are `nbformat 4.5` JSON so they **render directly on GitHub**, and every notebook (`D1`–`D8`) separates **Offline Simulation cells** from **Live API (`Anthropic()`) cells** using Python 3.12+ stdlib and [`../cert_diagnostics.py`](../cert_diagnostics.py):
-1. 🧪 **Offline Simulation Mode (Default):** Runs deterministically out of the box with zero API spend—no `ANTHROPIC_API_KEY` required.
-2. ⚡ **Live API Mode (Separate Code Blocks):** Uses `load_dotenv(find_dotenv(), override=True)` + `Anthropic()` inside Cell 2 (ignoring `.env.example` template values). Editing `.env` and re-running Cell 2 enables every Live API cell without restarting the kernel.
+All notebooks are `nbformat 4.5` JSON so they **render directly on GitHub**, and every notebook (`D1`–`D8`) is cleanly split into **two parts** using Python 3.12+ stdlib and [`../cert_diagnostics.py`](../cert_diagnostics.py):
+1. 🧪 **Part 1 — Offline Simulation Mode (Zero API Key Required):** Runs deterministically out of the box with zero API spend—no `ANTHROPIC_API_KEY` required. All simulators, wire/config JSON schemas, `unittest`-verified labs, and "Try It Yourself" exercises live in Part 1.
+2. ⚡ **Part 2 — Live API Mode (`ANTHROPIC_API_KEY` Required):** Grouped cleanly after Part 1. Uses `load_dotenv(find_dotenv(), override=True)` + `Anthropic()` inside Cell 2 (ignoring `.env.example` template values). Editing `.env` and re-running Cell 2 enables every Live API cell without restarting the kernel.
 
-> 💡 **Practice Cost Tip:** Keep `ANTHROPIC_MODEL=claude-haiku-4-5` in `.env` while practicing so Live API Mode stays fast and inexpensive.
+> 💡 **Practice Cost Tip:** Keep `ANTHROPIC_MODEL=claude-haiku-5-5` in `.env` while practicing so Live API Mode stays fast and inexpensive.
 
 ---
 
@@ -31,7 +31,7 @@ Every domain notebook follows the same active-learning arc:
 2. Add your key to `.env`:
    ```env
    ANTHROPIC_API_KEY=sk-ant-...
-   ANTHROPIC_MODEL=claude-haiku-4-5
+   ANTHROPIC_MODEL=claude-haiku-5-5
    ```
    *(Never commit `.env`—it is already listed in `.gitignore`.)*
 3. Run Cell 1 (`%pip install -q ...`) and Cell 2 in Jupyter or VS Code to install dependencies and load your `.env` key.

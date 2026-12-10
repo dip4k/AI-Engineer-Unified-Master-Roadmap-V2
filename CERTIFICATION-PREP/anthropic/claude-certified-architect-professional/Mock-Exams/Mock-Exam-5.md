@@ -24,7 +24,7 @@
 **M3.** A media monitoring firm wants an automated morning digest that pulls the top 20 RSS headlines at 6:00 a.m., classifies each into 5 fixed industry verticals, and emails a formatted summary. The pipeline never branches dynamically or calls follow-up search tools. Which pattern fits best?
 - **A.** A 4-layer recursive subagent tree with `max_steps=40` and shared memory.
 - **B.** A deterministic **augmented-LLM workflow** (RSS fetch -> cached `Haiku` -> template).
-- **C.** Loading 5 years of historical RSS archives into `Opus 4.6` (`effort="high"`) every morning.
+- **C.** Loading 5 years of historical RSS archives into `Opus 5.5` (`effort="high"`) every morning.
 - **D.** A headless Claude Code `plan`-mode session triggered via cron to draft daily digests.
 
 **M4.** An orchestrator splits quarterly SEC filing review into `ExtractTablesSubagent`, `ComputeRatiosSubagent`, and `WriteMemoSubagent`. Because `ExtractTablesSubagent` passes raw 80k-token HTML tables directly into `ComputeRatiosSubagent`, `ComputeRatiosSubagent` occasionally hits context limits and silently returns `None`, causing `WriteMemoSubagent` to fabricate growth rates. Which **TWO** fixes resolve this? *(Select TWO)*
@@ -33,11 +33,11 @@
 - **C.** Require `ComputeRatiosSubagent` to return an explicit `error` status and halt/escalate in the orchestrator.
 - **D.** Merge all three subagents into one 200k-token prompt so `WriteMemoSubagent` reads raw HTML directly.
 
-**M5.** A logistics operator evaluates two architectures under a `$0.03`/parcel ceiling and `2.5 s` `p95` SLA: Option 1 runs a 4-turn `Opus 4.6` loop (`$0.14`/parcel, `6.1 s` `p95`); Option 2 runs a cached `Haiku` customs-code classifier + conditional `Sonnet 4.6` escalation on low-confidence items (`$0.019`/parcel, `1.2 s` `p95`). Which option wins?
+**M5.** A logistics operator evaluates two architectures under a `$0.03`/parcel ceiling and `2.5 s` `p95` SLA: Option 1 runs a 4-turn `Opus 5.5` loop (`$0.14`/parcel, `6.1 s` `p95`); Option 2 runs a cached `Haiku` customs-code classifier + conditional `Sonnet 5.5` escalation on low-confidence items (`$0.019`/parcel, `1.2 s` `p95`). Which option wins?
 - **A.** Option 2, meeting both the `$0.03` ceiling and `2.5 s` SLA.
-- **B.** Option 1, because `Opus 4.6` reduces customs-broker manual overrides by 2%.
-- **C.** Option 1, by switching `Opus 4.6` to the Batch API for real-time parcel scanning.
-- **D.** A 3-turn `Sonnet 4.6` agentic loop with `effort="high"` (`$0.06`/parcel, `3.8 s` `p95`).
+- **B.** Option 1, because `Opus 5.5` reduces customs-broker manual overrides by 2%.
+- **C.** Option 1, by switching `Opus 5.5` to the Batch API for real-time parcel scanning.
+- **D.** A 3-turn `Sonnet 5.5` agentic loop with `effort="high"` (`$0.06`/parcel, `3.8 s` `p95`).
 
 **M6.** A municipal permitting office automates building-permit intake: (1) check uploaded PDFs for missing architectural stamps, (2) suggest zoning-code variances for planner review, (3) issue binding demolition/construction permit approvals. How should these steps be delegated?
 - **A.** Automate all three steps end-to-end when `effort="high"` and `ThinkingBlock` checks pass.
@@ -50,30 +50,30 @@
 ## Domain 2: Claude Models, Prompting, and Context Engineering (`M7`–`M11`)
 
 **M7.** A real-time customer-intent router must classify incoming chat messages into 12 intents in `< 400 ms` `p95` at `180` QPS. Which model tier and prompting setup fits best?
-- **A.** `Opus 4.6` with `effort="high"` and 15 few-shot intent examples in `System`.
+- **A.** `Opus 5.5` with `effort="high"` and 15 few-shot intent examples in `System`.
 - **B.** **Haiku** with **zero-shot structured output** (`output_config={"format": ...}`).
-- **C.** `Sonnet 4.6` with `thinking={"type": "enabled", "budget_tokens": 2048}` enabled.
-- **D.** `Sonnet 4.6` using assistant prefill `"{\"intent\":"` to force deterministic JSON keys.
+- **C.** `Sonnet 5.5` with `thinking={"type": "enabled", "budget_tokens": 2048}` enabled.
+- **D.** `Sonnet 5.5` using assistant prefill `"{\"intent\":"` to force deterministic JSON keys.
 
 **M8.** A system prompt for an internal IT-policy bot says: *"Help employees with IT questions."* In production, 25% of replies invent non-existent VPN setup URLs or output unformatted walls of text. What revision fixes this without making replies robotic?
 - **A.** Append `"Never invent VPN URLs"` to `System` without defining allowed sources or format.
 - **B.** Pad `System` with 20 pages of general IT onboarding prose and `temperature=0.0`.
-- **C.** Set `effort="high"` on `Sonnet 4.6` while keeping the 5-word prompt unchanged.
+- **C.** Set `effort="high"` on `Sonnet 5.5` while keeping the 5-word prompt unchanged.
 - **D.** Constrain sources, fallback link, and Markdown sections while keeping tone flexible.
 
-**M9.** A legal-research pipeline on `Opus 4.6` uses `.parse()` (structured Pydantic JSON output) and enables `Citations` in the same request so every extracted clause includes inline source spans. Why does the API return HTTP `400`?
+**M9.** A legal-research pipeline on `Opus 5.5` uses `.parse()` (structured Pydantic JSON output) and enables `Citations` in the same request so every extracted clause includes inline source spans. Why does the API return HTTP `400`?
 - **A.** `Citations` is incompatible with `output_config.format` / `.parse()` on the same call.
-- **B.** `Opus 4.6` does not support Pydantic `.parse()` when `System` exceeds `1,024` tokens.
+- **B.** `Opus 5.5` does not support Pydantic `.parse()` when `System` exceeds `1,024` tokens.
 - **C.** `Citations` requires pairing with `thinking={"type": "enabled", "budget_tokens": 4096}`.
-- **D.** Structured outputs via `.parse()` are only supported on `Haiku 4.5` and `Sonnet 4.6`.
+- **D.** Structured outputs via `.parse()` are only supported on `Haiku 5.5` and `Sonnet 5.5`.
 
-**M10.** A `Sonnet 4.6` summarization service sends `1,400` tokens of static `System` instructions + `2,200` tokens of `Tools` (`3,600` tokens total) before a cache breakpoint, followed by `Messages`. Half the requests use `effort="low"` and half use `effort="high"`. Why is the cache hit rate far lower than expected?
-- **A.** `3,600` tokens is below `Sonnet 4.6`'s `4,096`-token minimum prompt cache floor.
+**M10.** A `Sonnet 5.5` summarization service sends `1,400` tokens of static `System` instructions + `2,200` tokens of `Tools` (`3,600` tokens total) before a cache breakpoint, followed by `Messages`. Half the requests use `effort="low"` and half use `effort="high"`. Why is the cache hit rate far lower than expected?
+- **A.** `3,600` tokens is below `Sonnet 5.5`'s `4,096`-token minimum prompt cache floor.
 - **B.** `Tools` must be placed *after* `Messages` so `System` sits at token `0`.
 - **C.** Varying `effort` breaks caching, and order must be `Tools -> System -> Messages`.
-- **D.** `Sonnet 4.6` cannot cache `Tools` and `System` together in a single breakpoint.
+- **D.** `Sonnet 5.5` cannot cache `Tools` and `System` together in a single breakpoint.
 
-**M11.** A 55-turn compliance-audit agent on `Opus 4.6` hits `155k` tokens at turn 32 from accumulated tool responses. The team wants to combine server-side compaction with context editing (`clear_tool_uses_20250919`) and an external memory tool. Which compaction version avoids a `400` conflict?
+**M11.** A 55-turn compliance-audit agent on `Opus 5.5` hits `155k` tokens at turn 32 from accumulated tool responses. The team wants to combine server-side compaction with context editing (`clear_tool_uses_20250919`) and an external memory tool. Which compaction version avoids a `400` conflict?
 - **A.** `compact-2026-01-12` paired with `context-management-2025-06-27` (`clear_tool_uses_20250919`).
 - **B.** **`compact-2026-09-04`** paired with `clear_tool_uses_20250919` and external memory.
 - **C.** Truncate the `System` prompt at turn 25 while keeping `compact-2026-01-12` active.
@@ -95,11 +95,11 @@
 - **C.** Replace the shared static key with **per-user OAuth 2.1 scoped tokens**.
 - **D.** Disable `OTel` logging on the `MCP` server so API keys never appear in traces.
 
-**M14.** A financial RAG assistant retrieves `top_k=50` chunks (`~40k` tokens) into `Opus 4.6` with `effort="high"`, achieving `96%` accuracy at `5.9 s` `p95` latency (SLA is `2.5 s`). Which change relieves the binding latency constraint with minimal accuracy loss?
+**M14.** A financial RAG assistant retrieves `top_k=50` chunks (`~40k` tokens) into `Opus 5.5` with `effort="high"`, achieving `96%` accuracy at `5.9 s` `p95` latency (SLA is `2.5 s`). Which change relieves the binding latency constraint with minimal accuracy loss?
 - **A.** Raise `top_k` to `80` and remove the reranker to skip rerank inference time.
 - **B.** Switch to a 5-turn agentic `grep` loop over raw SEC filings per user query.
-- **C.** Rerank to `top_k=7`, use `Sonnet 4.6` (`"low"`/`"medium"`), and cache `Tools -> System`.
-- **D.** Keep `Opus 4.6` at `effort="max"` and disable prompt caching to avoid cache-write overhead.
+- **C.** Rerank to `top_k=7`, use `Sonnet 5.5` (`"low"`/`"medium"`), and cache `Tools -> System`.
+- **D.** Keep `Opus 5.5` at `effort="max"` and disable prompt caching to avoid cache-write overhead.
 
 **M15.** A Python backend uses `anthropic>=2.0` and also initializes `opentelemetry-instrumentation-genai-anthropic`. Trace dashboards show every Claude API call twice, doubling observability ingest costs. What caused this?
 - **A.** `anthropic>=2.0` ships built-in `OTel` tracing, so stacking a second wrapper duplicates spans.
@@ -132,13 +132,13 @@
 **M19.** A clinical-intake assistant passes 99% of formatting evals in CI, but in production fabricates medication dosages whenever the `get_patient_meds` `MCP` tool returns `{"isError": False, "medications": []}`. Which eval coverage gap existed?
 - **A.** Missing **empty-result abstention and groundedness evals** on `0`-hit calls.
 - **B.** Missing `p50` and `p95` latency-histogram assertions in the CI pipeline.
-- **C.** Missing `MMLU` clinical-knowledge trivia benchmarks on `Sonnet 4.6`.
+- **C.** Missing `MMLU` clinical-knowledge trivia benchmarks on `Sonnet 5.5`.
 - **D.** Missing token-count budget alerts when `get_patient_meds` returns `> 50` records.
 
-**M20.** An engineering lead wants to compare `Prompt V1` vs. `Prompt V2` on a multi-turn `Sonnet 4.6` research agent where tool-order non-determinism causes `±5%` run-to-run variance. Within a fixed budget of 300 eval runs, what experimental design yields an interpretable comparison?
+**M20.** An engineering lead wants to compare `Prompt V1` vs. `Prompt V2` on a multi-turn `Sonnet 5.5` research agent where tool-order non-determinism causes `±5%` run-to-run variance. Within a fixed budget of 300 eval runs, what experimental design yields an interpretable comparison?
 - **A.** Run `Prompt V1` 300 times on the hardest production task to measure variance bounds.
 - **B.** Run `Prompt V1` once on 150 tasks and `Prompt V2` once on 150 *different* tasks.
-- **C.** Run `Prompt V1` on `Opus 4.6` and `Prompt V2` on `Haiku` across 150 shared tasks.
+- **C.** Run `Prompt V1` on `Opus 5.5` and `Prompt V2` on `Haiku` across 150 shared tasks.
 - **D.** Run **paired trials** on 50 stratified tasks (`k=3` per prompt = 300 runs).
 
 **M21.** An LLM-as-judge evaluates candidate customer-support replies (`A` vs. `B`) and systematically favors whichever reply appears first, flipping its winner 38% of the time when `A` and `B` are swapped. Which bias is this, and how do you fix it?
@@ -153,13 +153,13 @@
 - **C.** **Hallucination / groundedness failure** requiring groundedness prompting and verification.
 - **D.** `OTel` span duplication corrupting the `fetch_policy` tool-result block.
 
-**M23.** Telemetry on an overnight `Sonnet 4.6` contract-tagging pipeline (10-hour SLA) shows `70%` of spend comes from uncached `35k`-token static taxonomy prefixes sent synchronously. Which **TWO** optimizations cut cost without hurting quality? *(Select TWO)*
+**M23.** Telemetry on an overnight `Sonnet 5.5` contract-tagging pipeline (10-hour SLA) shows `70%` of spend comes from uncached `35k`-token static taxonomy prefixes sent synchronously. Which **TWO** optimizations cut cost without hurting quality? *(Select TWO)*
 - **A.** Place the `35k`-token static taxonomy before a prompt cache breakpoint.
 - **B.** Randomly sample 50% of the taxonomy labels per contract to halve input tokens.
 - **C.** Route the overnight 10-hour-SLA tagging jobs through the **Batch API**.
-- **D.** Upgrade to `Opus 4.6` (`effort="high"`) synchronously to reduce downstream re-runs.
+- **D.** Upgrade to `Opus 5.5` (`effort="high"`) synchronously to reduce downstream re-runs.
 
-**M24.** `claude-sonnet-4-5-20250929` is approaching retirement. Candidate `claude-sonnet-4-6` tests score `98.5%` parity, with `1.5%` failures caused by one legacy service passing `assistant` prefill `"{"` (`400` on `4.6+`). What is the right migration action?
+**M24.** `claude-sonnet-4-5-20250929` is approaching retirement. Candidate `claude-sonnet-5-5` tests score `98.5%` parity, with `1.5%` failures caused by one legacy service passing `assistant` prefill `"{"` (`400` on `4.6+`). What is the right migration action?
 - **A.** Keep the legacy service pinned on `claude-sonnet-4-5-20250929` past retirement.
 - **B.** Filter out the `1.5%` failing cases from CI until the legacy service is retired next year.
 - **C.** Switch that service to `thinking={"type": "enabled", "budget_tokens": 1024}` to enforce JSON.
@@ -209,7 +209,7 @@
 
 ## Domain 6: Stakeholder Communication and Lifecycle Management (`M31`–`M32`)
 
-**M31.** During executive sign-off, a stakeholder asks the architect to write in the `ADR`: *"Our `Sonnet 4.6` + RAG pipeline guarantees 100% factual accuracy on all regulatory filings with zero human review needed."* How should the architect revise the `ADR`?
+**M31.** During executive sign-off, a stakeholder asks the architect to write in the `ADR`: *"Our `Sonnet 5.5` + RAG pipeline guarantees 100% factual accuracy on all regulatory filings with zero human review needed."* How should the architect revise the `ADR`?
 - **A.** Record residual probabilistic risk and layered mitigations (RAG, evals, HITL).
 - **B.** Keep the `100%` accuracy guarantee in the `ADR` if `Citations` and `.parse()` are both enabled.
 - **C.** Promise `100%` factual accuracy when `temperature=0.0` and `effort="max"` are configured.
@@ -240,7 +240,7 @@
 **M35.** A fintech team uses Claude Code to generate 75% of its backend service code. Which governance control preserves human accountability for production changes?
 - **A.** Require human **`CODEOWNERS` review**, CI/SAST/`unittest` gates, and block bot self-approval.
 - **B.** Auto-merge PRs labeled `"AI-generated"` whenever `unittest` passes with `> 80%` coverage.
-- **C.** Replace human `CODEOWNERS` with a second `Opus 4.6` security-review agent before merge.
+- **C.** Replace human `CODEOWNERS` with a second `Opus 5.5` security-review agent before merge.
 - **D.** Require human review only on payment-ledger files while auto-merging service utilities.
 
 ---
@@ -267,7 +267,7 @@
 - **M3: B.**
   - **Domain & Main Topic:** Domain 1 · Deterministic Augmented-LLM Workflow
   - **Why Correct:** Because the 6:00 a.m. digest pulls a fixed 20 RSS headlines, classifies into 5 fixed verticals, and emails a formatted summary with zero dynamic branching, a deterministic **augmented-LLM workflow** (RSS fetch -> cached `Haiku` -> template) is optimal.
-  - **Why Other Options Are Incorrect:** **A:** A 4-layer recursive subagent tree with `max_steps=40` adds massive latency, cost, and coordination overhead to a fixed 3-step pipeline. **C:** Loading 5 years of historical RSS archives into `Opus 4.6` wastes tokens when only today's top 20 headlines are needed. **D:** Running Claude Code in `plan` mode via cron is a developer CLI workflow, not a scheduled production digest pipeline.
+  - **Why Other Options Are Incorrect:** **A:** A 4-layer recursive subagent tree with `max_steps=40` adds massive latency, cost, and coordination overhead to a fixed 3-step pipeline. **C:** Loading 5 years of historical RSS archives into `Opus 5.5` wastes tokens when only today's top 20 headlines are needed. **D:** Running Claude Code in `plan` mode via cron is a developer CLI workflow, not a scheduled production digest pipeline.
   - **When to Pick Which (Exam Hint):** Pick a deterministic workflow whenever steps and branching are fixed upfront; pick an autonomous agent loop only when the next tool call depends dynamically on prior results.
 
 - **M4: B, C.**
@@ -278,8 +278,8 @@
 
 - **M5: A.**
   - **Domain & Main Topic:** Domain 1 · Value-Based Tiered Routing Under Cost & Latency SLAs
-  - **Why Correct:** Option 2 (`$0.019`/parcel, `1.2 s` `p95`) satisfies both the `$0.03`/parcel cost ceiling and `2.5 s` `p95` SLA while escalating only low-confidence customs items to `Sonnet 4.6`.
-  - **Why Other Options Are Incorrect:** **B:** Option 1 (`$0.14`/parcel, `6.1 s` `p95`) breaches both the cost ceiling and latency SLA by a wide margin. **C:** Batch API is asynchronous and cannot meet a `2.5 s` real-time parcel-scanning SLA. **D:** A 3-turn `Sonnet 4.6` loop (`$0.06`/parcel, `3.8 s` `p95`) still breaches both the `$0.03` ceiling and `2.5 s` SLA.
+  - **Why Correct:** Option 2 (`$0.019`/parcel, `1.2 s` `p95`) satisfies both the `$0.03`/parcel cost ceiling and `2.5 s` `p95` SLA while escalating only low-confidence customs items to `Sonnet 5.5`.
+  - **Why Other Options Are Incorrect:** **B:** Option 1 (`$0.14`/parcel, `6.1 s` `p95`) breaches both the cost ceiling and latency SLA by a wide margin. **C:** Batch API is asynchronous and cannot meet a `2.5 s` real-time parcel-scanning SLA. **D:** A 3-turn `Sonnet 5.5` loop (`$0.06`/parcel, `3.8 s` `p95`) still breaches both the `$0.03` ceiling and `2.5 s` SLA.
   - **When to Pick Which (Exam Hint):** Pick cached `Haiku` + conditional `Sonnet` escalation when strict unit-cost and latency SLAs apply; reserve multi-turn `Opus` loops for high-value edge cases with relaxed budgets.
 
 - **M6: C.**
@@ -291,25 +291,25 @@
 - **M7: B.**
   - **Domain & Main Topic:** Domain 2 · High-QPS Sub-Second Intent Routing (`Haiku` + Structured Output)
   - **Why Correct:** **Haiku** with **zero-shot structured output** (`output_config={"format": ...}`) delivers deterministic 12-intent classification within `< 400 ms` `p95` at `180` QPS without thinking-token overhead.
-  - **Why Other Options Are Incorrect:** **A:** `Opus 4.6` with `effort="high"` and 15 few-shot examples blows the `< 400 ms` `p95` latency SLA. **C:** `Sonnet 4.6` with `thinking` (`budget_tokens: 2048`) adds thinking latency and uses the deprecated `budget_tokens` parameter. **D:** Assistant prefill `"{\"intent\":"` returns HTTP `400` on `Sonnet 4.6`.
+  - **Why Other Options Are Incorrect:** **A:** `Opus 5.5` with `effort="high"` and 15 few-shot examples blows the `< 400 ms` `p95` latency SLA. **C:** `Sonnet 5.5` with `thinking` (`budget_tokens: 2048`) adds thinking latency and uses the deprecated `budget_tokens` parameter. **D:** Assistant prefill `"{\"intent\":"` returns HTTP `400` on `Sonnet 5.5`.
   - **When to Pick Which (Exam Hint):** Pick `Haiku` + zero-shot `output_config={"format": ...}` for high-QPS, `< 500 ms` routing; escalate to `Sonnet`/`Opus` with adaptive thinking only for complex multi-step reasoning.
 
 - **M8: D.**
   - **Domain & Main Topic:** Domain 2 · Explicit Scope, Fallback Link & Format Constraints
   - **Why Correct:** Constraining sources (strictly retrieved IT KB articles), providing a fallback ticket link when absent, and enforcing clean Markdown sections stops invented VPN URLs and walls of text while keeping conversational phrasing natural.
-  - **Why Other Options Are Incorrect:** **A:** Appending `"Never invent VPN URLs"` without defining allowed sources or output structure fails to stop fabricated links or format drift. **B:** Padding `System` with 20 pages of general prose wastes tokens and distracts attention. **C:** Raising `effort="high"` on `Sonnet 4.6` with a 5-word prompt cannot supply missing grounding or Markdown formatting rules.
+  - **Why Other Options Are Incorrect:** **A:** Appending `"Never invent VPN URLs"` without defining allowed sources or output structure fails to stop fabricated links or format drift. **B:** Padding `System` with 20 pages of general prose wastes tokens and distracts attention. **C:** Raising `effort="high"` on `Sonnet 5.5` with a 5-word prompt cannot supply missing grounding or Markdown formatting rules.
   - **When to Pick Which (Exam Hint):** Specify source boundaries, fallback actions, and output structure explicitly whenever bots invent URLs or drift formats; leave tone guidance flexible unless brand voice is strict.
 
 - **M9: A.**
   - **Domain & Main Topic:** Domain 2 · `Citations` + Structured Output Incompatibility
   - **Why Correct:** On the Anthropic API, `Citations` is incompatible with structured outputs (`output_config.format` / `.parse()`) in the same request, returning HTTP `400`.
-  - **Why Other Options Are Incorrect:** **B:** `Opus 4.6` supports `.parse()` natively regardless of `System` length when `Citations` is not enabled. **C:** `Citations` does not require `budget_tokens=4096` (and `budget_tokens` is deprecated on `4.7+`). **D:** Structured outputs work across `Haiku`, `Sonnet`, and `Opus`, not just `Haiku 4.5` and `Sonnet 4.6`.
+  - **Why Other Options Are Incorrect:** **B:** `Opus 5.5` supports `.parse()` natively regardless of `System` length when `Citations` is not enabled. **C:** `Citations` does not require `budget_tokens=4096` (and `budget_tokens` is deprecated on `4.7+`). **D:** Structured outputs work across `Haiku`, `Sonnet`, and `Opus`, not just `Haiku 5.5` and `Sonnet 5.5`.
   - **When to Pick Which (Exam Hint):** Pick `.parse()` / `output_config.format` when deterministic JSON schema is required; use `Citations` without structured output (or a two-step retrieve-with-citations then extract-JSON pipeline) when inline source spans are required.
 
 - **M10: C.**
   - **Domain & Main Topic:** Domain 2 · Cache Prefix Ordering & `effort` Parameter Invalidation
   - **Why Correct:** Varying `effort` (`"low"` vs. `"high"`) or `citations` across requests invalidates the cached prefix, and prompt caching also requires strict `Tools -> System -> Messages` ordering so `Tools` precedes `System`.
-  - **Why Other Options Are Incorrect:** **A:** `Sonnet 4.6`'s minimum cache floor is `1,024` tokens (`3,600 >= 1,024`), not `4,096` (`Opus 4.6` is `4,096`). **B:** Placing `Tools` after `Messages` violates `Tools -> System -> Messages` order and breaks caching. **D:** `Sonnet 4.6` caches `Tools` and `System` together cleanly when ordered properly.
+  - **Why Other Options Are Incorrect:** **A:** `Sonnet 5.5`'s minimum cache floor is `1,024` tokens (`3,600 >= 1,024`), not `4,096` (`Opus 5.5` is `4,096`). **B:** Placing `Tools` after `Messages` violates `Tools -> System -> Messages` order and breaks caching. **D:** `Sonnet 5.5` caches `Tools` and `System` together cleanly when ordered properly.
   - **When to Pick Which (Exam Hint):** Keep `Tools -> System -> Messages` order and route differing `effort` levels to separate steady cached pools; share one cache pool only when `effort` and `citations` settings match.
 
 - **M11: B.**
@@ -331,10 +331,10 @@
   - **When to Pick Which (Exam Hint):** Always enforce `Origin` validation and per-user OAuth 2.1 (`RFC 8707`) on remote HTTP `MCP` servers; use `stdio` without HTTP auth only for local single-user CLI processes.
 
 - **M14: C.**
-  - **Domain & Main Topic:** Domain 3 · Relieving RAG Latency (`top_k=7`, `Sonnet 4.6`, Caching)
-  - **Why Correct:** Reranking to `top_k=7`, switching from `Opus 4.6` (`"high"`) to `Sonnet 4.6` with `effort="medium"`/`"low"`, and caching the static `Tools -> System` prefix cuts both input-token and reasoning latency to hit the `2.5 s` SLA with minimal accuracy loss.
-  - **Why Other Options Are Incorrect:** **A:** Raising `top_k` to `80` and removing the reranker increases token volume and worsens `p95` latency. **B:** Switching to a 5-turn agentic `grep` loop adds multiple round-trips, blowing the `2.5 s` SLA. **D:** Keeping `Opus 4.6` at `effort="max"` and disabling caching maximizes latency and cost.
-  - **When to Pick Which (Exam Hint):** Pick reranked compact `top_k` + `Sonnet 4.6` (`"low"`/`"medium"`) + prefix caching when latency SLAs are tight; use `Opus 4.6` + `effort="high"` only when accuracy requires deep synthesis and latency budgets allow it.
+  - **Domain & Main Topic:** Domain 3 · Relieving RAG Latency (`top_k=7`, `Sonnet 5.5`, Caching)
+  - **Why Correct:** Reranking to `top_k=7`, switching from `Opus 5.5` (`"high"`) to `Sonnet 5.5` with `effort="medium"`/`"low"`, and caching the static `Tools -> System` prefix cuts both input-token and reasoning latency to hit the `2.5 s` SLA with minimal accuracy loss.
+  - **Why Other Options Are Incorrect:** **A:** Raising `top_k` to `80` and removing the reranker increases token volume and worsens `p95` latency. **B:** Switching to a 5-turn agentic `grep` loop adds multiple round-trips, blowing the `2.5 s` SLA. **D:** Keeping `Opus 5.5` at `effort="max"` and disabling caching maximizes latency and cost.
+  - **When to Pick Which (Exam Hint):** Pick reranked compact `top_k` + `Sonnet 5.5` (`"low"`/`"medium"`) + prefix caching when latency SLAs are tight; use `Opus 5.5` + `effort="high"` only when accuracy requires deep synthesis and latency budgets allow it.
 
 - **M15: A.**
   - **Domain & Main Topic:** Domain 3 · `anthropic>=2.0` Built-In `OTel` vs. Stacked Wrappers
@@ -369,7 +369,7 @@
 - **M20: D.**
   - **Domain & Main Topic:** Domain 4 · Paired Multi-Trial Eval Design (`50 × 3 × 2 = 300`)
   - **Why Correct:** Running **paired trials** on the same 50 stratified production tasks (`k=3` trials per task for both `V1` and `V2`, totaling `300` runs) separates true prompt delta from `±5%` tool-order variance.
-  - **Why Other Options Are Incorrect:** **A:** Running `Prompt V1` 300 times on 1 task provides zero comparison against `V2` and cannot generalize across tasks. **B:** Running `V1` and `V2` on 150 *different* tasks confounds prompt quality with task difficulty. **C:** Running `V1` on `Opus 4.6` and `V2` on `Haiku` confounds prompt differences with model tier.
+  - **Why Other Options Are Incorrect:** **A:** Running `Prompt V1` 300 times on 1 task provides zero comparison against `V2` and cannot generalize across tasks. **B:** Running `V1` and `V2` on 150 *different* tasks confounds prompt quality with task difficulty. **C:** Running `V1` on `Opus 5.5` and `V2` on `Haiku` confounds prompt differences with model tier.
   - **When to Pick Which (Exam Hint):** Pick paired multi-trial evals (`k >= 3` repeats per task) for stochastic agentic comparisons; use single-trial sweeps only for deterministic `temperature=0` single-turn classification.
 
 - **M21: B.**
@@ -387,7 +387,7 @@
 - **M23: A, C.**
   - **Domain & Main Topic:** Domain 4 · Cost Optimization via Prefix Caching + Batch API
   - **Why Correct:** Placing the `35k`-token static taxonomy before a prompt cache breakpoint (**A**) and routing the overnight 10-hour-SLA tagging jobs through the **Batch API** (**C**) stacks prompt-cache savings with the `50%` batch discount without sacrificing quality.
-  - **Why Other Options Are Incorrect:** **B:** Randomly sampling 50% of taxonomy labels destroys classification accuracy. **D:** Upgrading to `Opus 4.6` (`effort="high"`) synchronously dramatically increases unit cost.
+  - **Why Other Options Are Incorrect:** **B:** Randomly sampling 50% of taxonomy labels destroys classification accuracy. **D:** Upgrading to `Opus 5.5` (`effort="high"`) synchronously dramatically increases unit cost.
   - **When to Pick Which (Exam Hint):** Stack static-first prompt caching + Batch API for overnight/offline workloads with `<= 24 h` SLAs; use real-time Messages API with caching only for interactive latency.
 
 - **M24: D.**
@@ -459,5 +459,5 @@
 - **M35: A.**
   - **Domain & Main Topic:** Domain 7 · Human `CODEOWNERS` Accountability on AI-Generated Code
   - **Why Correct:** Requiring named human **`CODEOWNERS` review**, passing CI/SAST/`unittest` gates, and blocking bot self-approval before merging any PR preserves human accountability for the 75% AI-generated service code.
-  - **Why Other Options Are Incorrect:** **B:** Auto-merging PRs labeled `"AI-generated"` removes human review and security verification. **C:** Replacing human `CODEOWNERS` with an `Opus 4.6` review agent eliminates human ownership. **D:** Exempting service utilities from human review leaves architectural and security regressions unchecked.
+  - **Why Other Options Are Incorrect:** **B:** Auto-merging PRs labeled `"AI-generated"` removes human review and security verification. **C:** Replacing human `CODEOWNERS` with an `Opus 5.5` review agent eliminates human ownership. **D:** Exempting service utilities from human review leaves architectural and security regressions unchecked.
   - **When to Pick Which (Exam Hint):** Always enforce human `CODEOWNERS` sign-off, CI/SAST/`unittest` gates, and blocked bot self-approval; use AI code review only as an advisory pre-check.
