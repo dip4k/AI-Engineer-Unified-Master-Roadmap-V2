@@ -14,6 +14,8 @@ Real `CCDV-F` questions rarely test whether you recognize a feature name—they 
 | **`allowed_tools` vs. `tools` vs. `disallowed_tools`** | `allowed_tools` auto-approves matching tools without prompting, `tools` restricts which built-in tools exist in the session, and `disallowed_tools` explicitly blocks specific tools. |
 | **Raw Messages API vs. `claude-agent-sdk`** | The Raw API provides **`0` built-in tools** and returns a `Message.content` list (always filter by `block.type` instead of indexing `content[0].text`). In contrast, `claude-agent-sdk` includes Claude Code tools, requires **`setting_sources`** to load `CLAUDE.md`, and streams `AssistantMessage` followed by a final **`ResultMessage`**. |
 | **`PreToolUse` vs. `PostToolUse` vs. `Stop`** | `PreToolUse` runs *before* execution (returning `hookSpecificOutput.permissionDecision` with priority `deny > defer > ask > allow`). `PostToolUse` runs *after* execution to redact or trim output (it cannot undo side effects). `Stop` returns `{"decision": "block", "reason": "..."}` to require additional work before finishing. |
+| **`PreToolUse` vs. `can_use_tool` (`bypassPermissions`)** | SDK permission evaluation runs in a fixed order: **`PreToolUse` hooks -> `deny`/`ask` rules -> `permission_mode` -> `allow` rules -> `can_use_tool`**. Under `bypassPermissions`, most calls are approved *before* `can_use_tool` runs, so mandatory invariants belong in a `PreToolUse` hook. |
+| **Claude Managed Agents (Cloud vs. Self-Hosted Sandbox)** | Managed Agents is unavailable on Vertex AI, Foundry, and air-gapped VPCs (`claude-agent-sdk` required). On the 1P API, use a **self-hosted sandbox** when Anthropic should run the loop while tool execution and network egress stay inside your private network. |
 
 ### Domain 2: Applications & Integration (`20%`)
 | Look-Alike Pair | Exact Exam Difference |
@@ -23,6 +25,7 @@ Real `CCDV-F` questions rarely test whether you recognize a feature name—they 
 | **`ZDR` vs. Cloud VPC Residency** | Zero Data Retention (`ZDR`) controls **retention duration** on Anthropic's first-party (`1P`) servers (and excludes the Batch API and Files API). It does **not** satisfy cloud-boundary residency inside **Vertex AI** or **air-gapped VPCs**. |
 | **1P API vs. Bedrock vs. Vertex AI vs. Microsoft Foundry** | **Managed Agents (`managed-agents-2026-04-01`)** is generally available on the 1P API and in Public Preview on Bedrock AgentCore, while remaining **unavailable** on Vertex AI and Microsoft Foundry. **Microsoft Foundry** also rejects the **Files API**, **Agent Skills**, **dynamic filtering**, and **programmatic tool calling** with **`HTTP 400`**. |
 | **Raw Messages API vs. `claude.ai` / Claude Code** | The Raw Messages API is **stateless**, meaning your backend owns conversation history, Personally Identifiable Information (`PII`) scrubbing, and tools (`application boundary`), whereas `claude.ai` Projects and Claude Code load surface context automatically. |
+| **Files API Content Blocks (`document` vs. `container_upload`)** | `document` blocks accept PDF and plain text only (convert `.docx` first); pass `.csv` data for arithmetic/analysis in a **`container_upload`** block with code execution. |
 
 ### Domain 3: Claude Code (`8%`)
 | Look-Alike Pair | Exact Exam Difference |
@@ -104,6 +107,7 @@ If an option contains any of these phrases, cross it out right away:
 | *"Return an empty list `[]` when an API times out"* | `D8` | Returning `[]` hides an outage as "0 results." Return **`isError: true`** on timeouts and **`isError: false`** on 0 valid matches. |
 | *"Drop human audits because overall accuracy is 98%"* | `D4` | **Simpson's Paradox** hides `40%` failure rates on rare cohorts. Keep **5–10% stratified audits**. |
 | *"Trust MCP `ToolAnnotations` (`readOnlyHint=True`) as a security gate"* | `D8` / `D7` | `ToolAnnotations` from third-party servers are **untrusted advisory hints**, never a security boundary. |
+| *"Add `minimum: 1` to the schema or parse `input_json_delta` on every chunk"* | `D6` / `D2` | Structured outputs do not enforce JSON Schema range/date business rules (validate in code post-parse), and `input_json_delta` must buffer per block index until `content_block_stop`. |
 
 ---
 

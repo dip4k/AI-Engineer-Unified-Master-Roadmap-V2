@@ -206,7 +206,7 @@ A mature evaluation strategy pairs **offline CI gates** with **online production
 | **Data & Mechanism** | Versioned golden dataset + deterministic `unittest` + calibrated LLM judge. | **Shadow traffic** (running a candidate prompt/model silently alongside production), **production sampling** (grading a random slice of live traces), and **drift alerts** (latency, refusal rate, format-error spikes). |
 | **Primary Goal** | Block regressions (`~100%` regression gate) before users see them. | Catch distribution shift, novel user inputs, and real-world degradation that static golden sets missed. |
 
-To avoid blind spots, stratify your golden dataset across three **test case coverage** buckets:
+To avoid blind spots, stratify your golden dataset across three **test case coverage** buckets, and always validate LLM-as-judge rubrics on a **held-out labeled set** before granting gating authority (high agreement on tuning examples—such as `57/60`—followed by `71%` on fresh production items indicates rubric overfitting to the tuning set):
 1. **Happy path:** Core representative workflows that must pass reliably (`~100%` regression floor).
 2. **Edge cases:** Boundary inputs such as empty strings, truncated documents, multi-turn `tool_result` chains, and ambiguous user requests.
 3. **Adversarial & canary inputs:** Prompt-injection attempts, out-of-scope policy traps, and unanswerable queries where the only valid behavior is a clean refusal or `"not found"` response.
@@ -223,10 +223,10 @@ When an evaluation fails, inspect the full request/response trace and **isolate 
 |---|---|---|
 | **Hallucination** | Retrieval returned empty or wrong chunks (`top_k=0`, stale index, or broken Access Control List (`ACL`) filter). | Context was present, but model extrapolated beyond supplied facts instead of saying `"not found."` |
 | **Refusal** | Untrusted user input was concatenated raw without delimiter framing, triggering safety filters. | Overly broad negative constraints in the `system` prompt caused false-positive refusals. |
-| **Under-Acting (Skipped Tool)** | Tool JSON schema or description was vague, or `tool_choice` / `allowed_tools` omitted the tool. | Model answered from parametric memory instead of invoking the provided lookup tool. |
+| **Under-Acting (Skipped Tool)** | Tool JSON schema or description was vague, or the harness omitted a tool from follow-up `tools` lists (making Claude say `"Next I would run..."` instead of calling it). | Model answered from parametric memory instead of invoking the provided lookup tool. |
 | **Context Loss** | Application truncated message history prematurely or dropped `tool_result` turns. | Model lost focus amid noisy, unpruned tool outputs (needs subagent isolation or compaction). |
-| **Format Drift** | App used brittle regex/free-text parsing instead of `output_config={"format": ...}` or `.parse()`. | Prompt lacked clear schema examples or `max_tokens` truncated the closing brace (`stop_reason == "max_tokens"`). |
-| **Inconsistent Output** | Non-deterministic `temperature > 0` or unpinned moving model alias across runs. | Underspecified rubric/instructions leaving multiple valid interpretations (`pass^k` drops). |
+| **Format Drift** | App used brittle regex/free-text parsing (e.g., parsing `"1,250.00"` as `1.0` at the comma) instead of `output_config={"format": ...}` or `.parse()`. | Prompt lacked clear schema examples or `max_tokens` truncated the closing brace (`stop_reason == "max_tokens"`). |
+| **Inconsistent Output** | Non-deterministic `temperature > 0` or unpinned moving model alias across runs. | Underspecified label boundaries on overlapping cases (e.g., `"Why can't I pay by gift card?"` fitting both complaint and question)—define clear tie-breaking rules and examples. |
 
 ```python
 # INVALID: patching the system prompt ("CRITICAL: NEVER HALLUCINATE") before checking trace fields

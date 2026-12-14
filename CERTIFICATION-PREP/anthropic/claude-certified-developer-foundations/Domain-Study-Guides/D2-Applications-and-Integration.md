@@ -111,7 +111,7 @@ An HTTP `200 OK` only means the API server processed your request without a tran
 
 - `end_turn`: The model completed its response naturally.
 - `max_tokens`: Output hit your `max_tokens` ceiling and was truncated mid-thought—raise `max_tokens` or paginate.
-- `tool_use`: The model paused to request one or more tool calls; execute them and append `tool_result` blocks in the next `user` turn.
+- `tool_use`: The model paused to request one or more tool calls; execute them and append all matching `tool_result` blocks inside **one** `user` message immediately after the `assistant` message, placed **before** any `text` blocks (splitting `tool_result` blocks across multiple `user` messages or placing text ahead of them returns `HTTP 400`).
 - `pause_turn`: A server-side tool loop (such as web search or code execution) paused after reaching an internal turn limit; append the `assistant` response `content` unchanged to `messages` and continue the loop so Claude can finish.
 - `stop_sequence`: The model emitted one of your configured `stop_sequences`.
 - `refusal`: A safety classifier or policy boundary refused the request.
@@ -162,8 +162,8 @@ response = client.messages.parse(
 )
 ```
 
-#### Vision Sizing & Token Mechanics
-Claude processes images in **`28 x 28` pixel patches** (~1 token per patch), governed by the token formula **`ceil(w / 28) * ceil(h / 28)`**. Images larger than **`1568px`** on the long edge (or `2576px` on `4.7+`/`5.x` high-res modes) are automatically downscaled server-side before inference, wasting upload bandwidth without improving Optical Character Recognition (`OCR`) accuracy. Images exceeding **`8000px`** on either dimension (or `> 2000px` when sending many images in one request) are rejected with **HTTP `400`**. Pre-resize images client-side so the long edge is **`<= 1568px`** while preserving aspect ratio.
+#### Vision Sizing, Cropping, & Block Ordering
+Claude processes images in **`28 x 28` pixel patches** (~1 token per patch), governed by the token formula **`ceil(w / 28) * ceil(h / 28)`**. Images larger than **`1568px`** on the long edge (or `2576px` on `4.7+`/`5.x` high-res modes) are automatically downscaled server-side before inference, which can make small handwritten text or dimensions in a corner of a `6000 x 4000` photo illegible. Images exceeding **`8000px`** on either dimension (or `> 2000px` when sending many images in one request) are rejected with **HTTP `400`**. Pre-resize images client-side to **`<= 1568px`** on the long edge—or **crop directly to the region of interest** when reading fine handwritten details—and place the `image` content block **before** the question text that refers to it.
 
 | Input Image | Patch Calculation (`ceil(w/28) * ceil(h/28)`) | Billed Image Tokens & Bandwidth Impact |
 |---|---|---|
@@ -193,6 +193,8 @@ When your application repeatedly sends identical long system instructions, tool 
 
 ```python
 # Message Batches API: 50% cost discount, 24h async window, 29-day retention (excluded from ZDR)
+# Results are NOT guaranteed to return in request order—match each output by custom_id,
+# and resubmit only expired/server-errored items (fixing invalid requests first).
 batch = client.messages.batches.create(
     requests=[{
         "custom_id": "doc-001",  # Required correlation ID to match async results to inputs
@@ -261,7 +263,7 @@ Treat prompts, tool schemas, `CLAUDE.md`, `settings.json`, and plugin manifests 
 
 1. **Isolate `dev` / `staging` / `prod` Environments & Pin Model Snapshots:** Maintain separate workspaces, API keys, and spend caps per environment so runaway `dev` tests cannot exhaust `prod` rate limits or budgets. Pin exact model snapshot IDs in `staging` and `prod` (for example, tracking retirements such as **`claude-sonnet-4-5-20250929` retired on `2026-11-30`**) rather than relying on unpinned floating aliases in schema-sensitive pipelines.
 2. **Version Prompts, Schemas, `CLAUDE.md`, and `settings.json` in Git:** Store `CLAUDE.md` (persistent project instructions), `.claude/settings.json` (team-shared permissions and hooks), prompt templates, and tool JSON schemas alongside the Python code that calls them, decoupling prompt and schema definitions from business logic so you can refactor or A/B test without rewriting orchestration code. Keep personal overrides in `.claude/settings.local.json` (excluded from Git via `.gitignore`) rather than modifying shared `.claude/settings.json` so one developer's local experiment never leaks to teammates or `CI`.
-3. **Manage Plugin Dependencies & `.mcp.json` Explicitly:** When teams share skills, hooks, slash commands, and `MCP` servers as a versioned **Claude Code Plugin** (`.claude-plugin/plugin.json`), pin explicit plugin versions and declare required `MCP` servers in `.mcp.json` using `${ENV_VAR}` placeholders (so each developer's machine or `CI` runner injects its own API tokens at runtime instead of committing secrets to Git). Updating a plugin version or `settings.json` rule affects every downstream developer and headless `CI` runner that consumes it, so test plugin updates on a branch before rolling them out org-wide.
+3. **Manage Plugin Dependencies & `.mcp.json` Explicitly:** When teams share skills, hooks, slash commands, and `MCP` servers as a versioned **Claude Code Plugin** (`.claude-plugin/plugin.json`), pin explicit plugin versions and declare required `MCP` servers in `.mcp.json` using `${ENV_VAR}` placeholders (so each developer's machine or `CI` runner injects its own API tokens at runtime instead of committing secrets to Git). Note that listing a marketplace and enabling a plugin in `.claude/settings.json` only *declares* it—on a fresh `CI` runner, you must also register the marketplace and run `claude plugin install` at project scope (or bake the plugin into the runner image) before `claude -p` invokes its skills. Updating a plugin version or `settings.json` rule affects every downstream developer and headless `CI` runner that consumes it, so test plugin updates on a branch before rolling them out org-wide.
 4. **Gate Merges in Continuous Integration / Continuous Deployment (`CI/CD`):** Run deterministic `unittest` schema/tool checks, deprecated-parameter linters (catching legacy `thinking={"type": "enabled", "budget_tokens": ...}` or trailing `assistant` prefill before `5.x` upgrades), headless `claude -p "..." --permission-mode dontAsk` checks (`-p` runs non-interactively in `CI`, and `dontAsk` auto-denies any tool not explicitly pre-approved so jobs never hang), and golden regression evaluations on every Pull Request (`PR`), then promote changes through `dev` -> `staging` -> canary `prod` rollouts.
 
 | Configuration Change | Effect on Local Dev | Effect on Headless `CI` | Effect on Staging / Prod Microservice |
@@ -301,7 +303,7 @@ The official Python SDK (`anthropic>=2.14.0`) defaults to **`max_retries=2`** an
 
 ([Rate Limits](https://platform.claude.com/docs/en/api/rate-limits))
 
-**Streaming Event & Terminal-Event Defects:** When debugging degraded streaming code, verify two invariants first: (1) the consumer must accumulate all `content_block_delta` chunks until **`message_stop`** rather than exiting on `content_block_stop` (which only closes one block, such as `thinking` at `index=0`), and (2) it must read `stop_reason` from **`message_delta`** and discard partial buffers if a mid-stream `event: error` (`overloaded_error`, `529`) arrives without `message_stop`.
+**Streaming Event & Terminal-Event Defects:** When debugging degraded streaming code, verify three invariants first: (1) the consumer must accumulate all `content_block_delta` chunks until **`message_stop`** rather than exiting on `content_block_stop` (which only closes one block, such as `thinking` at `index=0`), (2) when streaming tool arguments (`input_json_delta`), accumulate `partial_json` fragments **by block `index`** and parse JSON only once that block's **`content_block_stop`** arrives (never call `json.loads` on every delta chunk, because an early fragment can accidentally parse as incomplete valid JSON), and (3) read `stop_reason` from **`message_delta`** and treat any mid-stream `event: error` (`overloaded_error`, `529`) as a failed request even after an initial `HTTP 200`, discarding partial buffers instead of saving truncated output.
 
 ```python
 from anthropic import RateLimitError
@@ -362,7 +364,8 @@ client.beta.files.delete(uploaded.id)
 | **PDF (`application/pdf`)** | `{"type": "document", "source": {"type": "file", "file_id": ...}}` (with `files-api-2025-04-14`) | Sending > `32 MB` inline on Bedrock/Vertex or > `100` visual pages on Vertex | Use Files API on 1P Anthropic API (`<= 500 MB`) or split/pre-extract pages on Bedrock/Vertex |
 | **Images (`image/png`, `image/jpeg`, `image/webp`)** | `{"type": "image", "source": {"type": "file", "file_id": ...}}` (resized `<= 1568px`) | Placing an `image/png` `file_id` inside `"type": "document"` or exceeding `8000px` per edge | Match `"type": "image"` to image MIME types and downscale edges before upload |
 | **Plain Text / Markdown (`text/plain`)** | `{"type": "document", "source": {"type": "file", "file_id": ...}}` or inline `<document>` text | Assuming `file_id` works across different workspaces or passing `file_id` to `open()` | Upload inside the target workspace and keep `file_id` strictly inside API `source` blocks |
-| **Unsupported Binary (`.docx`, `.xlsx`, `.pptx`)** | Pre-extract text/tables or convert to PDF before calling `client.beta.files.upload()` | Uploading raw `.xlsx`/`.docx` directly expecting native binary parsing | Convert Office documents to `text/plain`, `application/json`, or `application/pdf` in Python first |
+| **Unsupported Office Binary (`.docx`, `.xlsx`, `.pptx`)** | Pre-extract text/tables or convert to PDF before calling `client.beta.files.upload()` | Uploading raw `.xlsx`/`.docx` directly into `document` blocks triggers `400 invalid file type` | Convert Office documents to `text/plain`, `application/json`, or `application/pdf` in Python first |
+| **Data Analysis Files (`.csv`, tabular exports)** | Pass `file_id` inside a **`container_upload`** block with code execution enabled | Sending `.csv` in a `document` block triggers `400 invalid file type` (or forces LLM arithmetic estimation instead of computation) | Use `container_upload` + code execution to compute exact totals, or send small `.csv` files as `text/plain` when only reading is needed |
 
 ([Vision & PDF Support](https://platform.claude.com/docs/en/build-with-claude/pdf-support))
 

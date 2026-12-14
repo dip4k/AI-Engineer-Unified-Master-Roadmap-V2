@@ -84,6 +84,7 @@ Reference: [Building Effective Agents](https://www.anthropic.com/engineering/bui
 
 - **Self-Hosted Harness (`claude-agent-sdk`):** You run the Python harness on your own compute. Choose this when you require air-gapped custom `VPC` networking, custom durable execution state, local filesystem or database access, or deployment on **Google Vertex AI** or **Microsoft Foundry** (or **Amazon Bedrock** outside AgentCore).
 - **Claude Managed Agents (`managed-agents-2026-04-01`):** Anthropic's hosted runtime providing managed container sandboxing, session state, and built-in execution infrastructure out of the box.
+  - **Cloud sandbox vs. self-hosted sandbox:** By default, Managed Agents executes tools in an Anthropic-managed cloud sandbox. When a small team does not want to build or operate an agent loop, yet its tools must reach a private source repository or artifact store inside a corporate network, use **Claude Managed Agents with a self-hosted sandbox environment** so Anthropic runs the loop while tool execution, files, and network egress stay inside your infrastructure.
   - 🚨 **Verified Anthropic constraint:** Managed Agents is available on the **`1P` Anthropic API** and in **Public Preview on Amazon Bedrock via AgentCore Runtime/Gateway**, but it is **unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs**. Choosing Managed Agents in a Vertex AI, Microsoft Foundry, or air-gapped custom `VPC` scenario is an automatic wrong answer on the exam.
 
 ```python
@@ -225,7 +226,7 @@ Before writing `claude-agent-sdk` code, know what each core option means and wha
 | `tools` | Restricts which built-in tools exist in the session at all. | `list[str]` (for example, `["Read", "Glob"]` disables `Write` and `Bash`). |
 | `disallowed_tools` | Explicitly blocks named tools even if otherwise available. | `list[str]` (for example, `["Bash", "WebFetch"]`). |
 | `permission_mode` | Session-wide approval policy (evaluated *after* `PreToolUse`). | `"default"`, `"acceptEdits"`, `"plan"`, `"auto"`, `"dontAsk"`, or `"bypassPermissions"`. |
-| `setting_sources` | Config scopes loaded by the SDK (omitted by default). | `list[str]` from `["user", "project", "local"]` to load `CLAUDE.md` and `.claude/settings.json`. |
+| `setting_sources` | Config scopes loaded by the SDK (omitted by default; passing an explicit list replaces defaults). | `list[str]` from `["user", "project", "local"]`; include `"project"` (e.g., `["user", "project"]`) or `CLAUDE.md` and `.claude/settings.json` are ignored. |
 | `mcp_servers` | Attaches in-process or external MCP servers to the agent. | `dict[str, Any]` (for example, `{"utils": create_sdk_mcp_server(...)}`). |
 | `hooks` | Registers deterministic lifecycle interceptors. | `dict[str, list[HookMatcher]]` keyed by `"PreToolUse"`, `"PostToolUse"`, or `"Stop"`. |
 | `HookMatcher` | Binds async callbacks to matching tool names. | `HookMatcher(matcher="bash", hooks=[fn], on_failure="block")` (`on_failure`: `"block"` or `"allow"`). |
@@ -293,7 +294,9 @@ valid_agent_options = ClaudeAgentOptions(
 #### Flat Subagent Isolation & Parallel Spawning
 - **Why subagents start with empty memory (`[]`):** Subagents do *not* inherit the coordinator's chat history, which prevents noisy file dumps or unrelated logs from polluting their reasoning—or leaking back into the coordinator. Because their memory starts empty, you must pass every required file path, constraint, and goal explicitly in the subagent task prompt.
 - **Flat hub-and-spoke topology & parallel dispatch:** Keep topology flat (coordinator -> worker subagents -> coordinator, never mesh subagent-to-subagent chatter) and emit multiple `Agent` tool calls in **one coordinator turn** when subtasks are independent.
-- **Single-agent vs. multi-agent trade-off:** Do *not* reach for multi-agent orchestration by default. A **single agent with focused tools** beats multi-agent whenever subtasks are sequential, share tight working state, or fit comfortably in context—because it avoids coordinator planning overhead, serialization loss between agents, and extra round-trip latency. Reserve subagents for noisy exploration or genuinely independent parallel workstreams.
+- **Single-agent vs. multi-agent trade-off:** Do *not* reach for multi-agent orchestration by default. A **single agent with focused tools** beats multi-agent whenever subtasks are sequential, share tight working state, or fit comfortably in context (such as a single 4,000-token contract)—splitting tightly coupled steps across six subagents multiplies token cost and latency while introducing cross-section contradictions from handoffs. Reserve subagents for noisy exploration or genuinely independent parallel workstreams.
+- **Resuming a subagent by `agent ID`:** Each fresh subagent invocation starts with empty memory and returns only its final message to the parent. When a follow-up question targets detail that the subagent already read (such as item 14 of a 300-page data-room index), **resume the original subagent by its `agent ID`** within the same session so it retains its earlier history instead of re-reading all 300 pages.
+- **Surviving `compact_boundary` events:** In long-running Agent SDK sessions, automatic compaction replaces older conversation messages with a summary at a `compact_boundary` stream event, which can summarize away a standing rule placed only in the first user prompt. Put persistent repository rules in project-root `CLAUDE.md` (which is reloaded after compaction) and back critical prohibitions with a `PreToolUse` hook or deny rule.
 - 🔍 **Diagnostic rule:** If a final report misses an entire topic while every individual subagent's own output is accurate, the bug is in the **coordinator's decomposition or synthesis**, not the subagents.
 
 ```python
@@ -329,6 +332,7 @@ When an agent misbehaves in production, resist the urge to tweak `temperature` o
 | Observed Trace Symptom | Root Pattern Failure | Production Fix |
 |---|---|---|
 | Agent repeats the same failing tool call until token/turn exhaustion | **Loop Termination & Actionable Errors** | Enforce `max_turns`, return structured recovery hints (e.g., `"File not found; list directory first"`), and trip a circuit breaker on repeated identical calls. |
+| Custom harness sends `"Please continue"` for 400 turns after `stop_reason: end_turn` | **Loop Termination (Magic-Phrase Anti-Pattern)** | Continue a custom Messages API loop *only* while `stop_reason == "tool_use"`, treat `end_turn` as finished instead of polling for a magic string like `TASK COMPLETE`, and enforce a turn cap. |
 | Main orchestrator forgets initial goal after reading 5 large files | **Subagent Isolation** | Delegate noisy file/log exploration to a subagent with its own isolated context window and return only a concise structured summary to the orchestrator. |
 | Agent forgets user preferences or prior incident facts across separate sessions | **Persistent Memory** (`memory_20250818` or external database) | Store durable facts outside the ephemeral message array and retrieve only relevant entries at session start. |
 | Reasoning quality degrades mid-session as old tool payloads accumulate | **Context-Window Management** | Prune stale tool results (`clear_tool_uses_20250919`) or trigger server/client compaction (`compact-2026-01-12` / `compact-2026-09-04`). |
@@ -794,7 +798,9 @@ When you read an exam scenario, identify the **binding constraint** first (stric
    *If* a customer-support agent upgrades from drafting refund emails to actually issuing `$5,000` wire transfers, **insert a deterministic `PreToolUse` Human-in-the-Loop (`HITL`) approval gate** (`permissionDecision="ask"` or `"deny"` without signed approval token) before the payout tool executes.
 3. **Flip 3 — First-Party Anthropic API to Regulated Cloud Parity:**
    *If* a prototype built on Claude Managed Agents (`managed-agents-2026-04-01`) on the `1P` API or Amazon Web Services (`AWS`) Bedrock AgentCore Preview must migrate to **Google Cloud Vertex AI** or **Microsoft Foundry** for data-residency compliance, **replace Managed Agents with a self-hosted `claude-agent-sdk` runtime** inside your own private `VPC`.
-4. **Flip 4 — Single-Turn One-Shot to Multi-Turn Guarded Session:**
+4. **Flip 4 — First-Prompt Rule Drops After `compact_boundary`:**
+   *If* a two-hour refactoring session respects a `/legacy` exclusion in turn 1 and then edits `/legacy` right after a `compact_boundary` message, **move standing rules into project-root `CLAUDE.md`** (which reloads after compaction) and enforce hard blocks with a deny rule or `PreToolUse` hook.
+5. **Flip 5 — Single-Turn One-Shot to Multi-Turn Guarded Session:**
    *If* a one-shot script built with `query()` suddenly requires interactive user clarifications and `PreToolUse` compliance hooks, **flip from `query()` to `ClaudeSDKClient`**.
 
 ---

@@ -10,7 +10,10 @@ Pure Python 3.12+ standard library implementations of core Foundations exam mech
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 
@@ -327,3 +330,145 @@ def score_mock_exam(
         passed=scaled >= 720,
         domain_breakdown=breakdown,
     )
+
+
+@dataclass
+class ToolInputStreamAccumulator:
+    """Accumulates streamed tool_use JSON fragments by block index until content_block_stop."""
+
+    _buffers: dict[int, list[str]] = field(default_factory=dict)
+    _tool_names: dict[int, str] = field(default_factory=dict)
+    completed_calls: list[dict[str, Any]] = field(default_factory=list)
+
+    def handle_event(self, event: dict[str, Any]) -> None:
+        """Buffer partial_json fragments per block index and parse only on content_block_stop."""
+        etype = event.get("type")
+        idx = event.get("index")
+        if etype == "content_block_start":
+            block = event.get("content_block", {})
+            if block.get("type") == "tool_use" and isinstance(idx, int):
+                self._buffers[idx] = []
+                self._tool_names[idx] = str(block.get("name", ""))
+        elif etype == "content_block_delta" and isinstance(idx, int):
+            delta = event.get("delta", {})
+            if delta.get("type") == "input_json_delta" and idx in self._buffers:
+                self._buffers[idx].append(str(delta.get("partial_json", "")))
+        elif etype == "content_block_stop" and isinstance(idx, int):
+            if idx in self._buffers:
+                raw_json = "".join(self._buffers.pop(idx))
+                name = self._tool_names.pop(idx)
+                parsed = json.loads(raw_json) if raw_json else {}
+                self.completed_calls.append({"index": idx, "name": name, "input": parsed})
+
+
+def build_tool_result_message(
+    results: list[tuple[str, str, bool]],
+    trailing_note: str | None = None,
+) -> dict[str, Any]:
+    """Build a valid single user message with all tool_result blocks before any text."""
+    content: list[dict[str, Any]] = [
+        {
+            "type": "tool_result",
+            "tool_use_id": tool_use_id,
+            "content": payload,
+            "is_error": is_error,
+        }
+        for tool_use_id, payload, is_error in results
+    ]
+    if trailing_note:
+        content.append({"type": "text", "text": trailing_note})
+    return {"role": "user", "content": content}
+
+
+def validate_order_business_rules(order: dict[str, Any], today: date) -> list[str]:
+    """Enforce semantic rules that structured-output schemas (e.g., minimum) do not guarantee."""
+    errors: list[str] = []
+    qty = order.get("quantity")
+    if not isinstance(qty, int) or isinstance(qty, bool) or qty < 1:
+        errors.append(f"quantity must be >= 1, got {qty!r}")
+
+    raw_date = order.get("delivery_date")
+    try:
+        parsed_date = date.fromisoformat(str(raw_date))
+        if parsed_date <= today:
+            errors.append(f"delivery_date {parsed_date} must be after {today}")
+    except ValueError:
+        errors.append(f"invalid ISO delivery_date: {raw_date!r}")
+    return errors
+
+
+def reconcile_batch_results(
+    requests_by_id: dict[str, dict[str, Any]],
+    batch_results: list[dict[str, Any]],
+) -> dict[str, list[str]]:
+    """Match batch outputs by custom_id and classify succeeded, retryable, and invalid items."""
+    report: dict[str, list[str]] = {
+        "succeeded": [],
+        "retry_unchanged": [],
+        "fix_before_retry": [],
+    }
+    seen_ids: set[str] = set()
+
+    for item in batch_results:
+        cid = str(item.get("custom_id", ""))
+        seen_ids.add(cid)
+        result_type = item.get("result", {}).get("type")
+        if result_type == "succeeded":
+            report["succeeded"].append(cid)
+        elif result_type in {"errored", "expired"}:
+            err_type = item.get("result", {}).get("error", {}).get("type", "")
+            if err_type == "invalid_request_error":
+                report["fix_before_retry"].append(cid)
+            else:
+                report["retry_unchanged"].append(cid)
+
+    for missing_id in sorted(set(requests_by_id) - seen_ids):
+        report["retry_unchanged"].append(missing_id)
+    return report
+
+
+def fail_closed_pre_tool_hook(
+    tool_name: str,
+    tool_input: dict[str, Any],
+    policy_check: Callable[[str, dict[str, Any]], bool],
+) -> dict[str, Any]:
+    """Enforce deterministic fail-closed PreToolUse gating even if policy_check raises."""
+    try:
+        allowed = policy_check(tool_name, tool_input)
+        decision = "allow" if allowed else "deny"
+        reason = "Policy approved." if allowed else "Blocked by policy service."
+    except Exception as exc:
+        decision = "deny"
+        reason = f"Fail-closed denial after policy check error: {type(exc).__name__}"
+
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": decision,
+            "permissionDecisionReason": reason,
+        }
+    }
+
+
+def estimate_cache_savings_ratio(
+    requests_per_window: int,
+    write_multiplier: float = 1.25,
+    read_multiplier: float = 0.10,
+) -> float:
+    """Return fractional cost reduction for a static prefix refreshed within cache TTL."""
+    if requests_per_window <= 0:
+        return 0.0
+    cached_cost = write_multiplier + (requests_per_window - 1) * read_multiplier
+    uncached_cost = float(requests_per_window)
+    return 1.0 - (cached_cost / uncached_cost)
+
+
+def output_cost_share(
+    avg_input_tokens: int,
+    avg_output_tokens: int,
+    output_to_input_price_ratio: float = 5.0,
+) -> float:
+    """Return the fraction of total request cost driven by output (including thinking) tokens."""
+    weighted_output = avg_output_tokens * output_to_input_price_ratio
+    total = avg_input_tokens + weighted_output
+    return (weighted_output / total) if total > 0 else 0.0

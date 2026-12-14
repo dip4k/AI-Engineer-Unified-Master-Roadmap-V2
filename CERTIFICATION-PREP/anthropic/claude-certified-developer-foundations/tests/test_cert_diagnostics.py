@@ -7,12 +7,20 @@ import unittest
 from cert_diagnostics import (
     CacheBlock,
     CapabilityRequirement,
+    ToolInputStreamAccumulator,
+    build_tool_result_message,
+    estimate_cache_savings_ratio,
+    fail_closed_pre_tool_hook,
+    output_cost_share,
     parse_sse_stream,
+    reconcile_batch_results,
     score_mock_exam,
     select_capability_mechanism,
     validate_cache_breakpoints,
+    validate_order_business_rules,
     validate_thinking_config,
 )
+from datetime import date
 
 
 class TestSSEStreamParser(unittest.TestCase):
@@ -181,6 +189,70 @@ class TestMockExamScorer(unittest.TestCase):
         self.assertTrue(report.passed)
         self.assertIn("D1", report.domain_breakdown)
         self.assertIn("D2", report.domain_breakdown)
+
+
+class TestDec2026ExamMechanics(unittest.TestCase):
+    """Tests for Dec 2026 CCDV-F v1.1 streaming, batch, validation, hook, and cost helpers."""
+
+    def test_tool_input_stream_accumulator_waits_for_block_stop(self) -> None:
+        """Verify input_json_delta buffers per block index until content_block_stop."""
+        acc = ToolInputStreamAccumulator()
+        events = [
+            {"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "name": "price"}},
+            {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": '{"discounts": [10'}},
+            {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": ', 20]}'}},
+        ]
+        for ev in events:
+            acc.handle_event(ev)
+        self.assertEqual(acc.completed_calls, [])
+        acc.handle_event({"type": "content_block_stop", "index": 0})
+        self.assertEqual(len(acc.completed_calls), 1)
+        self.assertEqual(acc.completed_calls[0]["input"], {"discounts": [10, 20]})
+
+    def test_build_tool_result_message_places_results_before_text(self) -> None:
+        """Verify parallel tool_result blocks precede any trailing text in one user message."""
+        msg = build_tool_result_message(
+            [("tu_1", "ok", False), ("tu_2", "err", True)],
+            trailing_note="Here are the results.",
+        )
+        self.assertEqual(msg["role"], "user")
+        self.assertEqual([b["type"] for b in msg["content"]], ["tool_result", "tool_result", "text"])
+
+    def test_validate_order_business_rules_catches_negative_qty_and_past_date(self) -> None:
+        """Verify post-parse business validation catches constraints schemas do not enforce."""
+        errors = validate_order_business_rules(
+            {"quantity": -3, "delivery_date": "2019-05-01"},
+            today=date(2026, 12, 14),
+        )
+        self.assertEqual(len(errors), 2)
+
+    def test_reconcile_batch_results_matches_by_custom_id(self) -> None:
+        """Verify out-of-order batch outputs reconcile by custom_id and classify failures."""
+        reqs = {"b": {}, "a": {}, "c": {}, "d": {}}
+        results = [
+            {"custom_id": "c", "result": {"type": "errored", "error": {"type": "invalid_request_error"}}},
+            {"custom_id": "a", "result": {"type": "succeeded"}},
+            {"custom_id": "b", "result": {"type": "expired"}},
+        ]
+        report = reconcile_batch_results(reqs, results)
+        self.assertEqual(report["succeeded"], ["a"])
+        self.assertEqual(report["fix_before_retry"], ["c"])
+        self.assertEqual(report["retry_unchanged"], ["b", "d"])
+
+    def test_fail_closed_pre_tool_hook_denies_on_timeout(self) -> None:
+        """Verify exceptions in a policy check produce a deterministic deny decision."""
+        def broken_policy(_name: str, _inp: dict) -> bool:
+            raise TimeoutError("policy service unreachable")
+
+        out = fail_closed_pre_tool_hook("transfer", {"amount": 500}, broken_policy)
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_cost_and_cache_math(self) -> None:
+        """Verify ~90% cache savings at 1,000 req/hr and ~92% output cost share."""
+        savings = estimate_cache_savings_ratio(1000, write_multiplier=1.25, read_multiplier=0.10)
+        self.assertAlmostEqual(savings, 0.89885, places=4)
+        share = output_cost_share(1200, 2800, output_to_input_price_ratio=5.0)
+        self.assertAlmostEqual(share, 0.92105, places=4)
 
 
 if __name__ == "__main__":
