@@ -30,10 +30,10 @@
 | *When do you switch from `query()` to `ClaudeSDKClient` in `claude-agent-sdk`?* | Use **`query()`** for one-shot stateless tasks; use **`ClaudeSDKClient`** for multi-turn, custom tools, or hooks (and preserve **`ThinkingBlock`** signatures and **`pause_turn`** turns verbatim). |
 | *How does the Raw Messages API boundary differ from `claude.ai` or Claude Code?* | Raw Messages API is **stateless** (`application boundary`): your app owns history, PII scrubbing, and tools, whereas `claude.ai` Projects / Claude Code load surface context automatically. |
 | *What replaced `FastMCP` in `mcp>=2.0.0`/`2.3.0`, and how is remote HTTP secured?* | **`MCPServer`** (`from mcp.server import MCPServer`) and **`streamable_http_client`** secured with **OAuth 2.1 (`RFC 8707`/`9207`)** + **`Origin`** header check; use **`tool_search`** when catalogs grow to `45+` tools. |
-| *Who controls MCP Tools, Resources, and Prompts?* | **Tools** = Model-controlled · **Resources** = App-controlled · **Prompts** = User-controlled. |
+| *Who controls MCP Tools, Resources, and Prompts?* | **Tools** are called by the model, **Resources** are attached by the host application, and **Prompts** are templates invoked by the user. |
 | *Can you combine `output_config.format` with Citations?* | **No**—they are incompatible in one request (use a 2-step pipeline: cite first, extract JSON second). |
 | *Can you combine `compact-2026-01-12` with `context-management-2025-06-27`?* | **No**—threshold compaction conflicts with pruning; use **`compact-2026-09-04`** (on-demand) instead. |
-| *What is the difference between `pass@k` and `pass^k`?* | **`pass@k`** = at least 1 of `k` succeeds; **`pass^k`** = all `k` succeed. |
+| *What is the difference between `pass@k` and `pass^k`?* | **`pass@k`** measures whether at least `1` of `k` attempts succeeds, whereas **`pass^k`** measures whether all `k` attempts succeed. |
 | *When do you optimize Precision vs. Recall vs. F1?* | **Precision** when false positives are costly (auto-refunds); **Recall** when false negatives are dangerous (safety/fraud); **F1** for balanced tradeoffs. |
 | *How do you secure untrusted inputs and high-risk tool calls?* | Parse untrusted data in a **tool-less quarantine subagent** (`allowed_tools=[]`), validate URLs against **`SSRF`**, and gate high-risk writes via **`HITL` (`"ask"`/`"defer"`)** + out-of-band token. |
 | *Which Claude Code config wins in a conflict?* | **Enterprise Managed Policy** > CLI Flags > `.claude/settings.local.json` > `.claude/settings.json` > `~/.claude/settings.json`. |

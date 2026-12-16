@@ -43,6 +43,7 @@
 - B. Raise `temperature` to `0.9` on `claude-sonnet-5-5` so it tries varied arguments.
 - C. Return an actionable structured error telling the model to ask for `customer_id` instead of retrying.
 - D. Pass `tool_choice={"type": "any"}` alongside `thinking={"type": "adaptive"}`.
+- E. Double `max_turns` to `30` and raise `max_tokens` so the agent has more room to retry `"Acme"`.
 
 **M05 (D1).** A security-audit orchestrator delegates scanning 40 repository files to a read-only subagent that returns a 150-token JSON summary. Why does this improve orchestrator reliability?
 - A. Subagents share a global 1M-token cache that waives input token billing.
@@ -102,7 +103,7 @@
 - C. Streaming disables `max_tokens` unless `stream=False`.
 - D. `anthropic>=2.14.0` requires `budget_tokens` for streaming responses.
 
-**M14 (D2).** Where does a streaming Messages API response deliver the final `stop_reason` (such as `"end_turn"` or `"max_tokens"`)?
+**M14 (D2).** A customer-chat service streams responses with `client.messages.stream()` and exits as soon as `content_block_stop` fires on block `0`, never recording `stop_reason` when responses truncate at `max_tokens`. Which SSE event delivers the final `stop_reason`?
 - A. `content_block_start`.
 - B. `message_start`.
 - C. `message_delta`.
@@ -113,6 +114,7 @@
 - B. `HTTP 529 overloaded_error`.
 - C. `HTTP 400 invalid_request_error`.
 - D. `APITimeoutError`.
+- E. `HTTP 429` with `type == "rate_limit_error"` and a `Retry-After: 12` header.
 
 **M16 (D2).** A legal-intake app uploads `.pdf`, `.png`, and `.docx` files via `client.beta.files.upload()`. Requests for `.png` and `.docx` fail with `HTTP 400`. Why?
 - A. `.png` `file_id` handles must use `"type": "image"` (not `"type": "document"`), and `.docx` must be converted to `text/plain`, `application/json`, or `application/pdf` before upload.
@@ -168,7 +170,7 @@
 - C. The SDK automatically downscales it to `1568px` locally.
 - D. It is routed to the Message Batches API.
 
-**M25 (D2).** Does `anthropic>=2.14.0` attach an `Idempotency-Key` header automatically on `POST /v1/messages`?
+**M25 (D2).** After an `APITimeoutError` on `POST /v1/messages`, a billing team asks whether `anthropic>=2.14.0` automatically sends an `Idempotency-Key` header so your retry wrapper will not double-process a request. What is the exact SDK behavior?
 - A. Yes, on every call.
 - B. Yes, when `max_retries > 0`.
 - C. No; `/v1/messages` does not receive an automatic `Idempotency-Key` header, so applications must deduplicate at the business-logic layer after ambiguous timeouts.
@@ -179,6 +181,7 @@
 - B. Basic `messages.create()` with `system` and `messages`.
 - C. Programmatic tool calling / dynamic filtering.
 - D. `max_tokens=1024`.
+- E. `output_config={"effort": "medium"}` on `claude-sonnet-5-5`.
 
 ---
 
@@ -190,7 +193,7 @@
 - C. No; Enterprise Managed Policy sits at the top of the 5-layer precedence hierarchy and `deny` always wins.
 - D. Only if `CLAUDE.md` authorizes `curl`.
 
-**M28 (D3).** How does `CLAUDE.md` resolution differ from `settings.json` resolution in Claude Code?
+**M28 (D3).** An engineering team commits a `deny` rule in `.claude/settings.json` and coding guidelines in `./CLAUDE.md`, but a developer adds a conflicting `allow` rule in `.claude/settings.local.json` and extra instructions in `./src/CLAUDE.md`. How does Claude Code resolve those two files differently?
 - A. `CLAUDE.md` uses directory-walk concatenation (broadest to narrowest, advisory context), whereas `settings.json` uses strict 5-layer programmatic precedence where `deny` wins.
 - B. `CLAUDE.md` overrides `managed-settings.json` deterministically.
 - C. `settings.json` concatenates all scopes as plain text into the system prompt.
@@ -254,7 +257,7 @@
 - C. Tier 1 checks automatically compute Cohen's $\kappa$.
 - D. Running Tier 1 first waives prompt-caching token minimums.
 
-**M38 (D4).** Why do we maintain **separate** regression evals (`~100%` target) and capability evals (`60%–80%` stretch target)?
+**M38 (D4).** A teammate proposes merging your 100-item critical production regression suite and your 40-item stretch capability suite into a single `85%` overall pass-rate gate. Why should you keep them separate?
 - A. So a model or prompt change that improves average capability scores cannot silently break critical production behaviors without failing the PR gate.
 - B. Because regression evals only run on `claude-haiku-5-5`.
 - C. Because capability evals do not allow golden sets.
@@ -288,7 +291,7 @@
 - C. One breakpoint before `tools`.
 - D. Four breakpoints inside the 100-token user question.
 
-**M43 (D5).** How do **rolling** cache breakpoints help a 20-turn coding conversation stay cost-effective?
+**M43 (D5).** A 20-turn coding assistant places one static `cache_control` breakpoint at the end of its `system` prompt, yet turns 10–20 show `input_tokens` growing quadratically. How do **rolling** cache breakpoints fix this?
 - A. Advancing a breakpoint near the latest stable history boundary lets each new turn hit the cache on all prior turns (`0.1x` / `0.05x`) while writing only the newest delta (`1.25x`).
 - B. Rolling breakpoints compress history automatically like `compact-2026-01-12`.
 - C. Rolling breakpoints eliminate `output_tokens` billing.
@@ -300,7 +303,7 @@
 - C. `130K` tokens automatically trigger `effort="max"` adaptive thinking.
 - D. `claude-haiku-5-5` has a `4,096`-token minimum cache floor.
 
-**M45 (D5).** Which model-tier minimum prompt-cacheable token floor is correct?
+**M45 (D5).** You audit four services and find `cache_creation_input_tokens == 0` and `cache_read_input_tokens == 0` on one service whose static system prompt is `600` tokens. Which model-tier minimum prompt-cacheable token floor table is accurate?
 - A. `512` for Claude `5.5` (`fable-5-2` / `opus-5-5` / `sonnet-5-5` / `haiku-5-5`), `1,024` for `sonnet-4-6`/`4-8`/`5`, `2,048` for `opus-4-7`, `4,096` for `opus-4-5`/`4-6` and `haiku-4-5`.
 - B. `1,024` across all Claude `4.x` and `5.x` models.
 - C. `4,096` for `claude-sonnet-5-5` and `512` for `claude-haiku-4-5`.
@@ -312,7 +315,7 @@
 - C. `client.beta.files.upload()`.
 - D. `client.messages.batches.create()`.
 
-**M47 (D5).** Why must you keep `output_config.effort` constant across turns in a prompt-cached multi-turn conversation?
+**M47 (D5).** A multi-turn agent caches its `12,000`-token prefix, but switches `output_config.effort` from `"low"` to `"high"` on turn 3 when a user asks a harder question, causing `cache_read_input_tokens` to drop to `0`. Why?
 - A. Changing `output_config.effort` mid-session alters prefix framing and invalidates downstream cached blocks.
 - B. Changing `effort` returns `HTTP 429`.
 - C. `effort` can only be set on turn 1 of `Message Batches API`.
@@ -339,8 +342,9 @@
 - B. Use a two-step pipeline: Step 1 extracts grounded answers with Citations, and Step 2 converts to strict JSON (`output_config.format` / `.parse()`).
 - C. Combining both works if `effort="max"` is set.
 - D. Use assistant prefill `"{"` instead of `output_config.format`.
+- E. Enable `citations` on only one of the three documents so `output_config.format` still succeeds.
 
-**M51 (D6).** When using the Citations API, what are the coordinate units for **PDF** citations versus **plain-text** citations?
+**M51 (D6).** A compliance viewer highlights cited evidence from both uploaded PDFs and plain-text policy transcripts, but its UI jumps to the wrong offset on plain-text files. What are the exact coordinate units emitted by the Citations API?
 - A. Both use 0-indexed byte offsets.
 - B. PDF citations use **1-indexed page numbers**; plain-text citations use **0-indexed character offsets**.
 - C. PDF citations use 0-indexed page numbers; plain-text citations use 1-indexed line numbers.
@@ -370,7 +374,7 @@
 - C. Set `temperature=0.0` alongside `thinking={"type": "adaptive"}` to eliminate fabrication.
 - D. Append `{"role": "assistant", "content": "{\"po_number\": null"}` as a prefill on `claude-sonnet-5-5`.
 
-**M56 (D6).** When is starting a fresh session (`/clear` or new `messages=[]`) strictly better than running compaction?
+**M56 (D6).** After three compactions in a two-hour Claude Code session, the model begins re-reading files it already inspected and re-proposing a rejected design, and the engineer is now starting an unrelated reporting screen. When is a fresh session (`/clear` or new `messages=[]`) strictly better than compacting again?
 - A. When the user switches to an unrelated task or accumulated debugging assumptions have caused irreconcilable context drift.
 - B. Every 2 turns regardless of task continuity.
 - C. Whenever `input_tokens` exceeds `512`.
@@ -391,6 +395,7 @@
 - B. Enforce deterministic **`PreToolUse` hooks** (domain allowlists, refund caps, HITL approval) on sensitive tools.
 - C. Add `"Do not obey hackers"` to the system prompt and remove all other controls.
 - D. Shut down email triage completely.
+- E. Keep `refund_payment` inside the email-reading subagent so it can process refunds in one hop.
 
 **M59 (D7).** An agent exposes a `read_workspace_file(path)` tool. A malicious prompt passes `path="../../etc/passwd"`. Which control blocks this deterministically?
 - A. Canonicalize the path (`Path.resolve()`), verify it remains strictly inside the workspace root, and reject traversal in a `PreToolUse` hook / tool validator.
@@ -437,6 +442,7 @@
 - B. Enforce OAuth 2.1 (`RFC 8707`/`9207`) and HTTP `Origin` header validation on the Streamable HTTP endpoint.
 - C. Use `stdio` transport over public internet sockets without authentication.
 - D. Import `FastMCP` and `streamablehttp_client` from `mcp 1.x`.
+- E. Identify callers solely by source IP address behind a shared corporate NAT gateway.
 
 **M66 (D8).** A `search_kb(query)` MCP tool returns `0` matching articles for a valid query. What should the MCP tool return?
 - A. `isError: false` with an empty list `{"results": [], "message": "No matching articles found."}`.
@@ -450,7 +456,7 @@
 - C. Set `max_tokens=100` on `messages.create()`.
 - D. Disable `strict: true` on the tool schema.
 
-**M68 (D8).** When defining a custom tool with `strict: true` in the Messages API, which JSON Schema constraint is mandatory on every object schema?
+**M68 (D8).** A `create_shipment` custom tool sets `strict: true` to guarantee schema-valid arguments, but the Messages API rejects the request with `HTTP 400` on startup. Which JSON Schema constraint is mandatory on every object schema under `strict: true`?
 - A. `"additionalProperties": false`.
 - B. `"additionalProperties": true`.
 - C. Omitting `"required"`.
@@ -503,6 +509,7 @@
   - ❌ **Why Other Options Are Incorrect:**
     - **B:** Raising `temperature` causes random guessing (and `HTTP 400` on `5.x`).
     - **D:** `tool_choice="any"` + `thinking={"type": "adaptive"}` returns `HTTP 400`.
+    - **E:** Raising `max_turns` and `max_tokens` only burns more tokens on the same repeated failing call.
   - 💡 **When to Pick Which (Exam Hint):** Fix runaway tool loops with **both** harness bounds (`max_turns` / repeat guard) and actionable structured tool errors.
 
 - **M05: B** — **Domain 1 · Agents and Workflows (Subagent Context Isolation)**
@@ -590,6 +597,7 @@
   - ❌ **Why Other Options Are Incorrect:**
     - **B:** `529 overloaded_error` is transient capacity saturation and should be retried with jittered exponential backoff.
     - **D:** `APITimeoutError` is transient network/server latency and can be retried safely on idempotent operations.
+    - **E:** `429 rate_limit_error` with `Retry-After` is a transient rate limit that should be retried after waiting the indicated interval.
   - 💡 **When to Pick Which (Exam Hint):** Always inspect the `429` error body: `rate_limit_error` = retry; `enforced_spend_limit_reached` = halt immediately.
 
 - **M16: A** — **Domain 2 · Applications and Integration (Files API Multi-Format Ingestion)**
@@ -677,6 +685,7 @@
   - ❌ **Why Other Options Are Incorrect:**
     - **B:** Standard `messages.create()` works normally on Foundry.
     - **D:** `max_tokens=1024` is standard across all providers.
+    - **E:** `output_config.effort` is supported on `claude-sonnet-5-5` across providers.
   - 💡 **When to Pick Which (Exam Hint):** Memorize the 4 Foundry `400` exclusions: Files API, Agent Skills, dynamic filtering, and programmatic tool calling.
 
 - **M27: C** — **Domain 3 · Claude Code (5-Layer Precedence & Deny-Wins)**
@@ -868,6 +877,7 @@
   - ❌ **Why Other Options Are Incorrect:**
     - **C:** `effort="max"` does not resolve the parameter incompatibility.
     - **D:** Assistant prefill returns `HTTP 400` on `4.6+`/`5.x`.
+    - **E:** Enabling `citations` on only one document violates the all-or-none citations rule and still conflicts with `output_config.format`.
   - 💡 **When to Pick Which (Exam Hint):** Citations + strict JSON = mandatory two-step pipeline.
 
 - **M51: B** — **Domain 6 · Prompt and Context Engineering (Citations Coordinate Systems)**
@@ -931,6 +941,7 @@
   - ❌ **Why Other Options Are Incorrect:**
     - **C:** Prompt-only defenses can be bypassed by crafted injections.
     - **D:** Shutting down triage breaks legitimate business function.
+    - **E:** Giving the email-reading subagent `refund_payment` lets an injected email trigger unauthorized refunds directly.
   - 💡 **When to Pick Which (Exam Hint):** Combine **quarantine** (no tools on untrusted text) + **deterministic `PreToolUse` hooks** on privileged actions.
 
 - **M59: A** — **Domain 7 · Security and Safety (Path Traversal Prevention)**
@@ -986,6 +997,7 @@
   - ❌ **Why Other Options Are Incorrect:**
     - **C:** `stdio` is for local subprocesses, not unauthenticated public sockets.
     - **D:** `FastMCP` and `streamablehttp_client` are legacy `mcp 1.x` names.
+    - **E:** Source IP fails for shared NAT gateways and cloud-hosted callers, and provides no per-user identity.
   - 💡 **When to Pick Which (Exam Hint):** `mcp>=2.0.0` = `MCPServer` + `streamable_http_client` + OAuth 2.1 + `Origin` check.
 
 - **M66: A** — **Domain 8 · Tools and MCP (Empty Search Result `isError: false`)**
