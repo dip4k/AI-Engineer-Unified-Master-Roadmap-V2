@@ -50,7 +50,7 @@ model=claude-haiku-5-5 input_tokens=108400 cache_creation_input_tokens=108400 ca
 - **Root Cause:** The failover router forwarded first-party Anthropic API payloads unchanged to Microsoft Foundry, which returns `400` for dynamic filtering, Agent Skills, programmatic tool calling, and the Files API.
 - **Correct Fix:** Implement a capability-aware gateway that transforms or strips unsupported beta features when routing to Foundry, or routes feature-dependent traffic to a parity-verified endpoint.
 - **Rejected Alternatives:** Retrying against Foundry with backoff (`400` is deterministic, never transient).
-- **Twister / Follow-Up:** *What if the architecture team proposes migrating the entire stateful agent loop to `Claude Managed Agents` so they can fail over seamlessly across Anthropic first-party, Amazon Bedrock, Google Vertex AI, and Microsoft Foundry?* **Answer:** `Claude Managed Agents` is a first-party Anthropic service and is **unavailable on Bedrock, Vertex AI, and Microsoft Foundry**—for cross-cloud failover, keep the orchestration loop portable using the Messages API or `claude-agent-sdk` over a capability-aware gateway.
+- **Twister / Follow-Up:** *What if the architecture team proposes migrating the entire stateful agent loop to `Claude Managed Agents` so they can fail over seamlessly across Anthropic first-party, Amazon Bedrock, Google Vertex AI, and Microsoft Foundry?* **Answer:** `Claude Managed Agents` is GA on Anthropic first-party and in Public Preview on Amazon Bedrock (AgentCore), but is **unavailable on Google Vertex AI and Microsoft Foundry**—for full cross-cloud failover, keep the orchestration loop portable using the Messages API or `claude-agent-sdk` over a capability-aware gateway.
 
 ---
 

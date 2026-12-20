@@ -67,7 +67,7 @@ A streaming customer-chat backend treats `HTTP 200 OK` as a guarantee of full re
 ### `M08` (`D2`)
 An architecture team is designing a multi-region, multi-cloud failover layer between Anthropic first-party, Amazon Bedrock, and Google Vertex AI. Which two constraints must their router account for? *(Select TWO.)*
 - **A.** `Claude Managed Agents` (`managed-agents-2026-04-01`) works identically on Bedrock and Vertex AI.
-- **B.** `Claude Managed Agents` is unavailable on Bedrock, Vertex AI, and Foundry; failover paths must use self-hosted orchestration or first-party-only routing for Managed Agents workloads.
+- **B.** `Claude Managed Agents` is unavailable on Vertex AI and Foundry (and only Public Preview on Bedrock AgentCore); failover paths must use self-hosted orchestration or parity-verified routing.
 - **C.** Model IDs and beta header names differ across first-party, Bedrock, and Vertex AI, requiring a provider-aware mapping table and parity-tested fallback payloads.
 - **D.** `Files API` `file_id` handles created on first-party are automatically valid on Bedrock.
 
@@ -345,11 +345,11 @@ Across 250 engineers, several teams have installed unvetted community MCP server
   - **When to Pick Which (Exam Hint):** Always parse SSE frames and verify terminal `stop_reason` before JSON-decoding streamed outputs; retry `529` with jittered backoff and log `request-id`.
 
 - **M08: B, C.** — *Domain 2 · Multi-Cloud Failover Constraints*
-  - **Why Correct:** `Claude Managed Agents` (`managed-agents-2026-04-01`) is unavailable on Bedrock, Vertex AI, and Foundry, so failover paths must use self-hosted orchestration or first-party-only routing. Additionally, model IDs and beta header names differ across first-party, Bedrock, and Vertex AI, requiring a provider-aware mapping table and parity-tested fallback payloads.
+  - **Why Correct:** `Claude Managed Agents` (`managed-agents-2026-04-01`) is GA on Anthropic's first-party API, in Public Preview on Amazon Bedrock (AgentCore), and unavailable on Vertex AI and Foundry, so cross-cloud failover paths must use self-hosted orchestration or parity-verified routing. Additionally, model IDs and beta header names differ across first-party, Bedrock, and Vertex AI, requiring a provider-aware mapping table and parity-tested fallback payloads.
   - **Why Other Options Are Incorrect:**
-    - **A:** `Claude Managed Agents` does not run on Bedrock or Vertex AI; assuming it works identically will break failover.
+    - **A:** `Claude Managed Agents` is unavailable on Vertex AI and only in Public Preview on Bedrock (AgentCore); assuming identical GA parity across both will break failover.
     - **D:** `Files API` `file_id` handles are scoped to Anthropic's first-party API and are not valid on Bedrock.
-  - **When to Pick Which (Exam Hint):** Build a provider-mapping table (model IDs, beta headers) and parity-test core payloads for cross-cloud failover; keep Managed Agents and Files API strictly on first-party paths.
+  - **When to Pick Which (Exam Hint):** Build a provider-mapping table (model IDs, beta headers) and parity-test core payloads for cross-cloud failover; route `Managed Agents` and `Files API` only to parity-verified endpoints (1P GA, or Bedrock AgentCore Public Preview for Managed Agents).
 
 - **M09: D.** — *Domain 2 · Non-Transient Spend-Cap Circuit Breaking*
   - **Why Correct:** `HTTP 429` with `error_code="enforced_spend_limit_reached"` is a hard billing cap, not transient rate-limit congestion. Classifying it as non-transient, tripping a circuit breaker immediately without retrying, and paging the billing owner stops futile 32-second retry loops across 200 workers.

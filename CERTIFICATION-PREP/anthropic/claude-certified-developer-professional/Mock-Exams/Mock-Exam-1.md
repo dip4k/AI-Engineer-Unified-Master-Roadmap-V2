@@ -75,7 +75,7 @@ A high-volume service hits `HTTP 429` with `error_code="enforced_spend_limit_rea
 A team plans a cross-cloud failover from Anthropic's first-party API to Amazon Bedrock and Microsoft Foundry. Their primary app relies on `Claude Managed Agents` (`managed-agents-2026-04-01`) and `Files API`. Which statement is true?
 - **A.** Both features work identically on Bedrock and Foundry with zero changes if `anthropic-version` is pinned.
 - **B.** Only `Files API` fails on Bedrock and Foundry; `Claude Managed Agents` works across all cloud providers.
-- **C.** `Claude Managed Agents` is unavailable on Bedrock/Vertex/Foundry and Foundry rejects `Files API`; adapt or route by parity.
+- **C.** `Claude Managed Agents` is unavailable on Vertex/Foundry (Public Preview on Bedrock AgentCore) and Foundry rejects `Files API`; adapt or route by parity.
 - **D.** `Claude Managed Agents` requires `budget_tokens` on Microsoft Foundry instead of `adaptive` thinking.
 
 ### `M10` (`D2`)
@@ -353,12 +353,12 @@ An enterprise rolls out Claude Code across 300 engineers and wants consistent MC
   - **When to Pick Which (Exam Hint):** Choose an immediate circuit breaker + billing alert for `enforced_spend_limit_reached`; use exponential backoff with jitter only for standard `RPM`/`ITPM`/`OTPM` `429`s and `529`s.
 
 - **M09: C.** — *Domain 2 · Cross-Cloud Feature Parity Constraints*
-  - **Why Correct:** `Claude Managed Agents` (`managed-agents-2026-04-01`) is a first-party-only service unavailable on Amazon Bedrock, Vertex AI, and Microsoft Foundry, and Foundry returns `HTTP 400` on the `Files API`. Cross-cloud failover therefore requires architectural adaptation or parity-verified routing.
+  - **Why Correct:** `Claude Managed Agents` (`managed-agents-2026-04-01`) is GA on Anthropic's first-party API, in Public Preview on Amazon Bedrock (AgentCore), and unavailable on Vertex AI and Microsoft Foundry, while Foundry returns `HTTP 400` on the `Files API`. Cross-cloud failover therefore requires architectural adaptation or parity-verified routing.
   - **Why Other Options Are Incorrect:**
     - **A:** Neither feature works unchanged on Bedrock and Foundry, so zero-change failover will fail immediately.
-    - **B:** Managed Agents does not work on Bedrock, Vertex AI, or Foundry, so it is not only `Files API` that fails.
+    - **B:** Managed Agents is unavailable on Vertex AI and Microsoft Foundry (and only Public Preview on Bedrock AgentCore), so it does not work across all cloud providers.
     - **D:** Managed Agents is unavailable on Foundry altogether, and `budget_tokens` is a deprecated pre-`4.7` thinking parameter.
-  - **When to Pick Which (Exam Hint):** Choose architectural adaptation or parity-verified endpoints whenever failing over to Bedrock/Vertex/Foundry from first-party-only features (`Managed Agents`, `Files API`, `Agent Skills`, programmatic tool calling).
+  - **When to Pick Which (Exam Hint):** Choose architectural adaptation or parity-verified endpoints whenever failing over to Bedrock/Vertex/Foundry from features with partial or first-party-only cloud parity (`Managed Agents`, `Files API`, `Agent Skills`, programmatic tool calling).
 
 - **M10: B.** — *Domain 2 · Message Batches API + Prompt Caching*
   - **Why Correct:** With a 12-hour latency SLA, moving the 80,000 transcript evaluations to the Message Batches API captures a 50% cost discount within a 24-hour window while avoiding realtime `ITPM` limits. Stacking prompt caching on the shared 2,000-token rubric prefix further slashes input token cost.

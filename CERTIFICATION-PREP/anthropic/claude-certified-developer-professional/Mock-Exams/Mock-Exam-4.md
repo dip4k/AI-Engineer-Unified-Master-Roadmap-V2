@@ -74,7 +74,7 @@ A microservice's retry decorator catches all non-200 errors and `stop_reason` va
 ### `M09` (`D2`)
 A team builds a multi-cloud failover layer across Anthropic first-party, Amazon Bedrock, and Microsoft Foundry. Which two platform invariants must they design around? *(Select TWO.)*
 - **A.** `Claude Managed Agents` (`managed-agents-2026-04-01`) runs natively on Bedrock and Foundry with zero changes.
-- **B.** `Claude Managed Agents` is absent on Bedrock/Vertex/Foundry, and Foundry rejects `Files API` with `400`.
+- **B.** `Claude Managed Agents` is unavailable on Vertex/Foundry (Public Preview on Bedrock AgentCore), and Foundry rejects `Files API` with `400`.
 - **C.** `budget_tokens` is required on `claude-sonnet-5-5` when running on Bedrock.
 - **D.** Model IDs, beta headers, and feature support differ by provider, requiring parity-tested payloads.
 
@@ -353,11 +353,11 @@ An enterprise standardizes Claude Code across 400 developers and wants consisten
   - **When to Pick Which (Exam Hint):** Never lump `HTTP 429/529`, `stop_reason="max_tokens"`, and `stop_reason="refusal"` into one generic retry loop.
 
 - **M09: B, D.** — *Domain 2 · Cross-Provider Feature & Payload Parity*
-  - **Why Correct:** `Claude Managed Agents` (`managed-agents-2026-04-01`) is unavailable on Bedrock, Vertex AI, and Microsoft Foundry, and Foundry returns `400` on `Files API` calls (**B**); additionally, model IDs, beta headers, and supported features differ across providers, requiring parity-tested payloads and provider-specific model mapping (**D**).
+  - **Why Correct:** `Claude Managed Agents` (`managed-agents-2026-04-01`) is GA on first-party API, in Public Preview on Amazon Bedrock (AgentCore), and unavailable on Vertex AI and Microsoft Foundry, and Foundry returns `400` on `Files API` calls (**B**); additionally, model IDs, beta headers, and supported features differ across providers, requiring parity-tested payloads and provider-specific model mapping (**D**).
   - **Why Other Options Are Incorrect:**
-    - **A:** `Claude Managed Agents` is an Anthropic first-party beta and is not available natively on Bedrock or Foundry.
+    - **A:** `Claude Managed Agents` is GA on Anthropic first-party and in Public Preview on Bedrock (AgentCore), but is unavailable on Microsoft Foundry.
     - **C:** `budget_tokens` is deprecated on `4.7+`/`5.x` models (`claude-sonnet-5-5`) across providers and is not required on Bedrock.
-  - **When to Pick Which (Exam Hint):** Multi-cloud failover requires parity-tested payloads, provider-specific model IDs, and avoiding first-party-only APIs (`Managed Agents`, `Files API` on Foundry) on fallback paths.
+  - **When to Pick Which (Exam Hint):** Multi-cloud failover requires parity-tested payloads, provider-specific model IDs, and avoiding unsupported APIs (`Managed Agents` on Vertex/Foundry, `Files API` on Foundry) on fallback paths.
 
 - **M10: C.** — *Domain 2 · Message Batches API + Prompt Caching*
   - **Why Correct:** With a 10-hour SLA and 60,000 chats sharing a 1,500-token rubric, the Message Batches API (`50%` cost discount, 24-hour async window, separate throughput pool from realtime `ITPM`) combined with prompt caching on the rubric prefix solves both cost and throughput.

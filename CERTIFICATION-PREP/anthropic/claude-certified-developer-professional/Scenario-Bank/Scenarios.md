@@ -79,12 +79,12 @@ Work through each case study below to master the **key facts**, **anti-patterns*
 - **Realistic Situation:** A primary first-party Anthropic API service uses `Files API`, `Agent Skills`, `Programmatic Tool Calling (PTC)`, and `Claude Managed Agents`. During a regional capacity event, the API gateway fails over traffic unchanged to **Microsoft Foundry**, and 100% of failover requests fail with **HTTP `400`**.
 - **Key Facts & Invariants Tested:**
   - **Microsoft Foundry Exclusions:** Foundry returns **HTTP `400`** on **Dynamic Filtering**, **Agent Skills**, **Programmatic Tool Calling (`PTC`)**, and the **Files API**.
-  - **Managed Agents Parity:** **Claude Managed Agents** is unavailable on Bedrock, Vertex AI, and Microsoft Foundry.
+  - **Managed Agents Parity:** **Claude Managed Agents** is GA on Anthropic first-party and in Public Preview on Amazon Bedrock (AgentCore), and **unavailable on Google Vertex AI and Microsoft Foundry**.
   - **Inline PDF Parity:** `128 MB` first-party vs. `~32 MB` on Bedrock/Vertex/Foundry.
 - **Recommended Decision & Why:** Build a **capability-aware gateway**: when routing failover traffic to Foundry (or Bedrock/Vertex), strip/emulate unsupported beta features (`Files API` -> inline `<= 32 MB`, `Agent Skills` -> explicit `system` instructions, `PTC` -> standard `tool_use`), or route feature-dependent traffic only to parity-verified endpoints.
 - **Exam Options & Distractor Breakdown:**
   - *Option A (Tempting Distractor):* Configure `max_retries=5` on the Foundry client so `400`s recover. -> **Why it fails:** `400` is a deterministic unsupported-feature error.
-  - *Option B (Tempting Distractor):* Fail over `Claude Managed Agents` traffic to Bedrock instead of Foundry. -> **Why it fails:** Managed Agents is unavailable on Bedrock and Vertex AI too.
+  - *Option B (Tempting Distractor):* Fail over `Claude Managed Agents` traffic to Google Vertex AI instead of Foundry. -> **Why it fails:** Managed Agents is unavailable on Vertex AI too (it is GA on 1P and Public Preview only on Amazon Bedrock AgentCore).
   - *Option C (Tempting Distractor):* Add `Idempotency-Key` headers to `/v1/messages` during failover. -> **Why it fails:** `/v1/messages` does not support `Idempotency-Key`, and it does not fix `400` feature exclusions.
   - *Option D (Winning Answer):* Capability-aware gateway routing that transforms/strips unsupported features per target cloud or routes to parity-verified endpoints.
 - **Follow-Up Twisters:**

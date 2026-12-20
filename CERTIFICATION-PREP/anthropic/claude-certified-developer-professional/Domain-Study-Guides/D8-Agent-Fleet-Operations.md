@@ -117,7 +117,7 @@ fleet = [
     WorktreeResult(
         worktree_id="wt-1",
         branch="agent/auth",
-        modified_files=("src/auth.py",),
+        touched_files=("src/auth.py",),
         tests_passed=True,
         lint_passed=True,
         ai_review_shadow_only=True,
@@ -126,7 +126,7 @@ fleet = [
     WorktreeResult(
         worktree_id="wt-2",
         branch="agent/ui",
-        modified_files=("src/ui.py",),
+        touched_files=("src/ui.py",),
         tests_passed=True,
         lint_passed=True,
         ai_review_shadow_only=False,

@@ -345,12 +345,12 @@ Engineers across 12 teams publish custom `SKILL.md` skills to an internal repo, 
   - **When to Pick Which (Exam Hint):** Always pair exponential backoff with **full jitter** and `Retry-After` header handling to prevent thundering-herd retry storms.
 
 - **M08: D.** — *Domain 2 · Cross-Provider Feature Parity Gaps*
-  - **Why Correct:** `Claude Managed Agents` (`managed-agents-2026-04-01`) is unavailable on Bedrock, Vertex AI, and Microsoft Foundry, and Foundry returns `HTTP 400` on `Files API` calls, so workloads depending on them will fail on failover.
+  - **Why Correct:** `Claude Managed Agents` (`managed-agents-2026-04-01`) is GA on first-party API, in Public Preview on Amazon Bedrock (AgentCore), and unavailable on Vertex AI and Microsoft Foundry, and Foundry returns `HTTP 400` on `Files API` calls, so workloads depending on them will fail on Foundry failover.
   - **Why Other Options Are Incorrect:**
     - **A:** Standard `messages.create()` with adaptive thinking and mapped model IDs is supported across Bedrock and Foundry.
     - **B:** `output_config.format` JSON extraction works across providers when using each provider's mapped model ID.
     - **C:** Stateless single-turn classification with `cache_control` is portable across providers.
-  - **When to Pick Which (Exam Hint):** Never assume first-party-only features (`Managed Agents`, `Files API` on Foundry) exist on Bedrock/Vertex/Foundry failover paths.
+  - **When to Pick Which (Exam Hint):** Never assume features like `Managed Agents` (GA on 1P, Public Preview on Bedrock AgentCore, unavailable on Vertex/Foundry) or `Files API` (rejected with `HTTP 400` on Foundry) are uniformly available across failover paths.
 
 - **M09: B.** — *Domain 2 · Prompt Versioning, Canary Rollout & Instant Rollback*
   - **Why Correct:** Storing versioned prompt artifacts in git, running a 5% canary comparing schema validity and behavioral SLIs, and keeping instant version-pin rollback prevents silent parser breakage during prompt updates.

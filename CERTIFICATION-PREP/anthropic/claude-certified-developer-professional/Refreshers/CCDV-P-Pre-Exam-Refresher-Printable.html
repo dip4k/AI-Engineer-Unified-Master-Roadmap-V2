@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CCDV-P v1.0 Exam Refresher &amp; Quick Guide (Printable)</title>
+<style>
+  @page {
+    size: A4;
+    margin: 13mm 14mm 14mm 14mm;
+    @top-left {
+      content: "CCDV-P v1.0 Exam Refresher & Quick Guide";
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      color: #475569;
+    }
+    @top-right {
+      content: "Claude Certified Developer - Professional";
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      color: #475569;
+    }
+    @bottom-left {
+      content: "Deepak Chauhan · github.com/dip4k";
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      color: #334155;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      color: #1E293B;
+    }
+  }
+
+  @page :first {
+    @top-left { content: none; }
+    @top-right { content: none; }
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #FFFFFF;
+    color: #1E293B;
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    font-size: 10.2pt;
+    line-height: 1.5;
+  }
+
+  .container {
+    max-width: 182mm;
+    margin: 0 auto;
+    padding: 0;
+  }
+
+  a {
+    color: #0F172A;
+    text-decoration: underline;
+  }
+
+  .doc-header {
+    border-bottom: 1.5px solid #334155;
+    padding-bottom: 9px;
+    margin-bottom: 14px;
+  }
+
+  .doc-header h1 {
+    margin: 0 0 4px 0;
+    font-size: 17.5pt;
+    font-weight: 700;
+    color: #0F172A;
+    letter-spacing: -0.2px;
+  }
+
+  .doc-subtitle {
+    margin: 0 0 5px 0;
+    font-size: 10.2pt;
+    color: #334155;
+  }
+
+  .doc-meta {
+    margin: 0;
+    font-size: 8.8pt;
+    color: #334155;
+  }
+
+  h2 {
+    font-size: 13pt;
+    font-weight: 700;
+    color: #0F172A;
+    border-bottom: 1px solid #94A3B8;
+    padding-bottom: 3px;
+    margin: 0 0 8px 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h3 {
+    font-size: 10.8pt;
+    font-weight: 600;
+    color: #0F172A;
+    margin: 12px 0 5px 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h4 {
+    font-size: 9.8pt;
+    font-weight: 600;
+    color: #0F172A;
+    margin: 9px 0 4px 0;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p {
+    margin: 4px 0 7px 0;
+  }
+
+  .section-intro {
+    color: #334155;
+    font-size: 9.7pt;
+    margin: 0 0 10px 0;
+  }
+
+  ul, ol {
+    margin: 4px 0 9px 0;
+    padding-left: 20px;
+  }
+
+  li {
+    margin-bottom: 4px;
+  }
+
+  strong {
+    font-weight: 600;
+    color: #0F172A;
+  }
+
+  code {
+    font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+    font-size: 8.9pt;
+    color: #0F172A;
+    background: #F1F5F9;
+    padding: 0 3.5px;
+    border-radius: 2px;
+  }
+
+  pre {
+    font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+    font-size: 8.4pt;
+    line-height: 1.4;
+    color: #0F172A;
+    background: #F8FAFC;
+    border-left: 2.5px solid #94A3B8;
+    padding: 7px 11px;
+    margin: 5px 0 8px 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  pre code {
+    background: transparent;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  .topic-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 12px;
+  }
+
+  .page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .flow-wrap {
+    margin: 6px 0 9px 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  svg.flow {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 12px 0;
+    font-size: 9pt;
+    line-height: 1.4;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  th {
+    background: #F1F5F9;
+    color: #0F172A;
+    font-weight: 600;
+    text-align: left;
+    border-top: 1px solid #64748B;
+    border-bottom: 1px solid #64748B;
+    padding: 5px 7px;
+  }
+
+  td {
+    border-bottom: 1px solid #E2E8F0;
+    padding: 4.5px 7px;
+    vertical-align: top;
+    color: #1E293B;
+  }
+
+  .num-right {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .hook {
+    margin: 3px 0 8px 0;
+    padding-left: 9px;
+    border-left: 2px solid #CBD5E1;
+    color: #334155;
+    font-size: 9.4pt;
+  }
+
+  .checklist {
+    list-style-type: none;
+    padding-left: 4px;
+  }
+
+  .doc-end-footer {
+    margin-top: 16px;
+    padding-top: 7px;
+    border-top: 1px solid #CBD5E1;
+    font-size: 9pt;
+    color: #475569;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- TITLE -->
+  <div class="doc-header">
+    <h1>CCDV-P v1.0 Exam Refresher &amp; Quick Guide</h1>
+    <p class="doc-subtitle">Claude Certified Developer - Professional | Complete Pre-Exam &amp; Mock-Exam Study Reference</p>
+    <p class="doc-meta">70 Items (60 Scored + 10 Unscored Pretest) &middot; 120 Min (~1.7 min/item) &middot; Passing: 720/1,000 &middot; Fee: $175 USD &middot; Effective November 2026 (v1.0) &middot; By Deepak Chauhan (<a href="https://github.com/dip4k">github.com/dip4k</a>)</p>
+  </div>
+
+  <!-- SECTION 1 -->
+  <h2>1. Exam Logistics, Three-Pass Pacing &amp; 60-Second Triage</h2>
+  <p class="section-intro">This refresher is your calm, high-yield companion right before a mock exam or the real <strong>Claude Certified Developer &ndash; Professional (<code>CCDV-P v1.0</code>)</strong> exam. Unlike Foundations (<code>CCDV-F</code>), which checks whether you know how the Application Programming Interface (<code>API</code>) works, Professional tests whether you can make sound production trade-offs under real constraints such as Zero Data Retention (<code>ZDR</code>), cloud feature parity, Service Level Objectives (<code>SLOs</code>), evaluation reliability, and multi-agent fleet safety.</p>
+
+  <div class="topic-block">
+    <h3>Official Exam Scoring &amp; Policies</h3>
+    <ul>
+      <li><strong>Criterion-referenced scoring:</strong> Your pass or fail outcome depends strictly on your total scaled score reaching <code>720</code> on a <code>100&ndash;1,000</code> scale. Domain percentage bars on your score report are diagnostic feedback only, so a slightly weaker score in an <code>8%</code> domain will not fail you if your overall score clears <code>720</code>.</li>
+      <li><strong>Unscored pretest items:</strong> Ten of the <code>70</code> items are unscored experimental items mixed invisibly into the exam alongside the <code>60</code> scored items. If a scenario feels unusually ambiguous or niche, choose your strongest defensible answer, flag it for review, and protect your pacing.</li>
+      <li><strong>Multiple-response items:</strong> Each question explicitly states whether to select one option or more than one option. Read the bold selection count before locking in your choice so you never drop easy points by stopping early.</li>
+      <li><strong>Cancellation and reschedule windows:</strong> Online proctored exams (<code>OnVUE</code>) allow rescheduling or cancellation up to <strong>1 hour</strong> before your appointment, whereas in-person Pearson VUE test centers require <strong>48 hours</strong> of advance notice. Missing those windows forfeits the <code>$175 USD</code> fee.</li>
+      <li><strong>Retake and renewal policy:</strong> After an unsuccessful attempt, waiting periods are <strong>14 days</strong> (first fail), <strong>30 days</strong> (second fail), and <strong>90 days</strong> (third fail), with a cap of <strong>4 attempts</strong> in any rolling 12-month period. The credential remains valid for <strong>12 months</strong>, and on-time renewal is a free, non-proctored assessment on the Anthropic Partner Academy.</li>
+    </ul>
+  </div>
+
+  <div class="topic-block">
+    <h3>Domain Weights &amp; Three-Pass Time Budget (120 Minutes)</h3>
+    <p>Because Domains 1 and 2 together represent <strong>37%</strong> of the exam (~22 scored items), prioritize rock-solid mastery of agent orchestration, reliability, cloud parity, and retrieval grounding first.</p>
+    <table>
+      <thead>
+        <tr><th>Domain</th><th>Content Domain</th><th class="num-right">Weight</th><th class="num-right">Scored</th><th class="num-right">Budget</th><th>Primary Exam Focus</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>D2</strong></td><td>Production Integration, Reliability, and Knowledge Grounding</td><td class="num-right"><strong>20%</strong></td><td class="num-right">~12</td><td class="num-right">24 min</td><td>Retry vs. stop reasons, Server-Sent Events (<code>SSE</code>), cloud parity, Batch API, Model Context Protocol (<code>MCP</code>), retrieval</td></tr>
+        <tr><td><strong>D1</strong></td><td>Advanced Agent Architecture and Orchestration</td><td class="num-right"><strong>17%</strong></td><td class="num-right">~10</td><td class="num-right">20 min</td><td>Hub-and-spoke isolation, durable checkpoints, compaction policies, workflow vs. agent</td></tr>
+        <tr><td><strong>D3</strong></td><td>Observability and Production Monitoring</td><td class="num-right"><strong>12%</strong></td><td class="num-right">~7</td><td class="num-right">14 min</td><td>OpenTelemetry (<code>OTel</code>) single-source tracing, <code>ZDR</code> <code>NO_CONTENT</code>, burn-rate <code>SLOs</code>, trace cohorts</td></tr>
+        <tr><td><strong>D5</strong></td><td>Evaluation Engineering and Quality Assurance</td><td class="num-right"><strong>12%</strong></td><td class="num-right">~7</td><td class="num-right">14 min</td><td><code>pass@k</code> vs. <code>pass^k</code>, judge calibration, Cohen&rsquo;s kappa, online A/B and shadow evaluation</td></tr>
+        <tr><td><strong>D7</strong></td><td>Runtime Guardrails and Production Security</td><td class="num-right"><strong>11%</strong></td><td class="num-right">~7</td><td class="num-right">13 min</td><td>Exfiltration triad, deterministic hooks, workload identity federation, secure remote <code>MCP</code></td></tr>
+        <tr><td><strong>D4</strong></td><td>Advanced Debugging and Incident Response</td><td class="num-right"><strong>10%</strong></td><td class="num-right">~6</td><td class="num-right">12 min</td><td>Fault isolation across layers, refusal cohorts, postmortems converted to regression tests</td></tr>
+        <tr><td><strong>D8</strong></td><td>Agent Fleet Operations for Software Delivery</td><td class="num-right"><strong>10%</strong></td><td class="num-right">~6</td><td class="num-right">12 min</td><td><code>git --worktree</code> isolation, shadow-mode AI code review, unattended responders, managed settings</td></tr>
+        <tr><td><strong>D6</strong></td><td>Cost and Latency Optimization at Scale</td><td class="num-right"><strong>8%</strong></td><td class="num-right">~5</td><td class="num-right">11 min</td><td>Prompt-cache floors, Haiku <code>5.5</code> <code>&gt;100K</code> cliff, Time-to-First-Token (<code>TTFT</code>) vs. total latency</td></tr>
+        <tr><td><strong>Total</strong></td><td><strong>All 8 Domains (25 named skills)</strong></td><td class="num-right"><strong>100%</strong></td><td class="num-right"><strong>60</strong> (+10)</td><td class="num-right"><strong>120 min</strong></td><td>Scenario-based production trade-offs</td></tr>
+      </tbody>
+    </table>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 680 56" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="6" width="205" height="44" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="104" y="24" text-anchor="middle" font-size="10" font-weight="600" fill="#0F172A">Pass 1 (0:00&ndash;0:45)</text>
+        <text x="104" y="39" text-anchor="middle" font-size="8.8" fill="#334155">~35 direct items &middot; Flag dense stems</text>
+        <line x1="207" y1="28" x2="233" y2="28" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="233,24 240,28 233,32" fill="#475569"/>
+        <rect x="242" y="6" width="205" height="44" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="344" y="24" text-anchor="middle" font-size="10" font-weight="600" fill="#0F172A">Pass 2 (0:45&ndash;1:45)</text>
+        <text x="344" y="39" text-anchor="middle" font-size="8.8" fill="#334155">~35 scenario items &middot; Read choices first</text>
+        <line x1="447" y1="28" x2="473" y2="28" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="473,24 480,28 473,32" fill="#475569"/>
+        <rect x="482" y="6" width="196" height="44" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="580" y="24" text-anchor="middle" font-size="10" font-weight="600" fill="#0F172A">Pass 3 (1:45&ndash;2:00)</text>
+        <text x="580" y="39" text-anchor="middle" font-size="8.8" fill="#334155">Flagged items only &middot; Zero blank answers</text>
+      </svg>
+    </div>
+  </div>
+
+  <div class="topic-block">
+    <h3>60-Second Triage &amp; Fast Elimination Checklist</h3>
+    <p>Before comparing subtle wording between your final two options, run this quick elimination filter to clear out impossible distractors:</p>
+    <ul class="checklist">
+      <li>&#9744; <strong>Circle the single binding constraint first:</strong> Look for <code>ZDR</code>, <code>Microsoft Foundry</code>, <code>Vertex AI</code>, <code>Amazon Bedrock</code>, <code>&lt; 3s</code> latency, <code>must never execute</code>, or <code>audit trail</code>. One hard constraint usually eliminates two options immediately.</li>
+      <li>&#9744; <strong>Reject prompt-only security and compliance fixes:</strong> Whenever an option says <em>&ldquo;strengthen the system prompt&rdquo;</em> to stop data exfiltration, prompt injection, or destructive actions, eliminate it in favor of deterministic code, hooks, allowlists, or sandboxes.</li>
+      <li>&#9744; <strong>Reject <code>HTTP 400</code> and unsupported-feature traps:</strong> Cross out <code>budget_tokens</code> or <code>temperature</code>/<code>top_p</code>/<code>top_k</code> on <code>4.7+</code>/<code>5.x</code>, assistant prefill on <code>4.6+</code>, combining <code>compact-2026-01-12</code> with <code>clear_tool_uses_20250919</code>, combining <code>output_config.format</code> with Citations, or sending <code>Files API</code> calls to Microsoft Foundry.</li>
+      <li>&#9744; <strong>Reject silent error masking and blind averaging:</strong> Cross out returning <code>[]</code> on a timeout, marking <code>0</code> valid search hits as <code>isError: true</code>, averaging two conflicting authoritative numbers, or trusting overall accuracy without stratified cohort audits.</li>
+      <li>&#9744; <strong>Reject retrying non-transient failures:</strong> Cross out retrying <code>429 enforced_spend_limit_reached</code>, <code>stop_reason == "max_tokens"</code>, <code>stop_reason == "refusal"</code>, or <code>HTTP 404</code> retired model IDs with an unchanged payload.</li>
+      <li>&#9744; <strong>Reject uncalibrated automation on day one:</strong> Cross out turning on an uncalibrated Large Language Model (<code>LLM</code>) judge or AI code reviewer as a blocking Continuous Integration (<code>CI</code>) merge gate without shadow mode, position-bias swapping, and human agreement checks.</li>
+    </ul>
+  </div>
+
+  <!-- SECTION 2 -->
+  <div class="page-break"></div>
+  <h2>2. Key Terms, Concepts, Flows &amp; Essential Code/Config Patterns</h2>
+  <p class="section-intro">This section walks through all eight domains (<code>A</code> through <code>H</code>) in plain English first, explains why each production pattern exists, shows a visual flow where helpful, and gives you a concise Python <code>3.12+</code> or configuration snippet you can mentally trace during the exam.</p>
+
+  <div class="topic-block">
+    <h3>A. Stop-Condition Branching, SSE Terminal Checks &amp; Retry Resilience (D2.1, D4.1)</h3>
+    <p class="hook"><strong>Why this matters:</strong> A single retry wrapper around every API exception is one of the most common causes of production outages and wasted spend. <code>HTTP 200 OK</code> on a streaming request only tells you that the connection opened, not that the model finished generating a safe, complete answer. You must separate <strong>transient capacity errors</strong> (retry with exponential backoff and jitter) from <strong>hard limits, truncation, refusals, and server-side tool pauses</strong>.</p>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 680 94" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="20" width="126" height="52" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="65" y="42" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">API / SSE Arrives</text>
+        <text x="65" y="56" text-anchor="middle" font-size="8.4" fill="#334155">Check HTTP + stop</text>
+        <line x1="128" y1="46" x2="152" y2="46" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="152,42 159,46 152,50" fill="#475569"/>
+        <rect x="160" y="6" width="158" height="36" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="239" y="21" text-anchor="middle" font-size="9" font-weight="600" fill="#0F172A">429 rate / 529 overload</text>
+        <text x="239" y="34" text-anchor="middle" font-size="8.2" fill="#334155">Backoff + jitter + fallback</text>
+        <rect x="160" y="52" width="158" height="36" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="239" y="67" text-anchor="middle" font-size="9" font-weight="600" fill="#0F172A">Hard cap 429 / 400 / 404</text>
+        <text x="239" y="80" text-anchor="middle" font-size="8.2" fill="#334155">Do NOT retry; trip breaker</text>
+        <line x1="318" y1="46" x2="344" y2="46" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="344,42 351,46 344,50" fill="#475569"/>
+        <rect x="352" y="20" width="152" height="52" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="428" y="42" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">Check stop_reason</text>
+        <text x="428" y="56" text-anchor="middle" font-size="8.4" fill="#334155">pause_turn / max_tokens / refusal</text>
+        <line x1="504" y1="46" x2="530" y2="46" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="530,42 537,46 530,50" fill="#475569"/>
+        <rect x="538" y="20" width="140" height="52" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="608" y="42" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">Branch Outcome</text>
+        <text x="608" y="56" text-anchor="middle" font-size="8.4" fill="#334155">Resume, chunk, or fallback</text>
+      </svg>
+    </div>
+<pre><code>import random
+from typing import Any
+
+def handle_claude_outcome(
+    *, http_status: int, error_type: str | None, stop_reason: str | None,
+    saw_message_stop: bool, attempt: int,
+) -> dict[str, Any]:
+    """Classify a Claude Messages API or SSE stream outcome before retrying."""
+    if http_status == 429 and error_type == "enforced_spend_limit_reached":
+        return {"action": "circuit_break_and_alert_billing", "retry": False}
+    if error_type == "overloaded_error" or (http_status == 200 and not saw_message_stop):
+        delay = min(30.0, (2 ** attempt)) * random.uniform(0.5, 1.0)
+        return {"action": "discard_partial_and_retry", "retry": True, "sleep_s": round(delay, 2)}
+    if http_status in (429, 529) and error_type in ("rate_limit_error", "overloaded_error"):
+        delay = min(30.0, (2 ** attempt)) * random.uniform(0.5, 1.0)
+        return {"action": "retry_with_backoff_and_region_fallback", "retry": True, "sleep_s": round(delay, 2)}
+    if http_status in (400, 404):
+        return {"action": "fix_payload_or_migrate_model", "retry": False}
+    if stop_reason == "max_tokens":
+        return {"action": "increase_max_tokens_or_chunk_task", "retry": False}
+    if stop_reason == "refusal":
+        return {"action": "route_to_safety_fallback_and_log_cohort", "retry": False}
+    if stop_reason == "pause_turn":
+        return {"action": "append_assistant_turn_unchanged_and_resume", "retry": True}
+    return {"action": "accept_response", "retry": False}</code></pre>
+    <ul>
+      <li><strong>Remember the idempotency rule:</strong> <code>POST /v1/messages</code> does <strong>not</strong> support an <code>Idempotency-Key</code> Hypertext Transfer Protocol (<code>HTTP</code>) header. When retrying a tool-using turn that mutates a database or charges a card, enforce idempotency keys inside your <strong>tool gateway or downstream service</strong>, never on the Claude endpoint.</li>
+      <li><strong>Debugging order (<code>D4.1</code>):</strong> When accuracy drops in production, isolate the fault across four layers <strong>before rewriting any prompt</strong>: (1) model output and <code>stop_reason</code>, (2) agent harness and compaction logic, (3) tools and retrieval pipeline, and (4) source data or stale state.</li>
+    </ul>
+  </div>
+
+  <div class="topic-block">
+    <h3>B. Multi-Agent Isolation, Durable Checkpoints &amp; Context Policies (D1.1&ndash;D1.4)</h3>
+    <p class="hook"><strong>Why this matters:</strong> Long-running agents break in three predictable ways: workers leak noisy conversation history into each other, pod restarts wipe out completed work, and context growth either overflows the window or busts the prompt cache. The professional pattern is <strong>deterministic workflow first, bounded hub-and-spoke agents second</strong>, backed by <strong>durable checkpoints</strong> and <strong>cache-safe context management</strong>.</p>
+    <ul>
+      <li><strong>Workflow vs. bounded agent (<code>D1.3</code>):</strong> If <code>90%+</code> of requests follow fixed, predictable steps, compile that path into a deterministic Python workflow and reserve a bounded agent (with an explicit <code>max_turns</code> cap) only for genuine exceptions.</li>
+      <li><strong>Hub-and-spoke isolation (<code>D1.1</code>):</strong> Give each worker subagent a fresh, empty message history (<code>[]</code>) and require a typed structured return payload. Avoid peer-to-peer mesh chatter where every agent broadcasts to every other agent, because token growth explodes and circular delegation becomes nearly impossible to trace.</li>
+      <li><strong>Human-in-the-Loop (<code>HITL</code>) pauses (<code>D1.1</code>):</strong> For high-stakes actions, pause the workflow, persist the state to durable storage, notify a human reviewer, and resume only after an explicit approval event arrives.</li>
+      <li><strong>Durable checkpoints (<code>D1.2</code>):</strong> A Software Development Kit (<code>SDK</code>) retry (<code>max_retries</code>) only survives brief HTTP blips inside one living process. Persist step outputs, <code>model_id</code>, and <code>harness_version</code> to a Write-Ahead Log (<code>WAL</code>), PostgreSQL, or Temporal so a crashed workflow resumes without re-running finished steps&mdash;and without crashing when a newer <code>5.x</code> model rejects legacy parameters like <code>budget_tokens</code>.</li>
+      <li><strong>Context and memory policy (<code>D1.4</code>):</strong> Keep exact identifiers and amounts (such as <code>order_id</code> and <code>$149.99</code>) pinned outside rolling compaction summaries so they never get rounded or dropped. Never combine threshold compaction (<code>compact-2026-01-12</code>) with <code>clear_tool_uses_20250919</code> (<code>HTTP 400</code>); pair tool pruning with on-demand <code>compact-2026-09-04</code> instead. When adding a new rule mid-conversation, append it as a new <code>user</code> or <code>tool</code> delta message rather than editing the <code>system</code> prompt or reordering <code>tools</code>.</li>
+    </ul>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 680 76" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="14" width="136" height="48" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="70" y="34" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">Supervisor Agent</text>
+        <text x="70" y="48" text-anchor="middle" font-size="8.4" fill="#334155">Owns plan &amp; budget</text>
+        <line x1="138" y1="38" x2="162" y2="38" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="162,34 169,38 162,42" fill="#475569"/>
+        <rect x="170" y="14" width="144" height="48" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="242" y="34" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">Durable Checkpoint</text>
+        <text x="242" y="48" text-anchor="middle" font-size="8.4" fill="#334155">Pin model_id &amp; step</text>
+        <line x1="314" y1="38" x2="340" y2="38" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="340,34 347,38 340,42" fill="#475569"/>
+        <rect x="348" y="4" width="150" height="30" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="423" y="23" text-anchor="middle" font-size="9" font-weight="600" fill="#0F172A">Worker A (empty []) &rarr; JSON</text>
+        <rect x="348" y="42" width="150" height="30" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="423" y="61" text-anchor="middle" font-size="9" font-weight="600" fill="#0F172A">Worker B (empty []) &rarr; JSON</text>
+        <line x1="498" y1="38" x2="524" y2="38" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="524,34 531,38 524,42" fill="#475569"/>
+        <rect x="532" y="14" width="146" height="48" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="605" y="34" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">Merge &amp; Compact</text>
+        <text x="605" y="48" text-anchor="middle" font-size="8.4" fill="#334155">Verify &amp; pin exact facts</text>
+      </svg>
+    </div>
+<pre><code>from dataclasses import dataclass, field
+
+@dataclass
+class DurableCheckpoint:
+    """Persisted state that lets a long-running agent survive restarts and model upgrades."""
+    run_id: str
+    model_id: str
+    harness_version: str
+    pinned_facts: dict[str, str]
+    completed_steps: dict[str, dict] = field(default_factory=dict)
+
+    def should_run_step(self, step_name: str) -> bool:
+        return step_name not in self.completed_steps
+
+    def record_step(self, step_name: str, result: dict) -> None:
+        self.completed_steps[step_name] = result
+
+def run_worker_isolated(task_payload: dict) -> dict:
+    """Each worker starts with an empty message list so context never leaks between workers."""
+    worker_messages = [{"role": "user", "content": f"Execute task: {task_payload}"}]
+    return {"status": "ok", "messages_sent": len(worker_messages), "summary": "typed_result"}</code></pre>
+    <p><strong>Modern parameter invariant (<code>4.7+</code> / <code>5.x</code>):</strong> Use <code>thinking={"type": "adaptive"}</code> paired with <code>output_config={"effort": "low" | "medium" | "high" | "max"}</code>. Passing <code>budget_tokens</code>, <code>temperature</code>, <code>top_p</code>, <code>top_k</code>, or trailing assistant prefill returns <code>HTTP 400</code>.</p>
+  </div>
+
+  <div class="page-break"></div>
+  <div class="topic-block">
+    <h3>C. Cloud Parity, Throughput, Batch API &amp; Remote MCP (D2.2, D2.3)</h3>
+    <p class="hook"><strong>Why this matters:</strong> Enterprise teams rarely run on a single cloud provider. A failover architecture that blindly sends first-party (<code>1P</code>) payloads to Amazon Bedrock, Google Vertex AI, or Microsoft Foundry will crash with <code>HTTP 400</code> unless your gateway checks <strong>feature parity per destination</strong>. On the throughput side, you must identify whether <strong>rate limits (requests or tokens per minute)</strong>, <strong>burst concurrency</strong>, or <strong>batch economics</strong> is the real bottleneck.</p>
+    <h4>Cloud-Platform Feature Parity (<code>SRC-013</code>)</h4>
+    <table>
+      <thead>
+        <tr><th>Capability</th><th>Anthropic <code>1P</code> API</th><th>Amazon Bedrock</th><th>Google Vertex AI</th><th>Microsoft Foundry</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Messages API + Prompt Caching</strong></td><td>Supported</td><td>Supported</td><td>Supported</td><td>Supported</td></tr>
+        <tr><td><strong>Claude Managed Agents (<code>managed-agents-2026-04-01</code>)</strong></td><td><strong>Generally Available (<code>GA</code>)</strong></td><td><strong>Public Preview</strong> (AgentCore)</td><td><strong>Unavailable</strong></td><td><strong>Unavailable</strong></td></tr>
+        <tr><td><strong>Files API</strong></td><td>Supported</td><td>Limited</td><td>Limited</td><td><strong><code>HTTP 400</code></strong></td></tr>
+        <tr><td><strong>Agent Skills</strong></td><td>Supported</td><td>Varies by route</td><td>Varies by route</td><td><strong><code>HTTP 400</code></strong></td></tr>
+        <tr><td><strong>Dynamic Filtering</strong></td><td>Supported</td><td>Varies by route</td><td>Varies by route</td><td><strong><code>HTTP 400</code></strong></td></tr>
+        <tr><td><strong>Programmatic Tool Calling (<code>PTC</code>)</strong></td><td>Supported</td><td>Varies by route</td><td>Varies by route</td><td><strong><code>HTTP 400</code></strong></td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Scale and Message Batches (<code>D2.2</code>):</strong> Protect multi-tenant systems with per-tenant queues, backpressure, and token quotas so one noisy customer cannot starve everyone else. Use the <strong>Message Batches API</strong> for latency-tolerant bulk workloads to earn a <strong><code>50%</code> discount</strong> (24-hour completion window, 29-day result retention, <strong>no <code>ZDR</code></strong>). When 20 items fail inside a 50,000-item batch, re-submit <strong>only the failed <code>custom_id</code> values</strong>&mdash;never the entire batch.</li>
+      <li><strong>Model Context Protocol (<code>MCP</code>) v2 and change management (<code>D2.3</code>):</strong> On <code>mcp&gt;=2.0.0</code>, use <code>from mcp.server import MCPServer</code> (replaces <code>FastMCP</code>) and <code>streamable_http_client</code> (replaces <code>streamablehttp_client</code>). Secure remote MCP servers with <strong>OAuth 2.1 (<code>RFC 8707</code> / <code>RFC 9207</code>)</strong>, <strong><code>Origin</code> header validation</strong>, and <strong>tool-schema hash pinning</strong> to catch silent server-side tool tampering. Version tools, prompts, and schemas explicitly, test model migrations against your golden set before progressive rollout, and remember the casing rule: MCP uses <code>isError</code> (camelCase) while Messages API <code>tool_result</code> blocks use <code>is_error</code> (snake_case).</li>
+    </ul>
+<pre><code>from mcp.server import MCPServer
+from mcp.types import TextContent
+
+mcp = MCPServer("inventory-service")
+
+@mcp.tool()
+def lookup_sku(sku: str) -> dict:
+    """Return inventory count. Distinguish zero matches from real outages."""
+    found_rows: list[str] = []
+    if not found_rows:
+        return {"isError": False, "content": [TextContent(type="text", text="0 records matched.")]}
+    return {"isError": False, "content": [TextContent(type="text", text=str(found_rows))]}</code></pre>
+  </div>
+
+  <div class="topic-block">
+    <h3>D. Retrieval &amp; Knowledge Grounding at Scale (D2.4)</h3>
+    <p class="hook"><strong>Why this matters:</strong> Most &ldquo;hallucination&rdquo; tickets are actually <strong>retrieval or grounding failures</strong>&mdash;the model never received the right passage, or your pipeline hid a conflict or timeout. The exam tests whether you pick the right retrieval strategy for the corpus and handle disagreements and empty results honestly.</p>
+    <table>
+      <thead>
+        <tr><th>Dimension</th><th>Hybrid Retrieval-Augmented Generation (<code>RAG</code>)</th><th>Agentic Search</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Best Fit</strong></td><td>Large, permissioned enterprise document corpora with millions of chunks.</td><td>Small or rapidly changing repositories and exploratory multi-hop lookups.</td></tr>
+        <tr><td><strong>Core Pipeline</strong></td><td>Keyword search (<code>BM25</code>) plus dense vector embeddings, fused and reranked, with <strong>pre-filter Access Control Lists (<code>ACLs</code>)</strong>.</td><td>The model iteratively calls search, <code>Grep</code>, <code>Glob</code>, or read tools until it gathers sufficient evidence.</td></tr>
+        <tr><td><strong>Primary Strength</strong></td><td>High recall at low latency, strict tenant permission isolation before scoring.</td><td>Zero indexing lag and strong adaptability for exact identifiers or symbol tracing.</td></tr>
+        <tr><td><strong>Failure Mode to Diagnose</strong></td><td>Check chunk boundaries, embedding drift, missing <code>ACL</code> filter, or reranker cutoff before touching the prompt.</td><td>Runaway tool loops and higher latency unless bounded by <code>max_turns</code> and result truncation.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Grounding invariants (<code>D2.4</code>):</strong> Always distinguish three outcomes explicitly:</p>
+    <ol>
+      <li><strong>Conflicting authoritative sources:</strong> If Document A reports <code>$1.2B</code> and Document B reports <code>$1.4B</code>, <strong>never average them into <code>$1.3B</code></strong>. Present both figures side by side with publication dates and source citations, and state the conflict clearly.</li>
+      <li><strong>Valid empty search vs. upstream outage:</strong> If a healthy query finds zero records, return <code>isError: false</code> (<code>is_error: false</code>) with <code>"0 matches found"</code>. If the search backend times out, return <code>isError: true</code> (<code>is_error: true</code>) with a <strong>Coverage Note</strong> explaining which source was unavailable.</li>
+      <li><strong>Structured outputs vs. Citations:</strong> Never combine <code>output_config.format</code> with the Citations API in a single request (<code>HTTP 400</code>). Split it into a <strong>two-step pipeline</strong>: collect grounded facts with Citations first, then extract strict JavaScript Object Notation (<code>JSON</code>) in a second call.</li>
+    </ol>
+  </div>
+
+  <div class="page-break"></div>
+  <div class="topic-block">
+    <h3>E. Observability, OTel Single-Source, ZDR &amp; Burn-Rate SLOs (D3.1&ndash;D3.3, D4.2)</h3>
+    <p class="hook"><strong>Why this matters:</strong> You cannot debug non-deterministic agents with <code>print</code> statements, and you cannot log raw customer prompts under <strong>Zero Data Retention (<code>ZDR</code>)</strong>. You need <strong>structured, single-source distributed traces</strong> that preserve operational metadata without leaking sensitive message content.</p>
+    <ul>
+      <li><strong>Single-source OpenTelemetry (<code>OTel</code>) trap (<code>D3.1</code>):</strong> <code>anthropic&gt;=2.14.0</code> includes <strong>built-in OTel tracing by default</strong>. If you also activate <code>opentelemetry-instrumentation-genai-anthropic</code>, both libraries emit spans for the same request, doubling collector storage and creating confusing nested duplicates. Always enable <strong>one</strong> instrumentation source, never both.</li>
+      <li><strong><code>ZDR</code> capture configuration (<code>D3.1</code>):</strong> Configure OTel Generative Artificial Intelligence (<code>GenAI</code>) semantic conventions (<code>v0.1.0</code>) in <strong><code>NO_CONTENT</code></strong> mode so <code>gen_ai.input.messages</code> and <code>gen_ai.output.messages</code> are never exported. Retain safe metadata such as <code>gen_ai.request.id</code>, input/output/cache token counts, latency, model ID, and <code>stop_reason</code>.</li>
+      <li><strong>Multi-window burn-rate alerts (<code>D3.2</code>):</strong> Static error-rate spikes wake engineers for brief, self-healing blips. Instead, monitor <strong>multi-window <code>SLO</code> burn rates</strong> (comparing a fast window like 5 minutes against a slow window like 1 hour relative to your error budget) so pages fire only during sustained customer impact.</li>
+      <li><strong>Trace analysis at scale (<code>D3.3</code>):</strong> Reading three random traces misses silent regressions affecting one tenant or document type. Use <strong>tail-based sampling</strong> (keeping <code>100%</code> of errors, refusals, and slow traces plus a small baseline of healthy traffic) and slice dashboards by <strong>cohort</strong> (tenant, model version, tool name, and <code>stop_reason</code>).</li>
+      <li><strong>Incident response and learning loops (<code>D4.2</code>):</strong> During a live regression, stabilize first (rollback prompt, model pin, or feature flag), communicate clearly, and <strong>always convert the production failure trace into a permanent golden-set regression test</strong> plus a monitoring alert during the postmortem.</li>
+    </ul>
+<pre><code>import os
+
+def configure_zdr_otel_env() -> dict[str, str]:
+    """Return environment settings for privacy-safe, single-source OTel tracing under ZDR."""
+    settings = {
+        "ANTHROPIC_OTEL_ENABLED": "true",
+        "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "NO_CONTENT",
+        "OTEL_SEMCONV_STABILITY_OPT_IN": "gen_ai_latest_experimental",
+        "OTEL_SERVICE_NAME": "claude-production-agent",
+    }
+    os.environ.update(settings)
+    return settings</code></pre>
+  </div>
+
+  <div class="topic-block">
+    <h3>F. Evaluation Systems, LLM-as-Judge Calibration &amp; Online Quality (D5.1&ndash;D5.3)</h3>
+    <p class="hook"><strong>Why this matters:</strong> Shipping a prompt or model upgrade based on &ldquo;vibes&rdquo; breaks production quietly. You need offline <strong>golden sets</strong> in Continuous Integration / Continuous Delivery (<code>CI/CD</code>), <strong>calibrated judges</strong> that match human judgment, and <strong>online measurement</strong> on real traffic&mdash;because offline scores decay over time due to contamination, saturation, and coverage gaps.</p>
+    <table>
+      <thead>
+        <tr><th>Metric</th><th>Formula</th><th>Plain-English Meaning &amp; When to Choose It</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong><code>pass@k</code></strong></td><td><code>1 - (1 - p)^k</code></td><td>Probability that <strong>at least one</strong> of <code>k</code> attempts succeeds. Use when a human picks the best draft from multiple options.</td></tr>
+        <tr><td><strong><code>pass^k</code></strong></td><td><code>p^k</code></td><td>Probability that <strong>every single one</strong> of <code>k</code> attempts succeeds. Use when an automated pipeline must succeed reliably every time.</td></tr>
+        <tr><td><strong>Cohen&rsquo;s Kappa (<code>&kappa;</code>)</strong></td><td><code>(P_o - P_e) / (1 - P_e)</code></td><td>Measures judge-to-human agreement after removing chance agreement. Require <strong><code>&kappa; &gt;= 0.70</code></strong> before letting a judge gate <code>CI/CD</code> merges.</td></tr>
+        <tr><td><strong>Stratified Cohort Audit</strong></td><td>Per-cohort pass rate</td><td>Prevents <strong>Simpson&rsquo;s Paradox</strong>, where <code>98%</code> overall accuracy hides a <code>40%</code> failure rate on a rare high-value tenant or document type.</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Online quality (<code>D5.3</code>):</strong> Match the metric to the task type&mdash;exact schema/field match for extraction, groundedness and citation recall for <code>RAG</code>, task completion and tool efficiency for agents, and rubric scoring plus A/B tests or live-traffic sampling for open-ended generation. For RAG evaluators using <code>ragas&gt;=0.4.0</code>, import scorers from <code>ragas.metrics.collections</code>, wrap the judge with <code>llm_factory</code>, and call <code>await scorer.ascore(...)</code> reading <code>.value</code>.</li>
+      <li><strong>Never trust self-reported confidence:</strong> Asking Claude <em>&ldquo;How confident are you?&rdquo;</em> and dropping answers below <code>85%</code> fails because models are poorly calibrated self-judges.</li>
+    </ul>
+<pre><code>def cohens_kappa(human: list[int], judge: list[int]) -> float:
+    """Compute binary Cohen's kappa between human labels and an LLM-as-judge."""
+    n = len(human)
+    agree = sum(1 for h, j in zip(human, judge) if h == j) / n
+    p_h1, p_j1 = sum(human) / n, sum(judge) / n
+    chance = (p_h1 * p_j1) + ((1 - p_h1) * (1 - p_j1))
+    return round((agree - chance) / (1 - chance), 3) if chance &lt; 1.0 else 1.0
+
+def evaluate_position_bias(first_slot_wins: int, total_swapped_pairs: int) -> dict:
+    """Flag pairwise judge bias when slot-1 win rate drifts far from 0.50."""
+    rate = first_slot_wins / total_swapped_pairs
+    return {"first_slot_win_rate": round(rate, 3), "bias_detected": abs(rate - 0.50) &gt; 0.10}</code></pre>
+  </div>
+
+  <div class="page-break"></div>
+  <div class="topic-block">
+    <h3>G. Cost Architecture, Prompt Caching &amp; Latency Engineering (D6.1&ndash;D6.2)</h3>
+    <p class="hook"><strong>Why this matters:</strong> At fleet scale, cost and latency are shaped far more by <strong>prefix caching, model routing, and context ceilings</strong> than by minor wording tweaks. Anthropic evaluates prompt-cache prefixes strictly in <strong><code>Tools &rarr; System &rarr; Messages</code></strong> order&mdash;a single character change near the top invalidates everything downstream.</p>
+    <table>
+      <thead>
+        <tr><th>Model Family</th><th class="num-right">Min Cacheable Prefix</th><th class="num-right">Cache Read</th><th>Key Cost &amp; Pricing Rule</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Claude <code>5.2</code> / <code>5.5</code> (Opus, Sonnet, Haiku)</strong></td><td class="num-right"><strong>512 tokens</strong></td><td class="num-right"><code>0.05x</code> / <code>0.1x</code></td><td><strong>Haiku <code>5.5</code> cliff:</strong> crossing <strong><code>100K</code></strong> input tokens triggers a <strong><code>5x</code></strong> input price jump.</td></tr>
+        <tr><td><strong>Claude <code>sonnet-4-6</code> / <code>4.8</code> / <code>sonnet-5</code></strong></td><td class="num-right"><strong>1,024 tokens</strong></td><td class="num-right"><code>0.1x</code></td><td>Keep <code>output_config.effort</code> constant across turns to avoid busting cache blocks.</td></tr>
+        <tr><td><strong>Claude <code>opus-4-7</code></strong></td><td class="num-right"><strong>2,048 tokens</strong></td><td class="num-right"><code>0.1x</code></td><td>Default to <code>5m</code> write (<code>1.25x</code>); pick <code>1h</code> write (<code>2.0x</code>) only with verified sustained hit rates.</td></tr>
+        <tr><td><strong>Claude <code>opus-4-5</code> / <code>4-6</code> / <code>haiku-4-5</code></strong></td><td class="num-right"><strong>4,096 tokens</strong></td><td class="num-right"><code>0.1x</code></td><td>Message Batches API cuts cost <strong><code>50%</code></strong> (<code>24h</code> window, <code>29d</code> retention, <strong>no <code>ZDR</code></strong>).</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Model routing and cascades (<code>D6.1</code>):</strong> Route simple classification and extraction to fast, low-cost tiers (keeping Haiku <code>5.5</code> strictly below <code>100K</code> tokens, or routing oversized inputs to <code>claude-sonnet-5-5</code>). Escalate only hard reasoning or low-pass cohorts to larger models, and enforce per-tenant spend budgets.</li>
+      <li><strong>Latency engineering (<code>D6.2</code>):</strong> Always distinguish <strong>Time-to-First-Token (<code>TTFT</code>)</strong> from <strong>total latency</strong>. Improve <code>TTFT</code> (how fast the user sees the first word) with streaming, high prompt-cache hit rates, shorter prefixes, and lower <code>output_config.effort</code>. Improve total latency (how fast the full turn completes) with <strong>parallel tool execution</strong>, concise output schemas, and avoiding unnecessary sequential hops.</li>
+    </ul>
+  </div>
+
+  <div class="topic-block">
+    <h3>H. Runtime Guardrails, Exfiltration Triad, Identity &amp; Coding Fleet Ops (D7.1&ndash;D7.3, D8.1&ndash;D8.4)</h3>
+    <p class="hook"><strong>Why this matters:</strong> When an agent can read private data, process untrusted external text, and send outbound requests&mdash;the <strong>exfiltration triad</strong>&mdash;a clever prompt injection inside an email or web page can trick the model into leaking secrets. System-prompt instructions are probabilistic and can never serve as a security boundary. You must break at least one leg of the triad <strong>deterministically outside the model</strong>.</p>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 680 96" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="2" width="170" height="28" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="87" y="20" text-anchor="middle" font-size="8.8" font-weight="600" fill="#0F172A">Private Data (CRM, docs, keys)</text>
+        <rect x="2" y="34" width="170" height="28" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="87" y="52" text-anchor="middle" font-size="8.8" font-weight="600" fill="#0F172A">Untrusted Input (Email, web)</text>
+        <rect x="2" y="66" width="170" height="28" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="87" y="84" text-anchor="middle" font-size="8.8" font-weight="600" fill="#0F172A">External Comms (HTTP, email)</text>
+        <line x1="172" y1="48" x2="222" y2="48" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="222,44 229,48 222,52" fill="#475569"/>
+        <rect x="230" y="18" width="212" height="60" rx="3" fill="#F8FAFC" stroke="#64748B" stroke-width="1.2"/>
+        <text x="336" y="42" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">Deterministic Gate</text>
+        <text x="336" y="57" text-anchor="middle" font-size="8.5" fill="#334155">PreToolUse hook / HITL / Allowlist</text>
+        <line x1="442" y1="48" x2="484" y2="48" stroke="#475569" stroke-width="1.2"/>
+        <polygon points="484,44 491,48 484,52" fill="#475569"/>
+        <rect x="492" y="24" width="186" height="48" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+        <text x="585" y="45" text-anchor="middle" font-size="9.5" font-weight="600" fill="#0F172A">Safe Action Only</text>
+        <text x="585" y="59" text-anchor="middle" font-size="8.4" fill="#334155">Immutable audit log written</text>
+      </svg>
+    </div>
+<pre><code>ALLOWED_EMAIL_DOMAINS = {"company.com", "trusted-partner.org"}
+
+def pre_tool_use_exfiltration_gate(tool_name: str, tool_input: dict, *, has_untrusted_context: bool) -> dict:
+    """Deterministic PreToolUse hook that blocks outbound exfiltration before execution."""
+    if tool_name == "send_email":
+        recipient = str(tool_input.get("to", "")).lower().strip()
+        domain = recipient.rsplit("@", 1)[-1] if "@" in recipient else ""
+        if domain not in ALLOWED_EMAIL_DOMAINS:
+            return {"decision": "deny", "reason": f"Blocked external recipient domain: {domain}"}
+        if has_untrusted_context:
+            return {"decision": "ask", "reason": "Untrusted input present; require HITL approval."}
+    return {"decision": "allow", "reason": "Policy checks passed."}</code></pre>
+    <p><strong>Security frameworks, identity, and audit (<code>D7.2</code>&ndash;<code>D7.3</code>):</strong> Map risks using the Open Worldwide Application Security Project (<code>OWASP</code>) Top 10 for LLM Applications (<code>LLM03:2026</code>, <code>LLM06:2026</code>, <code>LLM08:2026</code>), OWASP Agentic (<code>ASI01</code>&ndash;<code>ASI10</code>), OWASP MCP (<code>MCP01</code>&ndash;<code>MCP10:2025</code>), and National Institute of Standards and Technology (<code>NIST</code>) AI Risk Management Framework (<code>GOVERN</code> / <code>MAP</code> / <code>MEASURE</code> / <code>MANAGE</code>). Replace static long-lived API keys with <strong>workload identity federation</strong>, short-lived scoped tokens, least-privilege tool permissions, isolated sandboxes, and immutable audit logs. Remember that MCP <code>ToolAnnotations</code> (<code>readOnlyHint</code>, <code>destructiveHint</code>) are <strong>untrusted advisory hints</strong>, never security controls.</p>
+    <h4>Coding-Agent Fleet &amp; Organization-Wide Governance (<code>D8.1</code>&ndash;<code>D8.4</code>)</h4>
+    <table>
+      <thead>
+        <tr><th>Operational Concern</th><th>Recommended Production Pattern</th><th>Common Anti-Pattern to Eliminate</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Parallel Coding Isolation (<code>D8.1</code>)</strong></td><td>Run every parallel agent in its own <code>git --worktree</code> and block merges on cross-worktree file overlaps or failing tests.</td><td>Running multiple agents in one shared working directory where diffs clobber each other.</td></tr>
+        <tr><td><strong>AI Code Review Rollout (<code>D8.2</code>)</strong></td><td>Start in <strong>shadow mode</strong>, calibrate precision and recall against human reviewers, and use a <strong>fresh reviewer context</strong> (never same-chat self-review).</td><td>Turning on an uncalibrated AI reviewer as a hard blocking merge gate on day one.</td></tr>
+        <tr><td><strong>Unattended Responders (<code>D8.3</code>)</strong></td><td>Use durable checkpoints, explicit <code>max_turns</code> budgets, structured notifications, and clear escalation paths for scheduled or <code>CI/CD</code> incident agents.</td><td>Unbounded unattended loops that can push directly to production without guardrails.</td></tr>
+        <tr><td><strong>Enterprise Configuration (<code>D8.4</code>)</strong></td><td>Enforce org-wide policy and MCP allowlists in <code>managed-settings.json</code> (<code>deny &gt; ask &gt; allow</code>). Share team MCP configs in <code>.mcp.json</code> with <code>${ENV_VAR}</code> expansion; keep personal servers in <code>~/.claude.json</code>.</td><td>Hardcoding secrets in committed <code>.mcp.json</code> or letting user config override enterprise deny rules.</td></tr>
+        <tr><td><strong>CLI Flag &amp; Skill Hygiene (<code>D8.4</code>)</strong></td><td>Use <code>--allowedTools</code> to auto-approve matching tools and <code>--tools</code> to restrict available built-in tools. Mark noisy log-analysis skills with <code>context: fork</code> in <code>SKILL.md</code>.</td><td>Confusing <code>--allowedTools</code> with <code>--tools</code> or dumping megabytes of logs into the main session.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SECTION 3 -->
+  <div class="page-break"></div>
+  <h2>3. 50/50 Tie-Breakers &amp; Exam-Day Decision Matrix</h2>
+  <p class="section-intro">When two answer choices both sound professional and well-written, use these <code>12</code> tie-breakers to pick the exact answer Anthropic&rsquo;s blueprint rewards.</p>
+  <table>
+    <thead>
+      <tr><th class="num-right">#</th><th>Hard 50/50 Choice</th><th>Pick This Option</th><th>Because...</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="num-right"><strong>1</strong></td><td>Retry <code>429 rate_limit_error</code> vs. Retry <code>429 enforced_spend_limit_reached</code></td><td>Retry <strong>only</strong> <code>rate_limit_error</code> with jitter</td><td><code>enforced_spend_limit_reached</code> is a hard billing cap; trip a circuit breaker and alert billing instead.</td></tr>
+      <tr><td class="num-right"><strong>2</strong></td><td>SDK <code>max_retries</code> vs. Durable checkpointing</td><td><strong>Durable checkpointing</strong> for multi-step agents</td><td>SDK retries die with the process; checkpoints survive restarts and pin <code>model_id</code> and <code>harness_version</code>.</td></tr>
+      <tr><td class="num-right"><strong>3</strong></td><td>Edit <code>system</code> prompt vs. Append delta <code>user</code>/<code>tool</code> turn</td><td><strong>Append a delta turn</strong> mid-conversation</td><td>Editing <code>system</code> or reordering <code>tools</code> invalidates the entire <code>Tools &rarr; System &rarr; Messages</code> cache.</td></tr>
+      <tr><td class="num-right"><strong>4</strong></td><td><code>compact-2026-01-12</code> vs. <code>compact-2026-09-04</code> with <code>clear_tool_uses_20250919</code></td><td><strong><code>compact-2026-09-04</code></strong></td><td><code>compact-2026-01-12</code> is API-incompatible with <code>clear_tool_uses_20250919</code> (<code>HTTP 400</code>).</td></tr>
+      <tr><td class="num-right"><strong>5</strong></td><td>Fail over Managed Agents / Files API to Vertex or Foundry vs. Route by capability parity</td><td><strong>Route by capability parity</strong></td><td>Managed Agents is unavailable on Vertex/Foundry; Foundry returns <code>HTTP 400</code> on Files API, Skills, dynamic filtering, and PTC.</td></tr>
+      <tr><td class="num-right"><strong>6</strong></td><td>Add <code>Idempotency-Key</code> to <code>POST /v1/messages</code> vs. Deduplicate in tool gateway</td><td><strong>Deduplicate inside the tool gateway</strong></td><td>The Messages API does not support an <code>Idempotency-Key</code> header for business mutations.</td></tr>
+      <tr><td class="num-right"><strong>7</strong></td><td>Hybrid RAG vs. Agentic Search</td><td><strong>Hybrid RAG</strong> for huge ACL corpora; <strong>Agentic Search</strong> for small/live repos</td><td>Pre-filtered <code>BM25</code> + vectors + reranking scales permissioned enterprise search; agentic search avoids indexing lag.</td></tr>
+      <tr><td class="num-right"><strong>8</strong></td><td>Built-in <code>anthropic&gt;=2.14.0</code> OTel vs. Both built-in + contrib auto-instrumentation</td><td><strong>Enable strictly one OTel source</strong></td><td>Running both emits duplicate spans and doubles telemetry ingestion cost.</td></tr>
+      <tr><td class="num-right"><strong>9</strong></td><td>Static threshold alert vs. Multi-window <code>SLO</code> burn-rate alert</td><td><strong>Multi-window burn-rate alert</strong></td><td>Fast + slow windows prevent false-positive paging during momentary traffic spikes.</td></tr>
+      <tr><td class="num-right"><strong>10</strong></td><td><code>pass@k</code> vs. <code>pass^k</code> for unattended automation</td><td><strong><code>pass^k</code></strong> (and Cohen&rsquo;s <code>&kappa; &gt;= 0.70</code> for judges)</td><td>Unattended pipelines require <strong>all <code>k</code></strong> runs to succeed, not just one lucky draft.</td></tr>
+      <tr><td class="num-right"><strong>11</strong></td><td>Prompt injection warning vs. Deterministic exfiltration gate</td><td><strong>Deterministic gate outside the model</strong></td><td>Whenever private data, untrusted input, and external comms coexist, prompts cannot guarantee safety.</td></tr>
+      <tr><td class="num-right"><strong>12</strong></td><td>Day-one AI merge gate vs. Shadow mode + <code>git --worktree</code> + fresh reviewer</td><td><strong>Shadow mode + <code>git --worktree</code> + fresh reviewer</strong></td><td>Isolates parallel edits, avoids confirmation bias, and calibrates review quality before blocking teams.</td></tr>
+    </tbody>
+  </table>
+
+  <!-- SECTION 4 -->
+  <div class="topic-block">
+    <h2>4. Printable Last-Minute Verification Checklist</h2>
+    <p class="section-intro">Scan this final checklist the night before&mdash;or 10 minutes before&mdash;your exam session.</p>
+    <ul class="checklist">
+      <li>&#9744; <strong>Logistics (<code>v1.0</code>):</strong> <code>70</code> items (<code>60</code> scored + <code>10</code> unscored), <code>120</code> min, <code>720 / 1,000</code> passing, <code>$175 USD</code>, <code>OnVUE</code> 1-hour reschedule / test center 48-hour reschedule.</li>
+      <li>&#9744; <strong>D1 (17%):</strong> Workflow first, bounded hub-and-spoke agents second; empty <code>[]</code> worker memory; durable checkpoints pinning <code>model_id</code> + <code>harness_version</code>; pin exact facts outside compaction; <code>compact-2026-09-04</code> with tool pruning; <code>thinking={"type": "adaptive"}</code> + <code>output_config={"effort": ...}</code> (never <code>budget_tokens</code>/<code>temperature</code>/prefill on <code>4.7+</code>/<code>5.x</code>).</li>
+      <li>&#9744; <strong>D2 (20%):</strong> Inspect terminal SSE <code>message_stop</code>; retry <code>429 rate_limit_error</code> / <code>529 overloaded_error</code> with jitter; never retry <code>enforced_spend_limit_reached</code>, <code>max_tokens</code>, <code>refusal</code>, or <code>404</code>; Managed Agents <code>GA</code> on <code>1P</code>, Public Preview on Bedrock AgentCore, unavailable on Vertex/Foundry; Foundry rejects Files API, Skills, dynamic filtering, and PTC with <code>HTTP 400</code>; Batch API <code>50%</code> off (<code>24h</code>, <code>29d</code>, <strong>no <code>ZDR</code></strong>), retry only failed <code>custom_id</code>s; <code>mcp&gt;=2.0.0</code> uses <code>MCPServer</code>, <code>streamable_http_client</code>, OAuth <code>2.1</code>, <code>Origin</code> check, schema hash pinning, <code>isError</code> (camelCase) vs. <code>is_error</code> (snake_case).</li>
+      <li>&#9744; <strong>D3 (12%):</strong> Single-source OTel (<code>anthropic&gt;=2.14.0</code> built-in tracing OR contrib, never both); <code>NO_CONTENT</code> mode under <code>ZDR</code>; multi-window <code>SLO</code> burn-rate alerts; tail-based sampling and cohort slicing.</li>
+      <li>&#9744; <strong>D4 (10%):</strong> Isolate faults across model, harness, tools/retrieval, and data before editing prompts; show conflicting numbers side by side (never average); return <code>isError: true</code> + Coverage Note on timeouts; convert incidents into regression evals + alerts.</li>
+      <li>&#9744; <strong>D5 (12%):</strong> <code>pass@k</code> (at least one) vs. <code>pass^k</code> (all <code>k</code>); swap <code>(A, B)</code>/<code>(B, A)</code> pairs for position bias; require Cohen&rsquo;s <code>&kappa; &gt;= 0.70</code> before CI gating; stratified human audits (<code>5&ndash;10%</code>) to prevent Simpson&rsquo;s Paradox; never trust model self-confidence scores; <code>ragas&gt;=0.4.0</code> uses <code>ragas.metrics.collections</code> + <code>llm_factory</code> + <code>ascore()</code>.</li>
+      <li>&#9744; <strong>D6 (8%):</strong> Prefix cache order <code>Tools &rarr; System &rarr; Messages</code>; cache floors <code>512</code> (<code>5.2</code>/<code>5.5</code>), <code>1,024</code> (<code>sonnet-4-6</code>/<code>4.8</code>/<code>sonnet-5</code>), <code>2,048</code> (<code>opus-4-7</code>), <code>4,096</code> (<code>opus-4-5</code>/<code>4-6</code>/<code>haiku-4-5</code>); Haiku <code>5.5</code> <code>&gt;100K</code> <strong><code>5x</code></strong> cliff; <code>TTFT</code> (streaming/cache/effort) vs. total latency (parallel tools/concise output).</li>
+      <li>&#9744; <strong>D7 (11%):</strong> Break the exfiltration triad (private data + untrusted input + external comms) deterministically outside the model; <code>ToolAnnotations</code> are advisory only; <code>PreToolUse</code> hooks enforce policy; workload identity federation replaces static API keys; align with <code>OWASP LLM/Agentic/MCP</code> and <code>NIST AI RMF</code>.</li>
+      <li>&#9744; <strong>D8 (10%):</strong> <code>git --worktree</code> per parallel coding agent; AI code review in shadow mode first with a fresh reviewer context; unattended responders use checkpoints and escalations; <code>managed-settings.json</code> overrides project/user (<code>deny &gt; ask &gt; allow</code>); <code>.mcp.json</code> uses <code>${ENV_VAR}</code>; personal servers live in <code>~/.claude.json</code>; mark noisy log skills with <code>context: fork</code>; <code>--allowedTools</code> (auto-approve) vs. <code>--tools</code> (restrict).</li>
+    </ul>
+  </div>
+
+  <div class="doc-end-footer">
+    Prepared by <strong>Deepak Chauhan</strong> &middot; <a href="https://github.com/dip4k">https://github.com/dip4k</a> &middot; Aligned to <code>CCDV-P v1.0</code> (Effective November 2026).
+  </div>
+
+</div>
+</body>
+</html>

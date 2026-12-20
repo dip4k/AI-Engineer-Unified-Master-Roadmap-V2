@@ -59,7 +59,7 @@ A developer enables `thinking={"type": "adaptive"}` on `claude-sonnet-5-5` and s
 
 ### `M07` (`D2`)
 A team designs a cross-cloud failover architecture (Anthropic first-party -> Amazon Bedrock -> Microsoft Foundry) for two workloads: (1) a stateful `Claude Managed Agents` workflow, and (2) a stateless PDF extractor using `Files API`. Which two statements are accurate? *(Select TWO.)*
-- **A.** `Claude Managed Agents` (`managed-agents-2026-04-01`) is unavailable on Bedrock, Vertex AI, and Foundry, so workload 1 cannot fail over as-is.
+- **A.** `Claude Managed Agents` (`managed-agents-2026-04-01`) is unavailable on Vertex AI and Foundry (and only Public Preview on Bedrock AgentCore), so workload 1 cannot fail over to Foundry as-is.
 - **B.** `Files API` `file_id`s created on Anthropic first-party work natively on Foundry and Bedrock.
 - **C.** Microsoft Foundry returns `HTTP 400` on `Files API` calls, so workload 2 must pass inline base64/document bytes or use a parity-verified fallback path.
 - **D.** Bedrock requires `budget_tokens=2048` on `claude-sonnet-5-5`.
@@ -337,11 +337,11 @@ Developers in a 250-engineer org connect Claude Code directly to personal Anthro
   - **When to Pick Which (Exam Hint):** With thinking enabled, only `tool_choice` `"auto"` and `"none"` are valid; `"any"` and `"tool"` return `HTTP 400`.
 
 - **M07: A, C.** — *Domain 2 · Cross-Cloud Failover Invariants (`Managed Agents` & `Files API`)*
-  - **Why Correct:** `Claude Managed Agents` (`managed-agents-2026-04-01`) is unavailable on Bedrock, Vertex AI, and Foundry (**A**), and Microsoft Foundry returns `HTTP 400` on `Files API` calls, requiring inline base64/document bytes on fallback (**C**).
+  - **Why Correct:** `Claude Managed Agents` (`managed-agents-2026-04-01`) is GA on first-party API, in Public Preview on Amazon Bedrock (AgentCore), and unavailable on Vertex AI and Foundry (**A**), and Microsoft Foundry returns `HTTP 400` on `Files API` calls, requiring inline base64/document bytes on fallback (**C**).
   - **Why Other Options Are Incorrect:**
     - **B:** `file_id`s are platform-scoped and not portable across Anthropic first-party, Bedrock, and Foundry.
     - **D:** `budget_tokens` is deprecated and rejected on `4.7+`/`5.x` (`claude-sonnet-5-5`) across providers.
-  - **When to Pick Which (Exam Hint):** Avoid first-party-only `Managed Agents` and `Files API` on cross-cloud failover paths; pass inline document bytes and parity-test payloads.
+  - **When to Pick Which (Exam Hint):** Verify cloud parity before routing `Managed Agents` (GA on 1P, Public Preview on Bedrock AgentCore, unavailable on Vertex/Foundry) and `Files API` (`HTTP 400` on Foundry) on cross-cloud failover paths; pass inline document bytes and parity-test payloads.
 
 - **M08: B.** — *Domain 2 · Graceful Degradation When Circuit Breakers Trip*
   - **Why Correct:** When a primary circuit breaker trips during a 20-minute `529` outage on `claude-opus-5-5`, degrading gracefully to a pre-tested fallback model (`claude-sonnet-5-5`) or cached responses with a degraded-mode indicator maintains service availability.

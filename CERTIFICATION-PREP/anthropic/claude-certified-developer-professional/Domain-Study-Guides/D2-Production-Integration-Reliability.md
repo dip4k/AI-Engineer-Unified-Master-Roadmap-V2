@@ -80,7 +80,7 @@ Why does this branching model matter? Because in production, **only transient ca
 | **Prompt Caching (`512`–`4,096` min)** | `GA` | `GA` | `GA` | `GA` |
 | **`tool_search` (regex / BM25)** | `GA` | `GA` (`InvokeModel`) | `GA` | `GA` |
 | **Dynamic Filtering / Agent Skills / Files API / Programmatic Tool Calling** | `GA` | Partial / varies | Partial / varies | **Returns `400`** |
-| **Claude Managed Agents (`managed-agents-2026-04-01`)** | `Beta` | **Unavailable** | **Unavailable** | **Unavailable** |
+| **Claude Managed Agents (`managed-agents-2026-04-01`)** | `GA` | `Public Preview` (AgentCore) | **Unavailable** | **Unavailable** |
 | **Max Inline PDF Size** | `128 MB` (`500 MB` Files API) | `32 MB` (`4.5 MB` Converse) | `30–32 MB` | `32 MB` |
 
 **When to use cross-region vs. cross-model vs. cross-platform fallback:**
