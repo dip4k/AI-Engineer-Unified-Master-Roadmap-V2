@@ -34,6 +34,8 @@ RetrievalChoice = Literal[
 FOUNDRY_400_EXCLUSIONS: frozenset[str] = frozenset(
     {
         "dynamic_filtering",
+        "response_inclusion",
+        "cache_bypass",
         "agent_skills",
         "programmatic_tool_calling",
         "files_api",
@@ -47,6 +49,7 @@ CACHE_TOKEN_FLOORS: dict[str, int] = {
     "fable_5_2": 512,
     "sonnet_4_6": 1024,
     "sonnet_4_8": 1024,
+    "sonnet_5": 1024,
     "opus_4_7": 2048,
     "haiku_4_5": 4096,
     "opus_4_5": 4096,

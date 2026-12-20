@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from cert_diagnostics import CACHE_TOKEN_FLOORS
@@ -26,7 +27,7 @@ def simulate_prompt_cache_economics(
     read_multiplier: float = 0.05,
 ) -> CacheSimulationResult:
     """Simulate whether prompt caching activates and compute daily relative input units."""
-    normalized = model.removeprefix("claude-").replace("-", "_")
+    normalized = re.sub(r"_\d{8}$", "", model.removeprefix("claude-").replace("-", "_"))
     floor = CACHE_TOKEN_FLOORS.get(normalized, 1024)
     if dynamic_before_breakpoint:
         total = float((static_prefix_tokens + dynamic_suffix_tokens) * calls_per_day)

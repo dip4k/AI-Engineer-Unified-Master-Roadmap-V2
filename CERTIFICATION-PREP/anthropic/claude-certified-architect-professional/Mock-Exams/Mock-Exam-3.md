@@ -22,7 +22,7 @@
 - **D.** The single-container `MCP` connection pool (`5,000` sockets) and per-session memory footprint.
 
 **M3.** A financial advisory firm wants an internal tool that drafts quarterly portfolio commentary from a fixed 6-table SQL snapshot, formats it into 4 standardized Markdown sections, and checks arithmetic totals. Every run follows the exact same 3 steps with zero dynamic branching. Which pattern is appropriate?
-- **A.** A deterministic **workflow** (SQL fetch -> cached Sonnet -> arithmetic check).
+- **A.** A deterministic workflow (SQL fetch -> cached Sonnet -> arithmetic check).
 - **B.** An unbounded autonomous agent loop with `max_steps=50` so Claude can re-query SQL tables dynamically.
 - **C.** A 3-layer nested subagent hierarchy where each Markdown section spawns its own subagent orchestrator.
 - **D.** Full-corpus loading of 10 years of raw tick data before a prompt cache breakpoint on `Opus 5.5`.
@@ -35,7 +35,7 @@
 
 **M5.** A retail bank evaluates two deployment options for an internal developer-support assistant: (1) Anthropic API with `Files API` and Claude Managed Agents (fastest build, zero feature lag), or (2) AWS Bedrock in `us-east-1` with self-hosted Agent SDK (mandated by the bank's infosec policy requiring all LLM traffic to traverse AWS PrivateLink inside their VPC). Which option wins and why?
 - **A.** Anthropic API with Managed Agents, because `ZDR` plus `temperature=0.0` satisfies PrivateLink rules.
-- **B.** **AWS Bedrock `us-east-1` + Agent SDK**, because VPC/PrivateLink is binding.
+- **B.** AWS Bedrock `us-east-1` + Agent SDK, because VPC/PrivateLink is binding.
 - **C.** AWS Bedrock in `us-east-1` with Claude Managed Agents enabled through an IAM VPC endpoint policy.
 - **D.** Microsoft Foundry in `eastus` using `Files API` and `Agent Skills` over ExpressRoute peering.
 
@@ -74,7 +74,7 @@
 - **D.** Compaction floor is `512`, and `compact-2026-01-12` conflicts with `context-management-2025-06-27`.
 
 **M11.** A customer-support classifier on `Sonnet 5.5` receives a 200-word product review and must output `{sentiment, category, urgency}`. Currently, the prompt uses 12 lengthy few-shot examples (`4,500` tokens) plus `thinking={"type": "adaptive"}` with `effort="high"`, pushing `p95` latency to `3.9 s` (SLA is `900 ms`). What prompting change fixes latency without sacrificing schema reliability?
-- **A.** Use **zero-shot structured output** (`output_config={"format": ...}`) + `effort="low"`.
+- **A.** Use zero-shot structured output (`output_config={"format": ...}`) + `effort="low"`.
 - **B.** Add 20 more few-shot examples before a cache breakpoint so `Sonnet 5.5` classifies in fewer tokens.
 - **C.** Use an assistant prefill `"{\"sentiment\":"` on `Sonnet 5.5` and keep `thinking={"type": "adaptive"}`.
 - **D.** Raise `effort` to `"max"` and keep all 12 few-shot examples so the first classification pass is final.
@@ -90,7 +90,7 @@
 - **D.** Require `output_config={"effort": "high"}` whenever the model considers calling `force_push_branch`.
 
 **M13.** A browser-based internal dashboard connects directly to a local developer `MCP` server over HTTP (`http://localhost:8765/mcp`). The server does not validate the `Origin` header and binds to `0.0.0.0`. A malicious website visited in another tab sends a `POST` request to `localhost:8765/mcp` and triggers local file reads. What vulnerability was exploited, and what is the fix?
-- **A.** **DNS-rebinding / cross-origin**; bind `127.0.0.1`, validate `Origin`, require OAuth 2.1.
+- **A.** DNS-rebinding / cross-origin; bind `127.0.0.1`, validate `Origin`, require OAuth 2.1.
 - **B.** `Opus 5.5` cache-floor overflow; pad all `MCP` tool descriptions above `4,096` tokens per endpoint.
 - **C.** `ThinkingBlock` signature mismatch; strip `ThinkingBlock` objects before sending `MCP` tool results.
 - **D.** `Haiku 5.5` `>100k` pricing cliff; migrate the local `MCP` server backend from `Haiku` to `Sonnet`.
@@ -110,11 +110,11 @@
 **M16.** A logistics company has `18,000` constantly changing warehouse SOPs and customs bulletins (`45M` tokens total) queried by 3,000 customs brokers. Latency SLA is `2.0 s`. Which retrieval architecture fits?
 - **A.** Load all `45M` tokens of warehouse SOPs and customs bulletins into full-corpus context on every call.
 - **B.** Run a 10-turn agentic `find` and `grep` loop over raw markdown files for every broker question.
-- **C.** **Pre-built Hybrid RAG** (BM25 + dense + **Contextual Retrieval** + reranking) for `<= 2.0 s` SLA.
+- **C.** Pre-built Hybrid RAG (BM25 + dense + Contextual Retrieval + reranking) for `<= 2.0 s` SLA.
 - **D.** Fine-tune `Haiku 5.5` nightly on all 18,000 bulletins and query the weights without retrieval.
 
 **M17.** A lightweight Slack bot translates 10-word status messages into French via a single stateless LLM call (`200 ms` budget, no external tools or shared state). The team proposes wrapping the translator behind a dedicated `MCP` server and `A2A` agent registry. What is the right architectural call?
-- **A.** Use a **direct Messages API / SDK call**—avoiding unnecessary `MCP` and `A2A` overhead.
+- **A.** Use a direct Messages API / SDK call—avoiding unnecessary `MCP` and `A2A` overhead.
 - **B.** Deploy three load-balanced `MCP` servers behind `stdio` subprocess bridges for translator isolation.
 - **C.** Require `A2A` multi-agent capability negotiation on every 10-word Slack message before translation.
 - **D.** Upload each 10-word Slack message via the `Files API` and reference the file ID in `messages`.
@@ -123,7 +123,7 @@
 - **A.** Force `tool_choice={"type": "any"}` with `thinking={"type": "adaptive"}` on every orchestrator turn.
 - **B.** Truncate all 60 ERP tool descriptions to two words each to shrink the `28,000`-token schema payload.
 - **C.** Collapse all 60 ERP endpoints into a single untyped `execute_sql` tool with natural-language arguments.
-- **D.** **Progressive discovery**: load a compact tool directory first and fetch full schemas per domain.
+- **D.** Progressive discovery: load a compact tool directory first and fetch full schemas per domain.
 
 ---
 
@@ -131,7 +131,7 @@
 
 **M19.** A billing-dispute agent passes 98% of accuracy evals on clean test cases, but in production it loops indefinitely and burns `$40` per ticket whenever a downstream ERP endpoint returns `503 Service Unavailable`. Which eval dimension was missing before release?
 - **A.** Stylistic tone and empathy grading across resolved customer billing-dispute transcripts.
-- **B.** **Fault-injection / resilience and cost-ceiling evals** (`503`/`429` failures, step budgets, exits).
+- **B.** Fault-injection / resilience and cost-ceiling evals (`503`/`429` failures, step budgets, exits).
 - **C.** Public `MMLU` general-knowledge accuracy benchmarks across `Haiku 5.5` and `Sonnet 5.5`.
 - **D.** Automated average sentence-length and readability checks on final customer dispute summaries.
 
@@ -142,13 +142,13 @@
 - **D.** Stratified production golden contracts graded on a lawyer-calibrated rubric plus latency/cost deltas.
 
 **M21.** A team uses an LLM-as-judge to score customer-email drafts on a 1–5 rubric. Over three months, average judge scores drift upward from `3.8` to `4.6` even though human QA scores stay flat at `3.7`, because the judge increasingly rewards longer, bullet-heavy replies. Which two mitigations fix both issues? *(Select TWO)*
-- **A.** Revise the rubric with length-neutral criteria to eliminate **verbosity bias**.
+- **A.** Revise the rubric with length-neutral criteria to eliminate verbosity bias.
 - **B.** Switch the judge to `temperature=1.0` and swap `Tools` and `System` order in the judge prompt.
-- **C.** Pin judge model/prompt versions and recalibrate against a fixed human anchor set for **judge drift**.
+- **C.** Pin judge model/prompt versions and recalibrate against a fixed human anchor set for judge drift.
 - **D.** Add `Files API` uploads and `ZDR` headers to the judge pipeline to stabilize scoring variance.
 
 **M22.** Traces for a failing customer-refund agent show: (1) `get_order` returned `{"status": "delivered", "days_ago": 45}` in `80 ms`, (2) the system prompt states `"Approve refunds only within 30 days"`, and (3) Claude still called `issue_refund` because trace logs show the model output `"45 is within the 30-day window"` in its `ThinkingBlock`. How should root-cause isolation classify this?
-- **A.** **Prompt / reasoning failure** plus missing deterministic threshold guard in `issue_refund` code.
+- **A.** Prompt / reasoning failure plus missing deterministic threshold guard in `issue_refund` code.
 - **B.** `MCP` `429` rate-limit failure on `get_order` requiring exponential backoff and `idempotency_key`s.
 - **C.** `OTel` duplicate-span failure caused by stacking a third-party wrapper on `anthropic>=2.0`.
 - **D.** `Files API` `400` exclusion triggered by calling `issue_refund` on Microsoft Foundry.
@@ -187,11 +187,11 @@
 - **C.** Both (1) and (3) tie above (2) because availability and UI defects impact all users equally.
 - **D.** (2) Unauthorized HR data exposure via over-privileged shared `MCP` service-account permissions.
 
-**M28.** A customer-operations agent can (1) `lookup_shipment_status`, (2) `update_delivery_note` (reversible, logged), and (3) `cancel_and_refund_enterprise_contract` (`>$10,000`, irreversible). Where must the HITL checkpoint sit?
-- **A.** Gate `lookup_shipment_status` and `update_delivery_note`, while auto-executing contract cancellations.
-- **B.** Require pre-execution HITL before `cancel_and_refund_enterprise_contract`; log memos, allow reads.
-- **C.** Auto-approve contract cancellations whenever `ThinkingBlock` length exceeds `500` tokens on `Opus`.
-- **D.** Send a weekly post-execution summary email to finance after enterprise contracts are canceled.
+**M28.** A payroll-operations agent can (1) `read_pay_stub` (read-only lookup), (2) `flag_timesheet_discrepancy` (adds an internal review note, easily undone), and (3) `execute_offcycle_wire` (immediate bank transfer over `$5,000`, irreversible). Where must the Human-in-the-Loop (`HITL`) checkpoint sit so routine support stays fast?
+- **A.** Gate `read_pay_stub` and `flag_timesheet_discrepancy` with manager sign-off while auto-running `execute_offcycle_wire`.
+- **B.** Require pre-execution `HITL` approval for `execute_offcycle_wire`; log internal notes and allow read lookups freely.
+- **C.** Auto-execute `execute_offcycle_wire` whenever the model returns `stop_reason="end_turn"` with no tool errors.
+- **D.** Allow `execute_offcycle_wire` immediately and send a nightly reconciliation digest to treasury after settlement.
 
 **M29.** A healthcare SaaS platform uses an external vector database for RAG and Claude on AWS Bedrock (`us-west-2`). Compliance requires strict **tenant isolation** so Tenant A's clinical notes can never leak into Tenant B's retrieval context or prompt cache. Which control set enforces this?
 - **A.** Rely on system-prompt instructions telling Claude to ignore retrieved notes from other `tenant_id`s.
@@ -200,7 +200,7 @@
 - **D.** Disable `OTel` tracing and prompt caching completely across all tenants on AWS Bedrock `us-west-2`.
 
 **M30.** A bank's mortgage-explanation assistant produces noticeably shorter, less detailed explanations for applicants in zip codes with older housing stock. Investigation shows the prompt template includes `applicant_zip` and the system prompt had a few-shot example from a low-income zip code with a terse 2-sentence reply. What is the bias source and fix?
-- **A.** **Prompt-framing bias**; strip `applicant_zip` and standardize few-shot examples across cohorts.
+- **A.** Prompt-framing bias; strip `applicant_zip` and standardize few-shot examples across cohorts.
 - **B.** `Haiku 5.5` `>100k` long-context pricing cliff compressing output tokens on older-housing prompts.
 - **C.** `compact-2026-01-12` context-editing conflict truncating explanations mid-generation.
 - **D.** Pairwise LLM-as-judge position bias favoring responses placed in the first candidate slot.
@@ -209,39 +209,39 @@
 
 ## Domain 6: Stakeholder Communication and Lifecycle Management (`M31`–`M32`)
 
-**M31.** An `ADR` for a new customer-facing `MCP` integration states: *"By enabling `output_config.format` and `Citations`, Claude will never misstate a policy clause and will always cite the exact paragraph."* What two corrections must the architect make to the `ADR`?
-- **A.** Switch from `Sonnet 5.5` to `Haiku 5.5` and omit the `ADR` consequences section to simplify sign-off.
-- **B.** Note `output_config.format` and `Citations` are incompatible together and probabilistic risk remains.
-- **C.** Clarify that zero hallucinations are guaranteed only when `output_config={"effort": "max"}` is set.
-- **D.** Replace `output_config.format` with assistant prefill `{` so both `Citations` and JSON work together.
+**M31.** An enterprise procurement team drafts a Service Level Agreement (`SLA`) promising *"100% clause-extraction accuracy and sub-500ms end-to-end latency on 80-page supplier Master Services Agreements"* using a multi-turn `Opus 5.5` agentic loop. What must the architect clarify before signing?
+- **A.** Keep the SLA unchanged because setting `output_config={"effort": "max"}` guarantees deterministic accuracy and sub-500ms latency.
+- **B.** Explain that probabilistic models cannot promise `100%` accuracy and multi-turn `Opus` cannot hit `500ms` on 80-page PDFs; propose measurable eval floors and realistic latency tiers.
+- **C.** Sign the SLA as written and rely on prompt caching to shrink 80-page multi-turn output generation time below `500ms`.
+- **D.** Replace `Opus 5.5` with `Haiku 5.5` in a single unverified prompt to guarantee `100%` legal clause accuracy without human review.
 
-**M32.** During production readiness review for an agentic compliance tool, the development team hands over GitHub repos and Dockerfiles, but omits: (1) the prompt/model version-pinning policy and deprecation calendar, (2) fallback behavior when the `MCP` server returns `429`, and (3) the golden-eval regression threshold for future prompt edits. What should happen?
-- **A.** Approve go-live and track Anthropic model deprecation dates manually in a shared team calendar.
-- **B.** Remove `429` retry and backoff wrappers from the client to simplify production incident triage.
-- **C.** Enable `bypassPermissions` in production so future prompt edits never block automated deployments.
-- **D.** Hold sign-off until version-pinning/deprecation runbooks, `429` playbooks, and eval gates are added.
+**M32.** A platform team hands over an internal claims-triage agent to Site Reliability Engineering (`SRE`). The handoff package includes architecture diagrams and unit tests, but lacks (1) an alert threshold for cache-hit collapse, (2) a rollback procedure for bad prompt releases, and (3) an escalation contact for model `529` outages. What should the `SRE` lead do?
+- **A.** Accept the handoff immediately because passing unit tests prove the agent will remain healthy under production traffic spikes.
+- **B.** Ask developers to disable prompt caching and automated retries so fewer alert conditions need to be monitored.
+- **C.** Grant the on-call engineer `bypassPermissions` access to production repos so hotfixes can be merged without review.
+- **D.** Defer production sign-off until cache-hit alerts, prompt-rollback runbooks, and `529` escalation paths are documented and tested.
 
 ---
 
 ## Domain 7: Developer Productivity and Operational Enablement (`M33`–`M35`)
 
-**M33.** A 150-engineer organization wants Claude Code in every repo to enforce a corporate `pii-redaction` pre-tool hook and an approved `MCP` server allowlist, while allowing each squad to customize its own `build` and `test` Slash Commands. Where should each control live?
-- **A.** Document the `pii-redaction` hook and `MCP` allowlist in a pinned Slack channel for manual setup.
-- **B.** Place the `pii-redaction` hook in `.gitignore` and allow squads to override the `MCP` allowlist per repo.
-- **C.** Put hooks/`MCP` allowlist in **central managed settings**, shared workflows in a **plugin**, and `build`/`test` locally.
-- **D.** Require every developer to launch Claude Code with `bypassPermissions` so local hooks never stall.
+**M33.** Four mobile and backend squads share a proven `release-notes` Claude Code Skill, a secret-scanning `PreToolUse` hook, and each squad keeps its own linter command. How should the platform team roll this out across 200 engineers?
+- **A.** Zip the Skill and hook files once a quarter and ask engineers to paste them manually into `~/.claude.json`.
+- **B.** Commit the secret-scanning hook inside a personal `.claude/settings.local.json` file that developers can edit freely.
+- **C.** Enforce the secret-scanning hook centrally in managed settings, version the Skill in an internal marketplace plugin, and keep linter commands repo-local.
+- **D.** Require every squad to disable hooks locally whenever their custom linter exits with a non-zero status code.
 
-**M34.** A team configures a headless Claude Code job in GitHub Actions to auto-triage incoming bug reports, read stack traces, and post a diagnostic comment without ever editing source files. Which permission mode fits best?
-- **A.** **`plan` mode** (read-only exploration with zero file writes), paired with `dontAsk` / read-only allowlists.
-- **B.** `bypassPermissions` with push access to `main` so the triage job never hangs on interactive prompts.
-- **C.** `acceptEdits` mode so the triage agent can automatically patch stack-trace bugs while commenting.
-- **D.** Interactive `default` mode waiting for terminal `y/n` confirmation during GitHub Actions execution.
+**M34.** A Continuous Integration (`CI`) pipeline invokes headless Claude Code (`claude -p`) to fix formatting issues inside `docs/` without ever prompting for stdin or touching `src/`. Which permission configuration is safest and most reliable?
+- **A.** Use `dontAsk` paired with explicit allowlists scoped to `docs/` writes so unapproved tools are denied cleanly without hanging CI.
+- **B.** Use `bypassPermissions` with a shared organization write token so CI jobs never fail on permission checks.
+- **C.** Use interactive `default` mode and pipe `yes |` into `claude -p` inside the GitHub Actions workflow step.
+- **D.** Use `acceptEdits` with full filesystem access and rely on a comment in `CLAUDE.md` forbidding edits inside `src/`.
 
-**M35.** An engineering director notices PR review times dropped from 4 hours to 4 minutes after adopting Claude Code, and asks if human `CODEOWNERS` can be removed because "Claude already reviewed its own code." What should the architect recommend?
-- **A.** Remove `CODEOWNERS` and allow Claude Code PRs to auto-merge whenever `unittest` passes in CI.
-- **B.** Keep human **`CODEOWNERS` sign-off**, CI/SAST gates, and block bot self-approval for accountability.
-- **C.** Replace `CODEOWNERS` with `temperature=0.0` and `output_config={"effort": "high"}` on the review prompt.
-- **D.** Disable CI checks on AI-authored PRs under 500 lines so review queues remain under 10 minutes.
+**M35.** After adopting Claude Code, a regulated fintech team merges 3× more pull requests (`PR`s). An architect discovers several AI-generated `PR`s bypassed security review because the same automated agent wrote the fix and approved its own `PR`. Which control restores accountability?
+- **A.** Remove the automated PR author's review comment and raise the agent's reasoning effort to `high` before auto-merging.
+- **B.** Block bot self-approval in branch protection, require named human `CODEOWNERS` sign-off, and keep CI/SAST gates mandatory.
+- **C.** Allow AI-generated `PR`s to skip `CODEOWNERS` whenever the diff touches fewer than 150 lines of Python code.
+- **D.** Replace human `CODEOWNERS` approval with a second Claude Code session configured with `temperature=0.0`.
 
 ---
 
@@ -415,10 +415,10 @@
   - **When to Pick Which (Exam Hint):** Rank active privilege-escalation / data-exposure paths highest behind corporate SSO; rank unauthenticated quota exhaustion highest on public unauthenticated endpoints.
 
 - **M28: B.**
-  - **Domain & Main Topic:** Domain 5 · Selective HITL Gate on Enterprise Contract Cancellation
-  - **Why Correct:** Placing a mandatory **pre-execution HITL approval gate** before the irreversible `>$10,000` `cancel_and_refund_enterprise_contract` action—while letting read-only `lookup_shipment_status` run freely and reversible `update_delivery_note` run with audit logging—protects high-stakes mutations without slowing routine work.
-  - **Why Other Options Are Incorrect:** **A:** Auto-executing `>$10,000` contract cancellations while gating read-only shipment lookups inverts risk proportionality. **C:** Using `ThinkingBlock` length (`> 500` tokens) as an approval signal is arbitrary and unsafe for irreversible financial actions. **D:** A weekly post-execution email cannot undo canceled enterprise contracts.
-  - **When to Pick Which (Exam Hint):** Gate irreversible high-value mutations with pre-execution HITL; use audit logging for reversible updates and zero gates for read-only lookups.
+  - **Domain & Main Topic:** Domain 5 · Proportional HITL Gates for Payroll Operations
+  - **Why Correct:** Requiring a mandatory **pre-execution `HITL` approval gate** before the irreversible `>$5,000` `execute_offcycle_wire` transfer—while logging reversible internal discrepancy notes and letting read-only pay-stub lookups execute freely—matches control friction to blast radius.
+  - **Why Other Options Are Incorrect:** **A:** Gating read-only lookups and reversible notes while auto-running an irreversible wire transfer inverts risk proportionality. **C:** `stop_reason="end_turn"` only indicates the model finished generating a turn, not that a financial wire is safe or authorized. **D:** A nightly reconciliation digest runs *after* funds have already settled irreversibly.
+  - **When to Pick Which (Exam Hint):** Place pre-execution `HITL` gates strictly on irreversible high-value side effects; use audit logs for reversible notes and zero friction for read-only lookups.
 
 - **M29: C.**
   - **Domain & Main Topic:** Domain 5 · Multi-Tenant RAG & Cache Isolation
@@ -433,31 +433,31 @@
   - **When to Pick Which (Exam Hint):** Strip sensitive/proxy demographic features (`applicant_zip`) and balance few-shot examples when generation quality varies by cohort; audit RAG corpora when retrieval is the source of skew.
 
 - **M31: B.**
-  - **Domain & Main Topic:** Domain 6 · Technical Accuracy & Risk Framing in ADRs
-  - **Why Correct:** The architect must correct both claims: `output_config.format` and `Citations` are **mutually incompatible** on the same API call (requiring a choice or two-step pipeline), and probabilistic models retain residual hallucination risk mitigated by evals and abstention rules.
-  - **Why Other Options Are Incorrect:** **A:** Switching to `Haiku` and omitting the consequences section hides known risks and does not resolve the API incompatibility. **C:** `effort="max"` cannot guarantee zero hallucinations. **D:** Assistant prefill `{` returns HTTP `400` on `4.6+` and does not enable `output_config.format` + `Citations` together.
-  - **When to Pick Which (Exam Hint):** Document verified API incompatibilities and residual probabilistic risk explicitly in every `ADR`; promise deterministic guarantees only for code-level validation gates.
+  - **Domain & Main Topic:** Domain 6 · Unsupportable Accuracy & Latency SLA Commitments
+  - **Why Correct:** The architect must push back on both unsupportable guarantees: probabilistic models cannot commit to `100%` clause-extraction accuracy, and a multi-turn `Opus 5.5` agentic loop cannot meet sub-`500ms` end-to-end latency on 80-page documents. Replace them with measurable eval quality floors, human review escalation, and realistic tiered latency targets.
+  - **Why Other Options Are Incorrect:** **A:** Raising `effort` to `max` increases latency and never turns probabilistic extraction into a `100%` deterministic guarantee. **C:** Prompt caching lowers repeated input-prefix prefill cost and latency, not multi-turn output generation across 80-page PDFs. **D:** Downgrading to a single unverified `Haiku` prompt lowers accuracy further on dense legal clauses.
+  - **When to Pick Which (Exam Hint):** Flag absolute `100%` accuracy claims and incompatible latency/model-tier pairings during discovery before signing any SLA; replace them with benchmarked targets and human-review fallbacks.
 
 - **M32: D.**
-  - **Domain & Main Topic:** Domain 6 · SRE Handoff Gate (Pinning, `429`s, Golden Evals)
-  - **Why Correct:** Holding production sign-off until the handoff package includes model version-pinning and deprecation runbooks, `429` degradation playbooks, and CI golden-eval release gates ensures SRE can safely operate and upgrade the system.
-  - **Why Other Options Are Incorrect:** **A:** Tracking model deprecations in a manual calendar without runbooks leads to surprise production outages at retirement dates. **B:** Removing `429` retry/backoff wrappers causes cascading failures under `429` spikes. **C:** Enabling `bypassPermissions` is a Claude Code flag, not a production CI regression gate.
-  - **When to Pick Which (Exam Hint):** Require pinned retirement calendars, `429` fallback runbooks, and CI eval gates before any production handoff; allow lightweight handoffs only for non-production prototypes.
+  - **Domain & Main Topic:** Domain 6 · Operational Handoff Runbooks for SRE Readiness
+  - **Why Correct:** Deferring production sign-off until cache-hit collapse alerts, prompt-rollback runbooks, and `529` overload escalation procedures are documented and tested ensures `SRE` can actually operate the system during incidents.
+  - **Why Other Options Are Incorrect:** **A:** Unit tests validate local logic, not production cost blowups from cache misses or vendor `529` outages. **B:** Disabling prompt caching and retries increases cost and decreases reliability instead of fixing observability gaps. **C:** `bypassPermissions` removes safety guardrails and does not substitute for incident runbooks.
+  - **When to Pick Which (Exam Hint):** Require monitoring alerts, rollback playbooks, and overload escalation contacts in every `SRE` handoff package before approving production launch.
 
 - **M33: C.**
-  - **Domain & Main Topic:** Domain 7 · Governance Split (Managed Settings vs. Plugins vs. Repo Config)
-  - **Why Correct:** Enforcing the corporate `pii-redaction` hook and `MCP` allowlist in **central managed settings**, distributing shared workflows via an internal **marketplace plugin**, and keeping squad `build`/`test` commands in repo-level team config balances central security with local agility.
-  - **Why Other Options Are Incorrect:** **A:** A pinned Slack channel provides no automated rollout or policy enforcement. **B:** Putting `pii-redaction` in `.gitignore` and letting squads override `MCP` allowlists defeats organization-wide security. **D:** `bypassPermissions` disables safety checks for every developer.
-  - **When to Pick Which (Exam Hint):** Put non-overridable security hooks/allowlists in central managed settings, reusable workflows in marketplace plugins, and repo-specific test commands in local team config.
+  - **Domain & Main Topic:** Domain 7 · Central Managed Settings vs. Plugins vs. Local Config
+  - **Why Correct:** Putting the mandatory secret-scanning `PreToolUse` hook in **central managed settings**, shipping the reusable `release-notes` Skill via an internal **marketplace plugin**, and leaving squad linter commands in repo-local config enforces security centrally while preserving team agility.
+  - **Why Other Options Are Incorrect:** **A:** Manual copy-paste zips into `~/.claude.json` create version drift and cannot enforce org-wide security policy. **B:** Putting a required hook in editable `.claude/settings.local.json` lets developers silently bypass it. **D:** Disabling security hooks whenever a linter fails removes secret scanning precisely when engineers are rushing fixes.
+  - **When to Pick Which (Exam Hint):** Enforce non-negotiable security hooks in managed settings, package shared Skills/workflows in versioned marketplace plugins, and leave repo-specific commands local.
 
 - **M34: A.**
-  - **Domain & Main Topic:** Domain 7 · Headless Read-Only CI Triage (`plan` + `dontAsk`)
-  - **Why Correct:** **`plan` mode** enforces read-only exploration and analysis with zero file writes, and pairing it with `dontAsk` / explicit read-only tool allowlists lets a headless GitHub Actions bug-triage job run safely without interactive prompts.
-  - **Why Other Options Are Incorrect:** **B:** `bypassPermissions` with push access to `main` violates the zero-file-edit requirement and creates severe CI risk. **C:** `acceptEdits` auto-approves file modifications during triage. **D:** Interactive `default` mode hangs waiting for terminal `y/n` input in headless CI.
-  - **When to Pick Which (Exam Hint):** Pick `plan` mode (with `dontAsk`/read-only allowlist in CI) when an agent must never edit files; pick `dontAsk` without `plan` only when bounded edits (e.g., to `src/`) are explicitly intended.
+  - **Domain & Main Topic:** Domain 7 · Scoped Unattended CI Permissions (`dontAsk` + Allowlist)
+  - **Why Correct:** **`dontAsk`** ensures unattended `claude -p` never hangs waiting for interactive stdin, and pairing it with explicit tool allowlists scoped to `docs/` guarantees edits cannot touch `src/`.
+  - **Why Other Options Are Incorrect:** **B:** `bypassPermissions` paired with a shared write token removes all tool guardrails on a CI runner. **C:** Piping `yes |` into interactive `default` mode blindly approves arbitrary actions and is brittle in CI. **D:** `CLAUDE.md` is advisory prompt context, not an enforceable boundary that blocks `acceptEdits` from modifying `src/`.
+  - **When to Pick Which (Exam Hint):** Use `dontAsk` with explicit, path-scoped allowlists for unattended CI runs that must perform bounded edits; never rely on `bypassPermissions` or prompt-only rules in shared CI.
 
 - **M35: B.**
-  - **Domain & Main Topic:** Domain 7 · Retaining Human `CODEOWNERS` Accountability
-  - **Why Correct:** Retaining mandatory human **`CODEOWNERS` sign-off**, enforcing automated CI/SAST/test gates, and blocking bot self-approval ensures human engineers remain accountable for shipped code even when Claude Code drafts and reviews PRs.
-  - **Why Other Options Are Incorrect:** **A:** Removing `CODEOWNERS` and letting Claude auto-merge eliminates human oversight for production defects. **C:** `temperature=0.0` and `effort="high"` do not replace human code ownership or security review. **D:** Disabling CI checks on PRs under 500 lines lets breaking regressions slip into `main`.
-  - **When to Pick Which (Exam Hint):** Always require human `CODEOWNERS` sign-off, passing CI/SAST, and blocked bot self-approval; use Claude PR reviews strictly as advisory feedback for the human reviewer.
+  - **Domain & Main Topic:** Domain 7 · Blocking Bot Self-Approval & Preserving Accountability
+  - **Why Correct:** Blocking bot self-approval in branch protection, requiring named human `CODEOWNERS` sign-off, and keeping mandatory CI/SAST checks preserves clear human accountability for shipped code in a regulated fintech environment.
+  - **Why Other Options Are Incorrect:** **A:** Raising reasoning effort does not remove the conflict of interest of an agent approving its own change. **C:** Skipping `CODEOWNERS` on diffs under 150 lines lets critical auth or calculation bugs bypass human review. **D:** A second automated session still does not hold organizational accountability or regulatory sign-off authority.
+  - **When to Pick Which (Exam Hint):** Always block bot self-approval and require named human `CODEOWNERS` + CI/SAST checks regardless of diff size; treat automated AI reviews strictly as advisory.

@@ -18,7 +18,7 @@ def _parse_dotenv_file(dotenv_path: Path) -> None:
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
+        if key and (key not in os.environ or not os.environ[key].strip()):
             os.environ[key] = value
 
 
@@ -38,6 +38,10 @@ def init_notebook_env() -> dict[str, object]:
     for sub in (ccar_root, ccar_root / "Architecture-Scenarios", ccar_root / "Capstone", notebooks_dir):
         if str(sub) not in sys.path:
             sys.path.insert(0, str(sub))
+
+    # If an empty shell var is set, clear it so load_dotenv can populate it from Notebooks/.env
+    if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+        os.environ.pop("ANTHROPIC_API_KEY", None)
 
     # Try python-dotenv if installed, then fall back to stdlib parser
     try:

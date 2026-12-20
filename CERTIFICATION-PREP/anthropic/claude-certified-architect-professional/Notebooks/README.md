@@ -14,15 +14,21 @@ Each notebook (`D1`–`D7`) is organized into **two clean parts**:
 
 ---
 
-## Quick Setup for Live API Mode (Part 2)
+## Quick Setup (Offline & Live API Modes)
 
-1. Copy [`Notebooks/.env.example`](./.env.example) to `Notebooks/.env` (already gitignored so your key is never committed).
-2. Paste your Anthropic API key into `ANTHROPIC_API_KEY=...`.
-3. Install the official SDK if you have not already:
+1. **Launch Jupyter:** Ensure Python **3.12+** is installed, then open any `.ipynb` file in **VS Code** (with the Jupyter extension) or launch locally with:
+   ```powershell
+   pip install jupyterlab
+   jupyter lab CERTIFICATION-PREP/anthropic/claude-certified-architect-professional/Notebooks
+   ```
+   Select your Python 3.12+ kernel. **Part 1 (all offline steps including `Step 1C`) runs immediately with zero installs beyond Jupyter and zero API cost.**
+2. **Optional Live API Mode (Part 2):** Copy [`Notebooks/.env.example`](./.env.example) to `Notebooks/.env` (already gitignored so your key is never committed), paste your Anthropic API key into `ANTHROPIC_API_KEY=...`, and install the official SDK:
    ```powershell
    pip install anthropic
    ```
-4. Open any notebook below and click **Run All**.
+3. Open any notebook below and click **Run All**.
+
+> **Acronym Quick-Key:** `ZDR` = Zero-Data Retention · `HITL` = Human-in-the-Loop · `ADR` = Architecture Decision Record · `SLA` = Service Level Agreement · `CI` = Continuous Integration · `PII` = Personally Identifiable Information · `MCP` = Model Context Protocol.
 
 ---
 

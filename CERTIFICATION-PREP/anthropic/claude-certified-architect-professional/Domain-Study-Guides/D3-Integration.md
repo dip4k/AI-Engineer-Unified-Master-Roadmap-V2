@@ -86,7 +86,7 @@ Notice how each decision narrows the surface area: choose the lightest retrieval
 - **Minimal Tool Footprint:** Remove unused tools; aim for **4–5 focused tools** per specialist subagent rather than 40 general tools.
 - **Read/Write Separation & Parameterized Endpoints:** Split broad read/write tools into separate read-only vs. scoped-write tools, and replace raw Structured Query Language (`SQL`) or shell execution tools with parameterized domain endpoints (such as `get_invoice(invoice_id)`).
 - **Strict Schema Validation:** Set `strict: true` (`additionalProperties: false`) on tool definitions so Claude cannot invent extra parameters.
-- **Structured Error Contracts:** Return `isError: true` with an explicit error category and `isRetryable` flag when a tool fails—**while treating `0` matching records as a valid empty result (`isError: false, count: 0`)**, not an error.
+- **Structured Error Contracts (`isError` vs. `is_error`):** Model Context Protocol (`MCP`) servers return camelCase `isError: true`, whereas the Anthropic Messages API `tool_result` block expects snake_case `is_error: true`—mixing the two silently turns failures into normal strings. Return an explicit error category and `isRetryable` flag when a tool fails, **while treating `0` matching records as a valid empty result (`isError: false, count: 0`)**, not an error.
 - **Extended Thinking + `tool_choice` Constraint:** When extended or adaptive thinking is active, `tool_choice` **must** be `"auto"` or `"none"`. Passing `"any"` or forcing a specific tool returns **HTTP `400`**.
 
 ```json
@@ -139,7 +139,7 @@ def handle_policy_search(results: list[dict] | None, timed_out: bool) -> dict:
 **Required enterprise controls:**
 - **Zero Credentials in Context:** Never embed static API keys, passwords, or bearer tokens inside system prompts, tool descriptions, or `MCP` resources.
 - **OAuth 2.1 + Audience Binding:** Use short-lived OAuth 2.1 tokens with explicit resource/audience binding per Request for Comments (`RFC`) `8707` (and `RFC 9207` issuer identification) so a token minted for Tool Server A cannot be replayed against Tool Server B.
-- **Per-Caller Authorization Inside the Tool Server:** Enforce Role-Based or Attribute-Based Access Control (`RBAC`/`ABAC`) inside the downstream tool server for the *end caller's identity*, never trusting the LLM to filter unauthorized records after fetching them.
+- **Per-Caller Authorization Inside the Tool Server:** Enforce Role-Based or Attribute-Based Access Control (`RBAC`/`ABAC`) inside the downstream tool server for the *end caller's identity*, never trusting the Large Language Model (`LLM`) to filter unauthorized records after fetching them.
 - **HTTP Transport Hardening:** On Streamable HTTP `MCP` servers, validate the `Origin` header to block cross-site request forgery and bind local development servers to `127.0.0.1`.
 
 ```mermaid
@@ -184,7 +184,7 @@ sequenceDiagram
 | **Latency** | **Lowering `RAG` `top_k` or routing to `claude-haiku-5-5`** | Reduces retrieved context tokens and per-turn generation time | May lower recall on multi-fact queries or degrade complex classification | Avoid when accuracy or groundedness is already near its minimum threshold |
 | **Accuracy** | **Contextual Retrieval with hybrid search and reranking** | Recovers missing document context and filters irrelevant chunks before generation | Adds indexing cost and a small reranker latency overhead on each query | Avoid when the entire static corpus fits within `60%` of the context window |
 | **Accuracy** | **Focused specialist subagents with `strict: true`** | Reduces tool-selection confusion and eliminates hallucinated arguments | Adds orchestrator-to-subagent handoff latency and extra token overhead | Avoid for simple workflows with five or fewer tools and a tight sub-second `SLA` |
-| **Accuracy** | **Higher thinking `effort` or model tier upgrade** | Improves multi-step reasoning, edge-case handling, and schema adherence | Increases `TTFT`, total response latency, and per-request token cost | Avoid on high-`QPS`, latency-bound routing or simple extraction tasks |
+| **Accuracy** | **Higher thinking `effort` or model tier upgrade** | Improves multi-step reasoning, edge-case handling, and schema adherence | Increases `TTFT`, total response latency, and per-request token cost | Avoid on high Queries Per Second (`QPS`), latency-bound routing or simple extraction tasks |
 
 ---
 
@@ -201,7 +201,7 @@ sequenceDiagram
 
 | Silent Production Failure | Missing `OTel` Span or Metric | Monitoring Strategy That Surfaces It |
 |---|---|---|
-| **Slow or failing downstream retriever or `MCP` tool hidden behind HTTP `200`** | Missing child span for the retriever query or `MCP` tool call with `trace_id` propagation | Propagate W3C `traceparent` across orchestrator, subagents, and tool servers, and alert on `p95`/`p99` tool span duration and `isError` rate |
+| **Slow or failing downstream retriever or `MCP` tool hidden behind HTTP `200`** | Missing child span for the retriever query or `MCP` tool call with `trace_id` propagation | Propagate World Wide Web Consortium (`W3C`) `traceparent` across orchestrator, subagents, and tool servers, and alert on `p95`/`p99` tool span duration and `isError` rate |
 | **Sudden `TTFT` spikes and `ITPM` exhaustion from broken prompt cache** | Missing `cache_creation_input_tokens` and `cache_read_input_tokens` attributes on model spans | Compute cache-hit ratio per route from token usage attributes and alert when cache reads drop while cache creations spike |
 | **Runaway multi-turn subagent loops burning token budgets** | Missing per-turn parent-child span hierarchy, `stop_reason`, and cumulative turn counter | Group LLM spans by root `trace_id`, track turn count per request, and alert on traces hitting `max_steps` or `stop_reason="max_tokens"` |
 | **Duplicate spans and inflated cost or latency dashboards (`anthropic>=2.0` trap)** | Redundant instrumentation from running `anthropic>=2.0` native `OTel` alongside `opentelemetry-instrumentation-genai-anthropic` | Audit `OTel` exporter pipelines for duplicate GenAI span emitters and disable one instrumentation source so each model call emits a single span |
@@ -217,7 +217,7 @@ sequenceDiagram
 |---|---|---|---|
 | **Full-Corpus Context** | Corpus fits in `<= 60%` of context window and updates infrequently | Corpus is `> 500k` tokens or changes minute-by-minute | Place the corpus before the cache breakpoint for up to ~90% input cost savings |
 | **Pre-Built RAG Pipeline** | Large corpus (`>= 1M` tokens) or tight latency SLA (`<= 2.5 s`) | Rapidly mutating live operational state with no indexing pipeline | Use **Contextual Retrieval** with contextualized chunks, hybrid `BM25` and dense search, a reranker, and an abstention fallback |
-| **Agentic Search with Tools** | Dynamic data, multi-hop code/repo exploration, relaxed latency SLA | Strict sub-2s real-time SLA or high Queries Per Second (`QPS`) where multi-turn loops blow cost | Cap search turns (`max_steps`) and return an explicit partial-evidence status |
+| **Agentic Search with Tools** | Dynamic data, multi-hop code/repo exploration, relaxed latency SLA | Strict sub-2s real-time SLA or high `QPS` where multi-turn loops blow cost | Cap search turns (`max_steps`) and return an explicit partial-evidence status |
 
 ```mermaid
 ---
@@ -287,6 +287,17 @@ In practice, Progressive Discovery works in three steps: (1) register `tool_sear
 }
 ```
 
+**Worked Multi-Turn Token & Cost Comparison (`60` Tools, `350` Tokens Each, Over `5` Turns):**
+
+Assume an illustrative `claude-sonnet-5-5` input rate of **`$3.00 / 1M tokens`** (`1.25x` cache write on Turn 1, `0.05x` cache read on Turns 2–5), a **`1,500`-token** `tool_search` index (clearing the `512`-token floor), and **`2` deferred schemas (`700` tokens total)** loaded on Turn 2.
+
+| Loading Strategy | Turn 1–5 Schema Token Math (Per Session) | Equiv. Tokens / Session | Cost / Session | Cost / `1,000` Sessions |
+|---|---|---|---|---|
+| **Monolithic Loading (Uncached)** | `5 × 21,000` full schema tokens | `105,000` | `$0.315` | **`$315.00`** |
+| **Monolithic Loading (`0.05x` Cached)** | Write: `21,000 × 1.25 = 26,250`; Reads: `4 × 21,000 × 0.05 = 4,200` | `30,450` | `$0.091` | **`$91.35`** |
+| **Progressive Discovery (Uncached)** | Turn 1: `1,500`; Turns 2–5: `4 × (1,500 + 700) = 8,800` | `10,300` (**90.2% fewer**) | `$0.031` | **`$30.90`** |
+| **Progressive Discovery (`0.05x` Cached Index)** | Index write: `1,875`; index reads: `300`; loaded schemas: `4 × 700 = 2,800` | `4,975` (**83.7% fewer vs. cached mono.**) | `$0.015` | **`$14.93`** |
+
 ---
 
 ### 4.8 Production Reliability Controls
@@ -313,13 +324,32 @@ sequenceDiagram
 - **Rate-Limit Diagnostics:** Distinguish a **spend-cap `429`** (`enforced_spend_limit_reached`, which retries cannot fix) from a **quota `429`** (`ITPM`, Output Tokens Per Minute (`OTPM`), or Requests Per Minute (`RPM`)).
 - **Fallback Routing:** When a primary surface or model tier experiences sustained `529` overload, degrade gracefully to a secondary region or fallback tier while preserving schema contracts.
 
+**Worked HTTP `429` vs. `529` Failure-Log Trace (When to Retry vs. Stop):**
+
+```text
+# 1) DO NOT RETRY — Account spend cap hit (retries will fail identically until billing resets)
+HTTP/1.1 429 Too Many Requests | request-id: req_019a...spendcap
+{"type":"error","error":{"type":"rate_limit_error","code":"enforced_spend_limit_reached","message":"Workspace monthly spend limit reached."}}
+-> Action: Stop immediately, alert billing/operations, and fail gracefully.
+
+# 2) RETRY WITH JITTER — Transient ITPM / RPM quota saturation
+HTTP/1.1 429 Too Many Requests | retry-after: 6 | request-id: req_019a...quota
+{"type":"error","error":{"type":"rate_limit_error","message":"Number of input tokens per minute exceeded (ITPM limit)."}}
+-> Action: Wait >= retry-after (6 s) with randomized jitter; cap attempts (e.g., max_retries=2).
+
+# 3) RETRY THEN FALLBACK — Upstream capacity overload
+HTTP/1.1 529 Overloaded | retry-after: 4 | request-id: req_019a...overload
+{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}
+-> Action: Retry with exponential backoff and full jitter; route to fallback region or tier if sustained.
+```
+
 ---
 
 ## 5. Progressive Worked Examples (Python 3.12+)
 
 ### Example 1: Minimal Idempotent Side-Effecting Tool Guard
 
-Using [`IdempotentToolExecutor`](../cert_diagnostics.py), this example shows why a gateway timeout followed by a retry executes the payment **exactly once**.
+Using [`IdempotentToolExecutor`](../cert_diagnostics.py), this example shows why a gateway timeout followed by a retry executes the payment **exactly once**. Run it from `CERTIFICATION-PREP/anthropic/claude-certified-architect-professional/` (or set `PYTHONPATH=..` from inside `Domain-Study-Guides/`).
 
 ```python
 from cert_diagnostics import IdempotentToolExecutor
@@ -355,7 +385,7 @@ from typing import Any
 
 @dataclass(frozen=True)
 class CallerClaims:
-    """Validated OAuth 2.1 JWT claims for the end user."""
+    """Validated OAuth 2.1 JSON Web Token (JWT) claims for the end user."""
 
     subject: str
     audience: str
@@ -405,7 +435,7 @@ if __name__ == "__main__":
 
 ### Example 3: Progressive Discovery & Retrieval Router
 
-This helper models when to choose **Full-Corpus Context**, **Pre-Built Hybrid `RAG`**, or **Agentic Search**, and when to switch from monolithic tool loading to **Progressive Discovery**.
+This helper models when to choose **Full-Corpus Context**, **Pre-Built Hybrid `RAG`**, or **Agentic Search**, and when to switch from monolithic tool loading to **Progressive Discovery**. Run it from `CERTIFICATION-PREP/anthropic/claude-certified-architect-professional/` (or set `PYTHONPATH=..` from inside `Domain-Study-Guides/`).
 
 ```python
 from __future__ import annotations
@@ -481,6 +511,37 @@ if __name__ == "__main__":
 ---
 
 ## 9. Active Recall, Flashcards & Teach-Back Prompts
+
+### Scenario Quick-Checks
+
+1. **Scenario 1 (Non-Retryable `429` Storm):** At 2:00 PM, an enterprise agent begins returning HTTP `429` on every request. Engineers double `max_retries` and add longer exponential backoff, yet errors remain at 100% even after traffic drops to near zero. The error body contains `enforced_spend_limit_reached`. What is wrong with the engineers' remediation?
+
+<details>
+<summary>Show Answer</summary>
+
+`enforced_spend_limit_reached` indicates a **hard account spend-cap exhaustion**, not a transient `ITPM`/`OTPM`/`RPM` quota spike. Exponential backoff and extra retries cannot clear a spend cap; stop retrying immediately, surface a graceful fallback, and alert billing or operations to raise or reset the workspace limit.
+
+</details>
+
+2. **Scenario 2 (Empty Search vs. Tool Failure):** A customer-support `MCP` tool searches for open invoices and finds `0` matching records for a brand-new customer. The tool returns `isError: true, message: "No invoices found"`, causing the agent to retry three times and apologize for a system outage. How should the tool contract be fixed?
+
+<details>
+<summary>Show Answer</summary>
+
+Treat `0` matching records as a **valid empty result** (`isError: false, count: 0, records: []`), not an execution error. Reserve `isError: true` (and `is_error: true` in Anthropic Messages API `tool_result` blocks) strictly for real infrastructure, timeout, or validation failures, and include an explicit error category and `isRetryable` flag.
+
+</details>
+
+3. **Scenario 3 (Duplicate Spans After SDK Upgrade):** After upgrading to `anthropic>=2.14.0`, a platform team notices that every single LLM call appears twice in Datadog, doubling reported request volume and distorting `p95` latency dashboards. What is the most likely cause?
+
+<details>
+<summary>Show Answer</summary>
+
+`anthropic>=2.0` (`2.14.0`) ships **built-in OpenTelemetry (`OTel`) tracing** by default. Running it alongside `opentelemetry-instrumentation-genai-anthropic` causes **double-instrumentation**. Disable one of the two instrumentation sources so each model call emits exactly one span.
+
+</details>
+
+### Flashcards & Teach-Back Prompts
 
 1. **Flashcard 1:** A `40K`-token regulatory handbook updates once a quarter. Why is **Full-Corpus Context + Prompt Caching** usually superior to building a vector + `BM25` `RAG` pipeline?
 2. **Flashcard 2:** What `tool_choice` values are allowed when extended/adaptive thinking is enabled?

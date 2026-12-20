@@ -27,7 +27,7 @@ Before studying Domain 6, you should already understand:
 - Deployment surface trade-offs (first-party Anthropic Application Programming Interface (`API`), Amazon Bedrock, Google Vertex AI, and Microsoft Foundry) from [Domain 1](./D1-Solution-Design-and-Architecture.md).
 - Latency, throughput, and prompt-caching economics from [Domain 2](./D2-Claude-Models-Prompting-and-Context-Engineering.md) and [Domain 3](./D3-Integration.md).
 - Evaluation metrics (accuracy, groundedness, regression gates) and model deprecation timelines from [Domain 4](./D4-Evaluation-Testing-and-Optimization.md).
-- Compliance boundaries (`ZDR` vs. cloud residency) and Human-in-the-Loop (`HITL`) controls from [Domain 5](./D5-Governance-Safety-and-Risk-Management.md).
+- Compliance boundaries (Zero-Data Retention (`ZDR`) vs. cloud residency) and Human-in-the-Loop (`HITL`) controls from [Domain 5](./D5-Governance-Safety-and-Risk-Management.md).
 
 ---
 
@@ -71,7 +71,7 @@ flowchart TD
 | Unsupportable Draft Commitment | Why It Cannot Be Met | Architect's Resolution |
 |---|---|---|
 | **"100% accuracy / zero hallucinations"** on open-ended synthesis | Probabilistic models always have a non-zero error rate on novel or ambiguous inputs | Replace with measurable **golden-set thresholds** (e.g., `>= 98%` groundedness), **deterministic schema validation**, and **HITL escalation** for low-confidence or high-stakes outputs |
-| **"Zero feature lag AND strict AWS/Azure cloud residency"** | Cloud marketplaces (Bedrock, Vertex AI, Foundry) lag the first-party Anthropic API; Microsoft Foundry also blocks `Agent Skills`, `Files API`, `Programmatic Tool Calling`, and `Dynamic Filtering` with HTTP `400` | Force a stakeholder choice on the **binding constraint**: keep cloud residency and accept feature lag (or self-host workarounds), or relax cloud residency to use first-party API features |
+| **"Zero feature lag AND strict Amazon Web Services (`AWS`)/Azure cloud residency"** | Cloud marketplaces (Bedrock, Vertex AI, Foundry) lag the first-party Anthropic API; Microsoft Foundry also blocks `Dynamic Filtering`, `response inclusion`, `cache bypass`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API` with HTTP `400` | Force a stakeholder choice on the **binding constraint**: keep cloud residency and accept feature lag (or self-host workarounds), or relax cloud residency to use first-party API features |
 | **"Sub-500 ms end-to-end SLA for multi-hop Opus agentic search"** | Multiple sequential model turns plus tool round-trips exceed `500 ms` by physics | Either switch to a fast single-turn Retrieval-Augmented Generation (`RAG`) pipeline on Haiku/Sonnet, or relax the latency `SLA` for deep multi-hop workflows |
 | **"Guaranteed zero prompt injection via system prompt"** | Untrusted text shares the model's token context; no prompt rule is an enforceable security boundary | Reject the claim; commit to **deterministic tool-argument validation**, least-privilege scopes, and `HITL` gates on irreversible actions |
 
@@ -82,9 +82,18 @@ Use this side-by-side redline pattern when reviewing draft statements of work or
 | Flawed Draft `SLA` Clause | Why It Fails | Exam-Ready Redline Revision |
 |---|---|---|
 | *"The assistant will answer 100% of customer policy questions with zero hallucinations."* | Open-ended language generation is probabilistic, so a non-zero error rate always remains on novel or ambiguous inputs. | *"The assistant will achieve at least `98%` groundedness on the 500-case golden evaluation set, enforce deterministic JSON schema validation, and escalate low-confidence responses to human review."* |
-| *"All requests will run inside our AWS Bedrock VPC with day-one access to every new Anthropic beta tool."* | Cloud marketplaces lag the first-party Anthropic API, making strict VPC residency and day-one feature parity mutually exclusive. | *"All customer-facing inference will remain inside our AWS Bedrock VPC for regional residency, and the team accepts marketplace feature lag relative to the first-party Anthropic API."* |
+| *"All requests will run inside our AWS Bedrock VPC with day-one access to every new Anthropic beta tool."* | Cloud marketplaces lag the first-party Anthropic API, making strict VPC residency and day-one feature parity mutually exclusive. | *"All customer-facing inference will remain inside our AWS Bedrock Virtual Private Cloud (`VPC`) for regional residency, and the team accepts marketplace feature lag relative to the first-party Anthropic API."* |
 | *"The 5-turn Opus agentic research workflow will maintain a `p95` latency under `400 ms`."* | Five sequential model turns plus tool round-trips exceed `400 ms` by network and inference physics alone. | *"Single-turn Haiku `RAG` lookups will target a `p95` latency under `500 ms`, while deep multi-hop Opus research workflows will target a `p95` latency under `10 s` with streaming progress updates."* |
 | *"System prompt guardrails will prevent 100% of prompt-injection attacks and unauthorized refunds."* | System prompts share token context with untrusted user or document text and cannot serve as an enforceable security boundary. | *"Retrieved content will be wrapped in XML delimiters as a defense-in-depth layer, while deterministic code checks will enforce read-only tool scopes and require `HITL` approval before any refund executes."* |
+
+**Multi-Turn Latency Arithmetic Check (Why a `400 ms` Agentic `SLA` Is Physically Impossible):**
+
+```text
+Sequential model turns:    5 turns × 600 ms average latency   = 3,000 ms
+Sequential tool calls:     3 calls × 250 ms round-trip each   =   750 ms
+Minimum end-to-end total:  3,000 ms + 750 ms                  = 3,750 ms
+Proposed discovery SLA:    400 ms  (exceeded by ~9.4× before jitter or prefill)
+```
 
 **When to use / When NOT to use:** Always push back on unsupportable commitments *during discovery and design review*, before engineering builds against an impossible contract. Never "agree for now and hope prompts improve later."
 
@@ -108,7 +117,7 @@ Use this side-by-side redline pattern when reviewing draft statements of work or
 |---|---|---|
 | **Executive / Business Sponsor** | Does this hit our unit-cost and business-value goals? | Value pillars (`Efficiency`, `Transformation`), `SLA` targets, and total solution cost |
 | **Security, Legal & Compliance** | Does this satisfy residency, retention, and audit obligations? | Deployment boundary (`Bedrock`/`Vertex`/`Foundry` vs. `ZDR`), `PII` redaction, `HITL` gates, residual risk |
-| **SRE & Platform Engineering** | Can our team operate, debug, and upgrade this at `3 a.m.`? | `OTel` trace propagation, `429`/`529` runbooks, deprecation timelines, fallback routing |
+| **SRE & Platform Engineering** | Can our team operate, debug, and upgrade this at `3 a.m.`? | OpenTelemetry (`OTel`) trace propagation, `429`/`529` runbooks, deprecation timelines, fallback routing |
 
 **Before/After `ADR` Redline Comparison:**
 
@@ -122,7 +131,7 @@ Use this side-by-side redline pattern when reviewing draft statements of work or
 |---|---|---|---|
 | **System Prompt & XML Delimiters** | Accidental instruction confusion and casual prompt-injection attempts in routine traffic. | Determined or novel indirect prompt injection embedded in retrieved documents can still steer model output. | Enforce least-privilege read-only tool scopes, strict parameter allowlists, and `HITL` approval gates in application code. |
 | **LLM-as-Judge / Moderation Filter** | Obvious policy violations, off-topic replies, and low-quality generations before user delivery. | Probabilistic judges can miss subtle domain errors, edge-case hallucinations, or adversarial phrasing. | Run deterministic JSON schema validation, citation-existence checks, and confidence-based abstention or human escalation. |
-| **Pinned Model IDs & Cloud Residency** | Unannounced behavioral drift from floating aliases and cross-region data processing exposure. | Published model deprecations eventually require migration, and marketplace surfaces lag first-party beta features. | Track deprecation calendars, maintain a pre-tested fallback model route, and gate all upgrades on a `CI` golden-set evaluation. |
+| **Pinned Model IDs & Cloud Residency** | Unannounced behavioral drift from floating aliases and cross-region data processing exposure. | Published model deprecations eventually require migration, and marketplace surfaces lag first-party beta features. | Track deprecation calendars, maintain a pre-tested fallback model route, and gate all upgrades on a Continuous Integration (`CI`) golden-set evaluation. |
 
 ---
 
@@ -130,7 +139,7 @@ Use this side-by-side redline pattern when reviewing draft statements of work or
 
 **What it is:** Operational handoff completeness means delivering every artifact, assumption, dependency, and runbook that a receiving `SRE` or operations team needs to monitor, debug, scale, and upgrade a Claude system without calling the original builders for tribal knowledge.
 
-**Why it exists:** AI systems fail differently from stateless CRUD microservices. They depend on external model lifecycles (deprecations and behavioral drift), dynamic prompt-cache hit rates, bursty token/request rate limits (`429`), upstream Model Context Protocol (`MCP`) servers, and human-approval queues.
+**Why it exists:** AI systems fail differently from stateless Create, Read, Update, and Delete (`CRUD`) microservices. They depend on external model lifecycles (deprecations and behavioral drift), dynamic prompt-cache hit rates, bursty token/request rate limits (`429`), upstream Model Context Protocol (`MCP`) servers, and human-approval queues.
 
 **The Three Pillars of a Complete Handoff Package:**
 1. **Model & Surface Lifecycle:** Exact pinned model IDs (never floating aliases in production without a regression gate), published deprecation dates, pre-tested fallback model routing, and cloud quota / rate-limit tiers (`RPM`, `ITPM`, `OTPM`).
@@ -144,8 +153,8 @@ Use this side-by-side redline pattern when reviewing draft statements of work or
 | **Pinned Model ID & Deprecation Date** | An unannounced model retirement or floating-alias update silently alters output formatting, breaking downstream JSON parsers and triggering cascading customer-facing errors. | Exact pinned model IDs, published deprecation dates in the team calendar, and a pre-tested fallback model route. |
 | **Cloud Quota Tiers (`RPM`, `ITPM`, `OTPM`)** | Traffic spikes exhaust undocumented Requests Per Minute (`RPM`), Input Tokens Per Minute (`ITPM`), or Output Tokens Per Minute (`OTPM`) limits, leaving `SRE` unable to tell whether failures stem from quota exhaustion or spend caps and delaying capacity relief. | Documented regional quota tiers, billing spend-cap contacts, and pre-approved quota-increase escalation paths. |
 | **Cache-Hit, `429`, & `529` Runbooks** | A dynamic prefix change drops prompt-cache hit rates and doubles overnight spend, or `529` mid-stream `SSE` drops leave `SRE` without `request-id` capture procedures or backoff playbooks. | Numeric alert thresholds for cache-hit drops, `429` vs. `enforced_spend_limit_reached` triage steps, and `529` `SSE` recovery runbooks. |
-| **`MCP` Owner & `OAuth` Rotation Schedule** | Expiring `OAuth` tokens or an unresponsive upstream `MCP` billing/CRM server breaks tool execution across all agents while `SRE` pages the wrong team at `2:00 AM`. | Named `MCP` server owners, health-check endpoints, on-call escalation contacts, and automated `OAuth` credential rotation calendars. |
-| **`CI` Golden-Set Regression Gate** | A routine system-prompt tweak or model patch ships to production unverified, causing silent accuracy regressions or unauthorized tool-call failures that are only discovered by users. | Automated golden-set evaluation suite wired into Continuous Integration (`CI`) as a blocking release gate before any prompt or model change. |
+| **`MCP` Owner & `OAuth` Rotation Schedule** | Expiring `OAuth` tokens or an unresponsive upstream `MCP` billing or Customer Relationship Management (`CRM`) server breaks tool execution across all agents while `SRE` pages the wrong team at `2:00 AM`. | Named `MCP` server owners, health-check endpoints, on-call escalation contacts, and automated `OAuth` credential rotation calendars. |
+| **`CI` Golden-Set Regression Gate** | A routine system-prompt tweak or model patch ships to production unverified, causing silent accuracy regressions or unauthorized tool-call failures that are only discovered by users. | Automated golden-set evaluation suite wired into `CI` as a blocking release gate before any prompt or model change. |
 
 ```mermaid
 ---
@@ -202,7 +211,7 @@ Below is a complete, exam-grade `ADR` that satisfies every `CCAR-P` Domain 6 req
 Deploy a deterministic workflow for the 92% fast path and a bounded `claude-agent-sdk` subagent on **Google Vertex AI (`europe-west4`)** for the 8% exception path, using `claude-sonnet-5-5` with pinned model version IDs and deterministic Python tool-argument validation.
 
 ## 3. Alternatives Considered
-- **First-Party Anthropic API with Zero-Data Retention (`ZDR`) + Claude Managed Agents:** Rejected because `ZDR` governs retention duration, not EU processing location, and Managed Agents is not available inside our GCP boundary.
+- **First-Party Anthropic API with Zero-Data Retention (`ZDR`) + Claude Managed Agents:** Rejected because `ZDR` governs retention duration, not EU processing location, and Managed Agents is not available inside our Google Cloud Platform (`GCP`) boundary.
 - **Microsoft Foundry:** Rejected because our exception handler relies on `Agent Skills` and `Files API`, which Foundry rejects with HTTP `400`.
 
 ## 4. Trade-Offs Accepted
@@ -210,7 +219,7 @@ Deploy a deterministic workflow for the 92% fast path and a bounded `claude-agen
 - **Self-Hosted Runtime Ownership:** Because Claude Managed Agents is unavailable on Vertex AI, our platform team owns session persistence, retry/backoff logic, and container scaling.
 
 ## 5. Residual Risks & Mitigations
-- **Residual Risk 1 (Prompt Injection via Uploaded Claim PDFs):** System prompts reduce but cannot eliminate indirect injection.
+- **Residual Risk 1 (Prompt Injection via Uploaded Claim Portable Document Format (`PDF`) Files):** System prompts reduce but cannot eliminate indirect injection.
   - *Mitigation:* Wrap retrieved text in XML `<untrusted_document>` delimiters, restrict the subagent to read-only lookup tools, and gate irreversible payout actions behind a deterministic Human-in-the-Loop (`HITL`) approval step in code.
 - **Residual Risk 2 (Model Behavioral Drift on Version Upgrades):** Future Vertex model updates could shift classification thresholds.
   - *Mitigation:* Pin exact model version IDs and require a passing golden-set evaluation (`>= 98%` groundedness) in CI before any model ID change.

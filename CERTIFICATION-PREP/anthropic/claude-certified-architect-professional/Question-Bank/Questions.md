@@ -52,9 +52,9 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 - **C.** Dynamic user tokens appear *before* static content from token 0, invalidating the prefix on every request.
 - **D.** `cache_control: ephemeral` only activates when `output_config={"effort": "low"}` is set alongside `Citations`.
 
-**Q8.** A support classifier running on `Haiku 5.5` has a `1,400`-token static system prompt and experiences `0%` cache hits despite placing static content first. What is the most likely cause?
-- **A.** `Haiku 5.5` has a `4,096`-token minimum cache floor, so `1,400` tokens silently miss the cache.
-- **B.** `Haiku 5.5` does not support prompt caching on `system` prompts and only caches `messages` blocks.
+**Q8.** A support classifier running on `claude-haiku-4-5` has a `1,400`-token static system prompt and experiences `0%` cache hits despite placing static content first. What is the most likely cause?
+- **A.** `claude-haiku-4-5` has a `4,096`-token minimum cache floor, so `1,400` tokens silently miss the cache.
+- **B.** `claude-haiku-4-5` does not support prompt caching on `system` prompts and only caches `messages` blocks.
 - **C.** System prompts must be placed after the first `user` turn in the `messages` array to trigger caching.
 - **D.** `cache_control` only triggers when `Citations` and `thinking` are both enabled in the same request.
 
@@ -81,20 +81,20 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 - **D.** Missing OAuth 2.1 token propagation (`RFC 8707`) and server-side row authorization.
 
 **Q12.** A knowledge assistant queries `3.5 million` engineering docs that update nightly, with a strict `1.8 s` `p95` latency SLA. Which retrieval architecture should you select?
-- **A.** Pre-built hybrid `RAG` with **Contextual Retrieval**, reranking, and an abstention fallback.
+- **A.** Pre-built hybrid `RAG` with Contextual Retrieval, reranking, and an abstention fallback.
 - **B.** Full-corpus context loading into the `200k`–`1M` window with prompt caching refreshed every night.
 - **C.** Multi-turn agentic search using `grep` and file-read tools across the mounted document repository.
 - **D.** Nightly supervised fine-tuning of `Haiku 5.5` on the `3.5 million` updated engineering documents.
 
 **Q13.** An agent has `70` `MCP` tools totaling `42,000` tokens of JSON schemas loaded on every turn, causing high cost and tool-selection errors. Which two patterns solve this? *(Select TWO)*
 - **A.** Collapse all 70 endpoints into a single untyped `execute_shell` tool with a natural-language command string.
-- **B.** Apply **Progressive Discovery**—load lightweight tool/Skill metadata first and fetch full schemas only for the active domain.
+- **B.** Apply Progressive Discovery—load lightweight tool/Skill metadata first and fetch full schemas only for the active domain.
 - **C.** Increase `max_tokens` on the response and disable `OTel` tracing to reclaim context budget.
-- **D.** Enforce **least-privilege tool trimming** so each subagent receives only the tools required for its role.
+- **D.** Enforce least-privilege tool trimming so each subagent receives only the tools required for its role.
 
 **Q14.** Three internal apps (Claude Code, a Python FastAPI service, and an internal CLI) need standardized, stateful access to the same Jira and PagerDuty integrations with per-user OAuth. Which connection mechanism fits best?
 - **A.** Maintain separate direct REST client wrappers inside each of the three codebases with local token caches.
-- **B.** Expose a shared **MCP server (`MCPServer` over Streamable HTTP)** with OAuth 2.1.
+- **B.** Expose a shared MCP server (`MCPServer` over Streamable HTTP) with OAuth 2.1.
 - **C.** Store shared Jira and PagerDuty service tokens in a central `CLAUDE.md` file imported by all three clients.
 - **D.** Route every individual Jira read and PagerDuty lookup through an Agent-to-Agent (`A2A`) negotiation hop.
 
@@ -115,10 +115,10 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 - **D.** Groundedness / faithfulness against retrieved source chunks.
 
 **Q17.** A pairwise LLM-as-judge prefers Candidate B in 80% of evaluations, whereas human SMEs prefer Candidate A in 68% of cases. Inspection shows Candidate B is always placed second and is twice as long as Candidate A. Which two mitigations directly address the biases present? *(Select TWO)*
-- **A.** Randomize or swap `A/B` candidate presentation order across paired trials to neutralize **position bias**.
+- **A.** Randomize or swap `A/B` candidate presentation order across paired trials to neutralize position bias.
 - **B.** Switch the judge model from `Sonnet 5.5` to `Haiku 5.5` with `temperature=1.0` to increase scoring diversity.
 - **C.** Increase `max_tokens` on Candidate A so both responses hit the same token ceiling.
-- **D.** Use length-normalized rubric criteria and calibrate against human SMEs to neutralize **verbosity bias**.
+- **D.** Use length-normalized rubric criteria and calibrate against human SMEs to neutralize verbosity bias.
 
 **Q18.** You have budget for `300` total model calls to compare Prompt A vs. Prompt B on a stochastic agentic task. Which experimental design yields the most interpretable comparison?
 - **A.** Run 300 distinct representative cases with 1 trial each on Prompt A to establish a low-variance baseline.
@@ -146,7 +146,7 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 - **A.** Remove all pre-execution gates and rely on post-execution audit logs and billing reversal workflows.
 - **B.** Gate only the draft-plan step for human review, then let all downstream execution steps run autonomously.
 - **C.** Replace human gates with a model self-reported confidence threshold requiring `confidence >= 0.90`.
-- **D.** Keep a pre-execution HITL gate **only** on the billing change; log reversible steps and pin the email target in code.
+- **D.** Keep a pre-execution HITL gate only on the billing change; log reversible steps and pin the email target in code.
 
 **Q22.** An agent summarizes external vendor emails retrieved via `MCP` and has access to an `export_crm_csv` tool. What is the highest-priority security control against indirect prompt injection?
 - **A.** Remove `export_crm_csv` from the summarization agent (least privilege), delimit untrusted emails, and validate egress in code.
@@ -196,7 +196,7 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 - **A.** Distribute a versioned `.claude/` archive via internal Slack and ask squads to copy it into each repository.
 - **B.** Enable `bypassPermissions` globally in org settings so unattended CI workflows never stall on prompts.
 - **C.** Remove all pre-tool hooks from the shared template so individual squads can customize tool access freely.
-- **D.** Package the workflow as an internal **marketplace plugin** and enforce `MCP` allowlists and hooks via **central managed settings**.
+- **D.** Package the workflow as an internal marketplace plugin and enforce `MCP` allowlists and hooks via central managed settings.
 
 **Q29.** Which Claude Code permission mode is safest for an unattended CI job that should only read files, run `unittest`, and suggest edits in `src/`?
 - **A.** `bypassPermissions` paired with a post-commit hook that reverts changes outside `src/` after execution.
@@ -278,12 +278,12 @@ These 30 original scenario-driven items mirror the active **December 7, 2026 (`v
 
 - **Q8: A.**
   - **Domain & Main Topic:** Domain 2 · Model-Specific Cache Minimum Floors
-  - **Why Correct:** When static content is already placed first, `0%` cache hits on a `1,400`-token prefix occur because `1,400` tokens falls below `Haiku 5.5`'s `4,096`-token minimum cache floor.
+  - **Why Correct:** When static content is already placed first, `0%` cache hits on a `1,400`-token prefix occur because `1,400` tokens falls below `claude-haiku-4-5`'s `4,096`-token minimum cache floor.
   - **Why Other Options Are Incorrect:**
-    - **B:** `Haiku 5.5` supports prompt caching on `system` prompts once the static prefix meets its `4,096`-token floor.
+    - **B:** `claude-haiku-4-5` supports prompt caching on `system` prompts once the static prefix meets its `4,096`-token floor.
     - **C:** Static `system` prompts belong in the `system` parameter before `messages`, not after the first `user` turn.
     - **D:** `cache_control` operates independently of `Citations` and `thinking`.
-  - **When to Pick Which (Exam Hint):** Ensure static prefixes meet the model's floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`/`5`, `2,048` on `opus-4-7`, `4,096` on `opus-4-5`/`opus-4-6`/`haiku-4-5`); switch to `Sonnet 5.5` if your static prefix sits between `1,024` and `4,095` tokens.
+  - **When to Pick Which (Exam Hint):** Ensure static prefixes meet the model's floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`/`5`, `2,048` on `opus-4-7`, `4,096` on `opus-4-5`/`opus-4-6`/`haiku-4-5`); upgrade to a `5.5` model (`512`-token floor) or `sonnet-4-8` (`1,024`-token floor) if your static prefix sits below `4,096` tokens.
 
 - **Q9: B.**
   - **Domain & Main Topic:** Domain 2 · Long-Horizon Context Lifecycle

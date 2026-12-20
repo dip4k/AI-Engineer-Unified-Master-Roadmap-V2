@@ -53,7 +53,7 @@ flowchart TD
 
 ### Phase 1: Orientation (`45 minutes`)
 1. Read [Exam-Blueprint.md](./Exam-Blueprint.md) and [Pre-Dec-7-to-Dec-7-Delta.md](./Pre-Dec-7-to-Dec-7-Delta.md) to lock in the `70`-item `v1.1` weights (`18/13/21/17/16/7/8`).
-2. Skim [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) and [Error-Notebook.md](./Error-Notebook.md) to preview the 7 highest-frequency Architect traps.
+2. Skim [Quick-Reference.md](./Cheat-Sheets/Quick-Reference.md) and [Error-Notebook.md](./Error-Notebook.md) to preview the **9** highest-frequency Architect traps (`TRAP-01`–`TRAP-09`).
 
 ### Phase 2: The High-Weight Core — `72%` of the Exam (`5.5 hours`)
 Study these four domains in descending weight order, pairing each Study Guide with its Scenarios and Notebook:

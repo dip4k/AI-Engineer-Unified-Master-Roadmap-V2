@@ -95,8 +95,9 @@ This matrix maps all **39 named skills** from the active December 7, 2026 `CCAR-
 ## Verification Summary: `Mock-Exam-1..6` & `cert_diagnostics.py`
 
 - **Total Official Named Skills Covered:** `39 / 39` (`D1`: 6, `D2`: 6, `D3`: 8, `D4`: 7, `D5`: 6, `D6`: 3, `D7`: 3).
-- **Weighted Mock Exams (`Mock-Exam-1.md`–`Mock-Exam-6.md`):** Each 35-item timed mock mirrors the exact `CCAR-P` domain distribution (`D1`: `M1–M6`, `D2`: `M7–M11`, `D3`: `M12–M18`, `D4`: `M19–M24`, `D5`: `M25–M30`, `D6`: `M31–M32`, `D7`: `M33–M35`).
-  - [Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) · [Mock-Exam-2.md](./Mock-Exams/Mock-Exam-2.md) · [Mock-Exam-3.md](./Mock-Exams/Mock-Exam-3.md) · [Mock-Exam-4.md](./Mock-Exams/Mock-Exam-4.md) · [Mock-Exam-5.md](./Mock-Exams/Mock-Exam-5.md) · [Mock-Exam-6.md](./Mock-Exams/Mock-Exam-6.md)
+- **Weighted Mock Exams (`Mock-Exam-1.md`–`Mock-Exam-7-Full-Length.md`):** Six 35-item timed sprints mirror the exact `CCAR-P` domain distribution (`D1`: `M1–M6`, `D2`: `M7–M11`, `D3`: `M12–M18`, `D4`: `M19–M24`, `D5`: `M25–M30`, `D6`: `M31–M32`, `D7`: `M33–M35`), plus one full-length 70-item / 120-minute simulation (`Mock-Exam-7-Full-Length.md`).
+  - [Mock-Exam-1.md](./Mock-Exams/Mock-Exam-1.md) · [Mock-Exam-2.md](./Mock-Exams/Mock-Exam-2.md) · [Mock-Exam-3.md](./Mock-Exams/Mock-Exam-3.md) · [Mock-Exam-4.md](./Mock-Exams/Mock-Exam-4.md) · [Mock-Exam-5.md](./Mock-Exams/Mock-Exam-5.md) · [Mock-Exam-6.md](./Mock-Exams/Mock-Exam-6.md) · [Mock-Exam-7-Full-Length.md](./Mock-Exams/Mock-Exam-7-Full-Length.md)
+- **Additional Study Suites:** [Notebooks (`D1`–`D7` `.ipynb`)](./Notebooks/README.md) · [Refreshers (`Complete` & `Pre-Exam`)](./Refreshers/CCAR-P-Complete-Exam-Refresher.md) · [Enterprise Capstone (`architect_engine.py`)](./Capstone/README.md)
 - **Executable Reference Functions in [`cert_diagnostics.py`](./cert_diagnostics.py):**
   - `solve_deployment_architecture` → `D1 Section 4.6` (cloud-boundary residency, zero-data retention, Managed Agents, and Foundry HTTP `400` exclusions)
   - `validate_cache_floor` → `D2 Section 4.5` (model-tier prompt-cache minimum prefix floors)

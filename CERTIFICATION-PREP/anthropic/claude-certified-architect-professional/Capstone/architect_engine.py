@@ -50,6 +50,12 @@ def validate_claude_payload(payload: dict[str, Any]) -> list[str]:
     if isinstance(thinking, dict) and thinking.get("type") in {"adaptive", "enabled"}:
         if isinstance(tool_choice, dict) and tool_choice.get("type") not in {"auto", "none", None}:
             errors.append("HTTP 400 risk: tool_choice with thinking only permits 'auto' or 'none'.")
+
+    betas = set(payload.get("betas", []) or [])
+    if "compact-2026-01-12" in betas and "context-management-2025-06-27" in betas:
+        errors.append(
+            "HTTP 400 risk: compact-2026-01-12 cannot be combined with context-management-2025-06-27."
+        )
     return errors
 
 
@@ -72,7 +78,15 @@ def validate_adr_completeness(adr_text: str) -> list[str]:
     for required in ("binding constraint", "trade-off", "residual risk"):
         if required not in lower:
             issues.append(f"Missing required ADR section: {required}.")
-    if "100% immune" in lower or "zero prompt injection" in lower:
+    if any(
+        phrase in lower
+        for phrase in (
+            "100% immune",
+            "zero prompt injection",
+            "eliminates prompt injection",
+            "guarantees no prompt injection",
+        )
+    ):
         issues.append("Overstated certainty: probabilistic prompts never guarantee 100% immunity.")
     return issues
 

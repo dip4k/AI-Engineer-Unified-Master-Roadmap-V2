@@ -134,3 +134,7 @@ In plain terms, Domain 7 asks: **How do you scale Claude Code across an engineer
   - **`bypassPermissions`** strictly for isolated, disposable sandboxes with zero production secrets.
   - Use `context: fork` in `SKILL.md` for noisy test/log skills, and keep personal settings in `~/.claude.json`.
 - **Keep humans responsible (`D7.3`):** Require human Pull Request (`PR`) ownership, automated test/security checks, and **fresh-context reviewer sessions** instead of asking the same chat to review its own code.
+
+---
+
+> **Exam-Day Next Step:** In the final 15–30 minutes before check-in, switch to [Pre-Exam-Refresher.md](./Pre-Exam-Refresher.md) for rapid flashcards, pacing cues, and spoken self-checks. *(Note: approximate domain item counts above sum to `61` because of individual rounding across the `60` scored items.)*

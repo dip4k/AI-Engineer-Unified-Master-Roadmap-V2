@@ -57,7 +57,7 @@ flowchart TD
     R -- "Yes" --> M["Bedrock / Vertex\n/ Foundry"]
     R -- "No" --> A["Anthropic API"]
     M --> M1["Trade-off: Feature lag\n+ Self-hosted SDK/loop"]
-    M --> M2["Foundry Note: HTTP 400\non Skills, PTC, Files API"]
+    M --> M2["Foundry HTTP 400 on:\nDynamic Filtering,\nresponse inclusion,\ncache bypass, Skills,\nPTC, and Files API"]
     A --> A1{"Want Hosted Loop\n& Session State?"}
     A1 -- "Yes" --> MA["Claude Managed Agents"]
     A1 -- "No" --> SDK["Self-Hosted Agent SDK\nor Messages API"]
@@ -227,15 +227,15 @@ sequenceDiagram
 **What it is & why it exists:** Choosing *where* Claude runs (Deployment Surface) and *what* executes the multi-turn loop (Agent Runtime) is the highest-leverage infrastructure decision in an enterprise design.
 
 **Verified Surface Parity & Constraints:**
-- **Anthropic API (First-Party):** Immediate access to new Claude models and features, **Claude Managed Agents** (`managed-agents-2026-04-01`), `Files API`, `Agent Skills`, `Programmatic Tool Calling (PTC)`, and `Dynamic Filtering`. Supports Zero-Data Retention (`ZDR`), **but** inference is processed on Anthropic-managed infrastructure, not inside your AWS, GCP, or Azure cloud boundary.
-- **Amazon Bedrock & Google Vertex AI:** Keep model inputs inside your AWS or GCP cloud boundary to satisfy cloud data-residency attestations. **Trade-offs:** marketplace feature lag relative to the Anthropic API, **no Claude Managed Agents on Google Vertex AI** (Amazon Bedrock supports Managed Agents in public preview, while GA day-one parity remains on the first-party API), and your engineering team owns any self-hosted agent loop and session state.
-- **Microsoft Foundry:** Keeps model inputs inside your Azure cloud boundary, **but** enforces **hard HTTP `400` exclusions** on `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and the `Files API`, and does not support Claude Managed Agents.
+- **Anthropic API (First-Party):** Immediate access to new Claude models and features, **Claude Managed Agents** (`managed-agents-2026-04-01`), `Files API`, `Agent Skills`, `Programmatic Tool Calling (PTC)`, and `Dynamic Filtering`. Supports Zero-Data Retention (`ZDR`), **but** inference is processed on Anthropic-managed infrastructure, not inside your Amazon Web Services (`AWS`), Google Cloud Platform (`GCP`), or Azure cloud boundary.
+- **Amazon Bedrock & Google Vertex AI:** Keep model inputs inside your `AWS` or `GCP` cloud boundary to satisfy cloud data-residency attestations. **Trade-offs:** marketplace feature lag relative to the Anthropic API, **no Claude Managed Agents on Google Vertex AI** (Amazon Bedrock supports Managed Agents in public preview, while Generally Available (`GA`) day-one parity remains on the first-party API), and your engineering team owns any self-hosted agent loop and session state.
+- **Microsoft Foundry:** Keeps model inputs inside your Azure cloud boundary, **but** enforces **hard HTTP `400` exclusions** on `Dynamic Filtering`, `response inclusion`, `cache bypass`, `Agent Skills`, `Programmatic Tool Calling`, and the `Files API`, and does not support Claude Managed Agents.
 
 > **Critical Exam Rule:** Never confuse **Zero-Data Retention (`ZDR`)** with **data residency**. `ZDR` governs *how long* Anthropic retains payloads after inference; it does **not** keep processing inside your AWS, GCP, or Azure cloud boundary.
 
 **Runtime Selection:**
 - **Messages API Loop:** Best when you need total control over custom state, custom durability (such as Temporal or LangGraph), or a simple deterministic workflow.
-- **Self-Hosted Agent SDK (`claude-agent-sdk`) or Headless Claude Code:** Best when you need built-in subagent orchestration, hooks, and tool loops while keeping execution inside your own Virtual Private Cloud (`VPC`), CI/CD runner, or cloud boundary (Bedrock, Vertex AI, Foundry, or Anthropic API).
+- **Self-Hosted Agent SDK (`claude-agent-sdk`) or Headless Claude Code:** Best when you need built-in subagent orchestration, hooks, and tool loops while keeping execution inside your own Virtual Private Cloud (`VPC`), Continuous Integration and Continuous Delivery (`CI/CD`) runner, or cloud boundary (Bedrock, Vertex AI, Foundry, or Anthropic API).
 - **Claude Managed Agents:** Best when you want zero-operations hosted loop execution, sandboxing, and session state—GA on the first-party Anthropic API (and in public preview on Amazon Bedrock), while unavailable on Google Vertex AI and Microsoft Foundry.
 
 ### Multi-Axis Surface & Runtime Trade-Off Matrix
@@ -245,7 +245,7 @@ sequenceDiagram
 | **Anthropic API** *(Surface)* | Direct first-party routing delivers the lowest platform overhead and full prompt caching support. | Provides day-one access to new models, `Files API`, `Agent Skills`, `PTC`, `Dynamic Filtering`, and Managed Agents. | Hosted by Anthropic on first-party infrastructure outside your cloud account. | Stateless at the raw Messages API layer unless paired with Managed Agents or your own store. | Available via Anthropic-hosted containers when using code execution or Managed Agents. | Supports `ZDR` for retention duration, yet inference runs outside your AWS, Google Cloud Platform (`GCP`), or Azure boundary. |
 | **Amazon Bedrock** *(Surface)* | Delivers low regional latency inside AWS with cross-region inference profiles and prompt caching. | Experiences marketplace feature lag relative to the first-party API; supports Managed Agents in public preview. | Managed AWS endpoints accessed inside your AWS account and `VPC`. | Stateless model endpoint; your application or self-hosted runtime manages conversation state. | Your team provisions and isolates tool execution environments inside AWS compute services. | Inference and payloads remain inside your AWS cloud boundary to satisfy AWS data-residency requirements. |
 | **Google Vertex AI** *(Surface)* | Delivers low regional latency inside `GCP` with regional and global endpoint options. | Experiences marketplace feature lag relative to the first-party API and offers no Managed Agents. | Managed `GCP` endpoints accessed inside your `GCP` project and `VPC`. | Stateless model endpoint; your application or self-hosted runtime manages conversation state. | Your team provisions and isolates tool execution environments inside `GCP` compute services. | Inference and payloads remain inside your `GCP` cloud boundary to satisfy `GCP` data-residency requirements. |
-| **Microsoft Foundry** *(Surface)* | Delivers low regional latency inside Azure, while unsupported beta parameters fail fast with HTTP `400`. | Enforces hard HTTP `400` exclusions on `Dynamic Filtering`, `Agent Skills`, `PTC`, and `Files API`, with no Managed Agents. | Managed Azure endpoints deployed inside your Azure subscription and virtual network. | Stateless model endpoint; your application or self-hosted runtime manages conversation state. | Your team provisions and isolates tool execution environments inside Azure compute resources. | Inference and payloads remain inside your Azure cloud boundary to satisfy Azure data-residency requirements. |
+| **Microsoft Foundry** *(Surface)* | Delivers low regional latency inside Azure, while unsupported beta parameters fail fast with HTTP `400`. | Enforces hard HTTP `400` exclusions on `Dynamic Filtering`, `response inclusion`, `cache bypass`, `Agent Skills`, `Programmatic Tool Calling (PTC)`, and the `Files API`, with no Managed Agents. | Managed Azure endpoints deployed inside your Azure subscription and virtual network. | Stateless model endpoint; your application or self-hosted runtime manages conversation state. | Your team provisions and isolates tool execution environments inside Azure compute resources. | Inference and payloads remain inside your Azure cloud boundary to satisfy Azure data-residency requirements. |
 | **Messages API Loop** *(Runtime)* | Adds minimal runtime overhead because your code calls the model endpoint directly. | Supports every feature exposed by the underlying surface with complete control over tool loops. | Self-hosted by your team on any compute platform or durable engine such as Temporal. | Owned completely by your application database, checkpoint store, or workflow engine. | Your team implements all tool-execution isolation, filesystem limits, and egress controls. | Follows the deployment surface you call, while all loop logs and state remain in your infrastructure. |
 | **Self-Hosted Agent SDK / Headless Claude Code** *(Runtime)* | Adds light local orchestration overhead for subagent dispatch, hooks, and tool loops. | Provides built-in subagents, hooks, `allowed_tools`, and `fork_session` across all four deployment surfaces. | Self-hosted inside your own `VPC`, container orchestrator, or headless CI/CD runner. | Persisted in your own storage via session files and explicit `fork_session` branching. | Controlled by your container boundaries, OS permissions, and `allowed_tools` configuration. | Loop execution and session artifacts stay inside your `VPC`, while inference follows your chosen surface. |
 | **Claude Managed Agents** *(Runtime)* | Managed orchestration removes self-hosted setup, though container startup adds initial session latency. | Exposes the full first-party feature set (`managed-agents-2026-04-01`) on the Anthropic API (with public-preview support on Amazon Bedrock), and is **unavailable** on Vertex AI or Foundry. | Zero-operations runtime hosted and scaled by Anthropic (or AWS Bedrock in preview). | Built-in durable server-side session state managed automatically. | Isolated execution containers with built-in tool sandboxing. | First-party GA requires Anthropic API processing; AWS boundary residency requires Bedrock public preview or self-hosted `Agent SDK`. |
@@ -256,7 +256,7 @@ sequenceDiagram
 
 ### Example 1: Minimal Deployment Surface & Runtime Check
 
-This minimal script uses [`solve_deployment_architecture`](../cert_diagnostics.py) to verify how a hard cloud-residency constraint immediately eliminates first-party Managed Agents and flags Microsoft Foundry's HTTP `400` exclusions.
+This minimal script uses [`solve_deployment_architecture`](../cert_diagnostics.py) to verify how a hard cloud-residency constraint immediately eliminates first-party Managed Agents and flags Microsoft Foundry's HTTP `400` exclusions. Run it from `CERTIFICATION-PREP/anthropic/claude-certified-architect-professional/` (or set `PYTHONPATH=..` from inside `Domain-Study-Guides/`).
 
 ```python
 from cert_diagnostics import DeploymentConstraints, solve_deployment_architecture
@@ -385,7 +385,7 @@ if __name__ == "__main__":
 
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
-| **HTTP `400` immediately after moving a working Anthropic API app to Microsoft Foundry** | App still sends `Files API`, `Agent Skills`, `Programmatic Tool Calling`, or `Dynamic Filtering` parameters | API error payload and request headers or tools configuration | Microsoft Foundry hard-excludes those four features | Replace `Files API` with inline or cloud storage, replace `Agent Skills` with explicit prompt or tool loading, and disable `PTC` and `Dynamic Filtering` | Blaming Identity and Access Management (`IAM`) permissions or regional quota instead of Foundry's feature exclusions |
+| **HTTP `400` immediately after moving a working Anthropic API app to Microsoft Foundry** | App still sends `Files API`, `Agent Skills`, `Programmatic Tool Calling`, `Dynamic Filtering`, `response inclusion`, or `cache bypass` parameters | API error payload and request headers or tools configuration | Microsoft Foundry hard-excludes those six features | Replace `Files API` with inline or cloud storage, replace `Agent Skills` with explicit prompt or tool loading, and disable `PTC`, `Dynamic Filtering`, `response inclusion`, and `cache bypass` | Blaming Identity and Access Management (`IAM`) permissions or regional quota instead of Foundry's feature exclusions |
 | **Final orchestrator report omits an entire topic while every worker output looks accurate** | Coordinator's task decomposition missed the topic or synthesis prompt dropped it | Coordinator plan, subagent task prompts, and individual worker outputs | **Coordinator decomposition/synthesis failure**, not worker failure | Fix the coordinator's task-splitting and typed synthesis contract | Upgrading the worker model tier when the workers already succeeded |
 | **Subagents execute sequentially instead of concurrently, doubling latency** | Coordinator emits one `Agent` call per turn, or `"Agent"` is missing from `allowed_tools` | Coordinator turn trace and `allowed_tools` configuration | Sequential turn dispatch or missing `"Agent"` permission | Include `"Agent"` in `allowed_tools` and emit all independent `Agent` calls in one coordinator turn | Increasing max output tokens or switching to a faster model tier |
 | **Audit rejects architecture that uses Anthropic API + `ZDR` for "EU/AWS cloud residency"** | Team equated Zero-Data Retention (`ZDR`) with cloud-boundary residency | Data-flow diagram and compliance attestation wording | `ZDR` governs retention duration, not processing location | Deploy on Amazon Bedrock or Google Vertex AI in the required region with self-hosted Agent SDK | Assuming `ZDR` keeps inference inside the customer's AWS/GCP/Azure VPC |
@@ -398,23 +398,54 @@ if __name__ == "__main__":
 |---|---|---|---|---|
 | **Zero-Data Retention (`ZDR`)** | **Cloud Data Residency** | `ZDR` means payloads are not retained after inference; residency means inference executes inside your AWS/GCP/Azure boundary | Look for "must not leave our AWS/Azure/GCP boundary" (residency) versus "must not be stored after inference" (`ZDR`) | Remember that `ZDR` controls how long data is stored, whereas residency controls where processing happens. |
 | **Workflow (`DAG`)** | **Agentic Loop** | In a workflow, code owns branching; in an agentic loop, Claude chooses the next step from tool outputs | Look for fixed stages ("intake, classify, and route") versus open-ended discovery ("investigate until resolved") | Use a workflow when deterministic code steers the path, and use an agent when Claude steers dynamically. |
-| **Claude Managed Agents** | **Claude Agent SDK** | Managed Agents is Anthropic's hosted runtime (first-party API only); Agent SDK is a library you self-host anywhere | Look for "zero-ops hosted session state" (Managed Agents) versus "inside our VPC on Bedrock/Vertex" (Agent SDK) | Choose Managed Agents when Anthropic hosts the loop, and choose the Agent SDK when you host inside your own cloud. |
+| **Claude Managed Agents** | **Claude Agent SDK** | Managed Agents is Anthropic's hosted runtime (GA on first-party API; public preview on Amazon Bedrock; unavailable on Vertex AI/Foundry); Agent SDK is a library you self-host anywhere | Look for "zero-ops hosted session state" (Managed Agents) versus "inside our VPC on Bedrock/Vertex/Foundry" (Agent SDK) | Choose Managed Agents when Anthropic hosts the loop (or Bedrock preview fits), and choose the Agent SDK when you host inside your own cloud. |
 | **Collaborative Delegation** | **Full Delegation** | Collaborative means Claude drafts and gathers evidence while a human commits; Full means Claude executes end-to-end | Look for irreversible stakes, legal sign-off, or fiduciary accountability | Let Claude draft and synthesize evidence, while a named human signs off on irreversible commitments. |
 
 ---
 
 ## 9. Active Recall, Flashcards & Teach-Back Prompts
 
+### Scenario Quick-Checks
+
+1. **Scenario 1 (Cloud Migration Failure):** A platform team migrates a working Anthropic API document-triage agent to **Microsoft Foundry** inside its Azure subscription and immediately sees HTTP `400` errors on every request. The team has already verified its Azure Identity and Access Management (`IAM`) roles and regional quota. What is the most likely root cause, and which six features must be audited?
+
+<details>
+<summary>Show Answer</summary>
+
+Microsoft Foundry enforces hard HTTP `400` exclusions on six features: `Dynamic Filtering`, `response inclusion`, `cache bypass`, `Agent Skills`, `Programmatic Tool Calling (PTC)`, and the `Files API`. The team should inspect the request payload and disable or replace whichever of those excluded features the application still sends, rather than changing `IAM` roles or quota settings.
+
+</details>
+
+2. **Scenario 2 (Missing Topics in Multi-Agent Synthesis):** A hub-and-spoke compliance orchestrator dispatches four parallel worker subagents to review separate policy sections. Every worker returns accurate, schema-validated findings for its assigned section, yet the final executive summary completely omits the data-retention section. Where is the defect, and what should you fix?
+
+<details>
+<summary>Show Answer</summary>
+
+The defect lies in the **coordinator's task decomposition or synthesis contract**, not in the workers or their model tier. Audit the coordinator's task-splitting plan and synthesis prompt, and enforce a typed checklist contract that requires every assigned slice to appear in the final output (or explicitly report a coverage gap).
+
+</details>
+
+3. **Scenario 3 (Predictable Workflow vs. Agentic Loop):** A finance operations team processes 10,000 standard invoices per day through a fixed four-stage sequence (extract fields, match purchase order, verify policy cap, and draft approval note). Only 5% of invoices involve ambiguous multi-document exceptions. Should you replace the pipeline with an open-ended autonomous agentic loop?
+
+<details>
+<summary>Show Answer</summary>
+
+No. Keep a **deterministic Directed Acyclic Graph (`DAG`) workflow** for the predictable 95% fast path to preserve low latency, predictable cost, and auditability, and route only the 5% ambiguous exceptions to a bounded subagent with a Human-in-the-Loop (`HITL`) approval gate for irreversible payments.
+
+</details>
+
+### Flashcards & Teach-Back Prompts
+
 Try answering each prompt before checking the key below.
 
-1. **Flashcard 1:** A healthcare enterprise requires all Protected Health Information (`PHI`) to remain inside its AWS `us-east-1` boundary and wants a zero-ops hosted agent loop. Why can it not use **Claude Managed Agents**, and what must it use instead?
-2. **Flashcard 2:** Which four features return **HTTP `400`** on **Microsoft Foundry**?
+1. **Flashcard 1:** A healthcare enterprise requires all Protected Health Information (`PHI`) to remain inside its AWS `us-east-1` boundary and wants a zero-operations hosted agent loop. Why can it not use **GA Claude Managed Agents without preview risk**, and what must it use instead?
+2. **Flashcard 2:** Which six features return **HTTP `400`** on **Microsoft Foundry**?
 3. **Flashcard 3:** In a hub-and-spoke orchestrator, what is the initial conversation memory of a newly spawned subagent, and what happens if you strip `ThinkingBlock` signatures across tool turns?
 4. **Teach-Back Prompt:** Explain in two plain sentences to a VP of Engineering why turning a predictable 4-step invoice-approval pipeline into an autonomous agentic loop hurts both `SLA` predictability and auditability.
 
 ### Active Recall Answer Key
-1. **Claude Managed Agents** runs only on the first-party Anthropic API; it is unavailable on Amazon Bedrock, Google Vertex AI, and Microsoft Foundry. To satisfy AWS boundary residency, the enterprise must deploy on **Amazon Bedrock** and self-host the agent loop using `claude-agent-sdk` or the Messages API.
-2. `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling (PTC)`, and the `Files API`.
+1. First-party GA **Claude Managed Agents** runs on the Anthropic API (Amazon Bedrock offers public-preview support with feature lag; Google Vertex AI and Microsoft Foundry do not support it). For GA AWS boundary residency without preview risk, the enterprise should deploy on **Amazon Bedrock** and self-host the agent loop using `claude-agent-sdk` or the Messages API.
+2. `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling (PTC)`, `Files API`, `response inclusion`, and `cache bypass`.
 3. A newly spawned subagent starts with an **empty memory (`[]`)** and receives only what the coordinator explicitly injects. Stripping `ThinkingBlock` signatures across tool turns causes an **HTTP `400`** error.
 4. When your process steps are already known, letting an LLM choose the control flow adds unnecessary round-trips, unpredictable tail latency, and variable token cost without adding capability. Keeping branching in deterministic code (`DAG`) makes every path testable, auditable, and fast while reserving Claude for the bounded reasoning steps.
 

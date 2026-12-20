@@ -25,7 +25,7 @@
 - **A.** A zero-shot single-turn prompt with `output_config={"effort": "high"}` and no external search tools.
 - **B.** A rigid two-step deterministic workflow where queries are fixed in advance and never branch on tool results.
 - **C.** Full-corpus static context loading refreshed nightly before a prompt cache breakpoint in `System`.
-- **D.** An **Agentic Loop** with bounded search tools, `max_steps` budget, and citation verification.
+- **D.** An Agentic Loop with bounded search tools, `max_steps` budget, and citation verification.
 
 **M4.** An orchestrator splits a quarterly audit into `DataFetchSubagent`, `VarianceSubagent`, and `NarrativeSubagent`. During testing, `NarrativeSubagent` occasionally invents numbers when `VarianceSubagent` hits a 12-second timeout. Which two fixes address the root cause? *(Select TWO)*
 - **A.** Return explicit typed failure/degraded status from `VarianceSubagent` and enforce orchestrator error-handling before calling `NarrativeSubagent`.
@@ -53,7 +53,7 @@
 - **A.** `Opus 5.5` with `output_config={"effort": "high"}` and 15 few-shot fraud classification examples.
 - **B.** `Sonnet 5.5` with `thinking={"type": "enabled", "budget_tokens": 4096}` and prose JSON instructions.
 - **C.** `Opus 5.5` with an assistant prefill `{` and `temperature=0.0` to enforce four-class JSON keys.
-- **D.** **Haiku** with **zero-shot structured output** (`output_config={"format": ...}`).
+- **D.** Haiku with zero-shot structured output (`output_config={"format": ...}`).
 
 **M8.** A system prompt for a support bot says: *"Be helpful, concise, and follow company policy."* In production, 22% of replies invent unsupported discount codes or switch to bulleted YAML. What revision fixes this without over-constraining tone?
 - **A.** Append 40 pages of general corporate legal disclaimers to the system prompt before the cache breakpoint.
@@ -67,11 +67,11 @@
 - **C.** Pydantic models cannot validate nested string arrays when `thinking={"type": "adaptive"}` is enabled.
 - **D.** Structured outputs require `thinking={"type": "enabled", "budget_tokens": 1024}` on `Sonnet 5.5`.
 
-**M10.** A customer-support pipeline sends `900` tokens of static instructions + `3,500` tokens of user chat history per call on `Sonnet 5.5`, achieving `0%` cache hits. What is the cause?
-- **A.** `Sonnet 5.5` requires a `4,096`-token minimum static prefix before `cache_control` activates.
-- **B.** `900` tokens is below `Sonnet 5.5`'s `1,024`-token minimum cache floor.
+**M10.** A customer-support pipeline sends `900` tokens of static instructions + `3,500` tokens of user chat history per call on `claude-sonnet-4-8`, achieving `0%` cache hits. What is the cause?
+- **A.** `claude-sonnet-4-8` requires a `4,096`-token minimum static prefix before `cache_control` activates.
+- **B.** `900` tokens is below `claude-sonnet-4-8`'s `1,024`-token minimum cache floor.
 - **C.** User chat history must be placed *before* static instructions so the prefix hashes per conversation.
-- **D.** `Sonnet 5.5` only caches `Tools` arrays and ignores `cache_control` breakpoints inside `System`.
+- **D.** `claude-sonnet-4-8` only caches `Tools` arrays and ignores `cache_control` breakpoints inside `System`.
 
 **M11.** An overnight code-refactoring agent runs 50 turns on `Opus 5.5`. At turn 30, context hits 150k tokens and latency spikes. Which strategy preserves task accuracy across all 50 turns without triggering a context-management API error?
 - **A.** Truncate the system prompt and tool schemas at turn 25 so raw file diffs fit inside the remaining window.
@@ -111,7 +111,7 @@
 - **A.** Build a distributed vector cluster with nightly Spark embeddings and a cross-encoder reranker service.
 - **B.** Run a multi-turn agentic `grep` and file-read loop over 500 raw markdown files on every query.
 - **C.** Supervised fine-tuning of a custom `Haiku 5.5` checkpoint every week on the architecture docs.
-- **D.** **Full-corpus context** placed before a prompt cache breakpoint (`<= 60%` of the `200k` window).
+- **D.** Full-corpus context placed before a prompt cache breakpoint (`<= 60%` of the `200k` window).
 
 **M17.** A single Python microservice calls an internal deterministic fraud-scoring endpoint `300` times/second with `< 50 ms` network overhead budget and no external client reuse. Which connection mechanism is optimal?
 - **A.** Remote Agent-to-Agent (`A2A`) capability negotiation per fraud-scoring request with OAuth token exchange.
@@ -144,7 +144,7 @@
 **M21.** A Claude-based judge consistently scores Claude-generated summaries `12%` higher than equivalent human or third-party summaries on the same rubric. Which bias is this, and how do you mitigate it?
 - **A.** Position bias; swap candidate A/B slot order on every evaluation without changing the judge model.
 - **B.** Verbosity bias; cap all candidate summaries at 50 words and disable `thinking` on the judge.
-- **C.** **Self-preference bias**; calibrate against a stratified human gold set and add deterministic/cross-model checks.
+- **C.** Self-preference bias; calibrate against a stratified human gold set and add deterministic/cross-model checks.
 - **D.** Data bias; re-index the RAG vector store with `Contextual Retrieval` chunk headers.
 
 **M22.** Logs show a tool-calling agent failed because the `get_weather` tool returned `429 Too Many Requests`, causing the agent to apologize and halt. How should root-cause isolation classify this?
@@ -156,7 +156,7 @@
 **M23.** Telemetry shows `68%` of monthly spend comes from uncached `40k`-token input prefixes on repeated batch classification jobs that have a 12-hour turnaround SLA. Which two optimizations cut cost without hurting quality? *(Select TWO)*
 - **A.** Randomly truncate `50%` of each input document before sending it to the classifier.
 - **B.** Reorder prompts so the `40k`-token static prefix sits before a `cache_control` breakpoint.
-- **C.** Route the 12-hour-SLA jobs through the asynchronous **Batch API** (`50%` discount stacked with caching).
+- **C.** Route the 12-hour-SLA jobs through the asynchronous Batch API (`50%` discount stacked with caching).
 - **D.** Raise `output_config={"effort": "high"}` and disable prompt caching so batches finish faster.
 
 **M24.** `claude-opus-4-5-20251101` retires `2027-01-22`. Your candidate `claude-opus-5-5` run shows `98%` parity, with `2%` failures caused by legacy `budget_tokens` parameters in one microservice. What is the right migration action?
@@ -189,7 +189,7 @@
 
 **M28.** A treasury agent prepares wire transfers (`>$50,000`), updates vendor memos (reversible), and reads FX rates (read-only). Where must the HITL checkpoint sit?
 - **A.** Gate FX reads and vendor memo updates, while auto-approving `>$50,000` wire transfers under `temperature=0.0`.
-- **B.** Pre-execution human approval **only** before `>$50,000` wire transfers; log memo updates and allow FX reads.
+- **B.** Pre-execution human approval only before `>$50,000` wire transfers; log memo updates and allow FX reads.
 - **C.** Auto-execute wire transfers when model self-reported confidence is `>= 0.90` and send a post-transfer email.
 - **D.** Require pre-execution human approval on every FX read, memo update, and wire transfer equally.
 
@@ -203,7 +203,7 @@
 - **A.** Judge verbosity bias; cap reference profile summaries at 150 tokens and swap `A/B` ordering.
 - **B.** Prompt cache breakpoint misalignment; move `Tools` before `System` and pad above `4,096` tokens.
 - **C.** `MCP` `Origin` header mismatch; enforce per-user OAuth 2.1 tokens on the HR vector server.
-- **D.** **Data bias** in the retrieval corpus; diversify reference profiles and audit group-level score parity.
+- **D.** Data bias in the retrieval corpus; diversify reference profiles and audit group-level score parity.
 
 ---
 
@@ -227,7 +227,7 @@
 
 **M33.** An enterprise platform team wants every squad to adopt a standardized security-review Skill and pre-tool secret-blocking hook in Claude Code, while letting squads customize local test commands. How should they configure this?
 - **A.** Document the hook and Skill on an editable internal wiki page for squads to copy into `.claude/` manually.
-- **B.** Enforce hooks/`MCP` allowlist in **central managed settings**, ship Skills as a **marketplace plugin**, and keep test commands local.
+- **B.** Enforce hooks/`MCP` allowlist in central managed settings, ship Skills as a marketplace plugin, and keep test commands local.
 - **C.** Enable `bypassPermissions` across all squads so shared security hooks never block automated test runs.
 - **D.** Lock down and ban all repository-level `CLAUDE.md` files so squads cannot customize any local test commands.
 
@@ -308,8 +308,8 @@
 
 - **M10: B.**
   - **Domain & Main Topic:** Domain 2 · Prompt Cache Minimum Token Floors
-  - **Why Correct:** `Sonnet 5.5` enforces a `1,024`-token minimum cache floor, so `900` tokens of static instructions silently miss the cache on every call.
-  - **Why Other Options Are Incorrect:** **A:** `4,096` is the cache floor for `Opus 4.5`/`Opus 5.5`/`Haiku 5.5`, whereas `Sonnet 5.5` requires `1,024` tokens. **C:** Placing dynamic user chat history before static instructions busts the prefix cache from token 0. **D:** `Sonnet 5.5` fully supports prompt caching on `System` once the static prefix reaches `1,024` tokens.
+  - **Why Correct:** `claude-sonnet-4-8` enforces a `1,024`-token minimum cache floor, so `900` tokens of static instructions silently miss the cache on every call.
+  - **Why Other Options Are Incorrect:** **A:** `4,096` is the cache floor for `opus-4-5`/`opus-4-6`/`haiku-4-5`, whereas `claude-sonnet-4-8` requires `1,024` tokens. **C:** Placing dynamic user chat history before static instructions busts the prefix cache from token 0. **D:** `claude-sonnet-4-8` fully supports prompt caching on `System` once the static prefix reaches `1,024` tokens.
   - **When to Pick Which (Exam Hint):** Ensure static prefixes meet the model's floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`/`5`, `2,048` on `opus-4-7`, `4,096` on `opus-4-5`/`opus-4-6`/`haiku-4-5`) before adding `cache_control`; consolidate reusable examples or schemas if you are just under the floor.
 
 - **M11: D.**

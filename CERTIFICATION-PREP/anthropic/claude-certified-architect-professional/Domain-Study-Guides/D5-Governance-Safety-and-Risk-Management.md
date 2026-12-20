@@ -98,7 +98,7 @@ Why does this separation matter? Because if you gate *every* tool call—includi
 
 ### 4.2 Prompt Injection Surface and Controls
 
-**What it is:** Any untrusted text that enters Claude's context window—retrieved `RAG` documents, web-search snippets, tool results, `MCP` server responses, user-uploaded files, or third-party Agent Skills—creates an **indirect prompt injection surface**. An attacker embeds instructions inside that data (for example, hidden white text in a PDF or a malicious issue comment) hoping Claude will treat the data as a command.
+**What it is:** Any untrusted text that enters Claude's context window—retrieved `RAG` documents, web-search snippets, tool results, `MCP` server responses, user-uploaded files, or third-party Agent Skills—creates an **indirect prompt injection surface**. An attacker embeds instructions inside that data (for example, hidden white text in a Portable Document Format (`PDF`) file or a malicious issue comment) hoping Claude will treat the data as a command.
 
 **Why it exists:** Because transformers process system instructions, user messages, and retrieved documents in a unified token sequence, the model has no hardware-level privilege bit separating "code" from "data."
 
@@ -150,7 +150,7 @@ flowchart TD
 | **Attack Surface (`High` Priority)** | Untrusted `RAG` or `MCP` data enters the context alongside write tools | Wrap untrusted text in XML delimiters, enforce least-privilege tool scopes, and validate all parameters before execution |
 | **Operational Failure (`High` Priority)** | Non-idempotent retries fire repeatedly during `429` or `529` rate-limit bursts | Require an `idempotency_key` on the tool server and propagate typed subagent errors cleanly |
 | **Token & Quota Exhaustion (`Medium`)** | Unbounded agent loops or missing prompt cache prefixes exhaust budgets | Enforce `max_steps` and `max_turns` caps alongside `Tools -> System` prompt cache breakpoints |
-| **Supply-Chain Risk (`Medium–High`)** | Unpinned third-party `MCP` servers or Agent Skills introduce tampered behavior | Pin exact dependency versions, enforce `OAuth 2.1` with `RFC 8707` resource indicators, and maintain an allowlist in managed settings |
+| **Supply-Chain Risk (`Medium–High`)** | Unpinned third-party `MCP` servers or Agent Skills introduce tampered behavior | Pin exact dependency versions, enforce Open Authorization (`OAuth`) `2.1` with Request for Comments (`RFC`) `8707` resource indicators, and maintain an allowlist in managed settings |
 
 **Worked Exposure-Ranking Table (`Exposure = Likelihood x Blast Radius`):**
 
@@ -192,7 +192,7 @@ Compliance obligations are distinct legal and contractual requirements. A recurr
 
 **Anthropic-Specific Verified Behavior:**
 - **Zero-Data Retention (`ZDR`):** Removes standard prompt/response retention on covered first-party endpoints, *except* Batch API payloads (retained up to 29 days) and specific safety mandates such as Covered Models (30-day safety retention) or Enterprise Frontier Safeguards (`EFS`).
-- **Cloud Marketplace Surfaces:** Amazon Bedrock, Google Vertex AI, and Microsoft Foundry keep inference inside your cloud boundary, but note that **Microsoft Foundry** returns HTTP `400` on `Agent Skills`, `Programmatic Tool Calling`, `Files API`, and `Dynamic Filtering`, and **Claude Managed Agents** is unavailable on all three cloud marketplaces.
+- **Cloud Marketplace Surfaces:** Amazon Bedrock, Google Vertex AI, and Microsoft Foundry keep inference inside your cloud boundary, but note that **Microsoft Foundry** returns HTTP `400` on `Agent Skills`, `Programmatic Tool Calling`, `Files API`, `Dynamic Filtering`, `response inclusion`, and `cache bypass`, and first-party GA **Claude Managed Agents** runs on the Anthropic API (Amazon Bedrock offers public-preview support with feature lag, while Google Vertex AI and Microsoft Foundry do not support it).
 
 ```python
 # INVALID: shared vector query without mandatory tenant_id ACL filter (cross-tenant leak risk)
@@ -231,6 +231,16 @@ def query_tenant_rag(vector_db, query_embedding: list[float], tenant_id: str) ->
 | **Data Bias** | Stratified evaluation shows high retrieval miss rates or skewed ground-truth labels for an underrepresented customer segment | Retrieval corpus, few-shot pool, or evaluation dataset | Rebalance the retrieval corpus, correct skewed historical labels, and stratify evaluation sets across all segments |
 | **Prompt-Framing Bias** | Retrieval is balanced across groups, yet model phrasing or decisions shift when demographic cues or dialects change | System prompt instructions, persona definitions, or few-shot examples | Rewrite system instructions in neutral, objective language and supply balanced, representative few-shot examples |
 | **Evaluation-Design Bias** | Diverse human experts rate the model outputs as accurate, while the automated `LLM`-as-judge scores one dialect or style lower | Automated judge prompt, scoring rubric, or grading criteria | Recalibrate the judge rubric against diverse human raters and anchor grading on factual correctness over stylistic conformity |
+
+**Worked Stratified Subgroup Metric Table (Skill 5.6 Diagnostic Example):**
+
+Compare Subgroup A (majority dialect or region) against Subgroup B (minority dialect or region) across three metrics to isolate the exact layer where divergence begins:
+
+| Diagnostic Case | Subgroup A (`Recall@5` / Judge / Human) | Subgroup B (`Recall@5` / Judge / Human) | Layer Where Gap Appears | Diagnosed Bias Source |
+|---|---|---|---|---|
+| **Case 1** | `92%` retrieval recall, `90%` judge score, `91%` human rating | `58%` retrieval recall, `61%` judge score, `62%` human rating | Retrieval misses relevant documents for Subgroup B, and both judge and human raters reflect the missing evidence. | **Data Bias** (rebalance the corpus and stratify evaluation sets) |
+| **Case 2** | `91%` retrieval recall, `90%` judge score, `91%` human rating | `90%` retrieval recall, `66%` judge score, `65%` human rating | Retrieval is balanced across both groups, yet both the automated judge and human experts score Subgroup B outputs lower. | **Prompt-Framing Bias** (rewrite neutral instructions and balance few-shot examples) |
+| **Case 3** | `91%` retrieval recall, `90%` judge score, `91%` human rating | `90%` retrieval recall, `64%` judge score, `89%` human rating | Retrieval is balanced and human experts rate both groups equally, while only the automated judge penalizes Subgroup B. | **Evaluation-Design Bias** (recalibrate the judge rubric with diverse human raters) |
 
 ---
 
@@ -463,7 +473,7 @@ if __name__ == "__main__":
 
 | Concept A | Concept B | Difference | How to identify in a scenario | Memory aid |
 |---|---|---|---|---|
-| **Zero-Data Retention (`ZDR`)** | **Cloud Data Residency** | `ZDR` governs *how long* inputs and outputs are stored; residency governs *where* inference runs | Scenario mentions `GDPR` regional boundary, `AWS`/`GCP`/`Azure` VPC, or data sovereignty | Remember that `ZDR` controls storage duration, whereas residency controls the physical and cloud processing boundary. |
+| **Zero-Data Retention (`ZDR`)** | **Cloud Data Residency** | `ZDR` governs *how long* inputs and outputs are stored; residency governs *where* inference runs | Scenario mentions `GDPR` regional boundary, Amazon Web Services (`AWS`), Google Cloud Platform (`GCP`), or Microsoft Azure Virtual Private Cloud (`VPC`), or data sovereignty | Remember that `ZDR` controls storage duration, whereas residency controls the physical and cloud processing boundary. |
 | **Data Bias** | **Evaluation-Design Bias** | Data bias skews the corpus or eval set; evaluation-design bias means the *judge or rubric* penalizes valid outputs | Scenario shows human reviewers agree the output is good, but the automated judge fails one group | When human experts confirm the output is accurate yet the automated judge scores it low, investigate evaluation-design bias first. |
 | **Reversible Action** | **Constrainable Action** | Reversible actions can be rolled back via audit log; constrainable actions have deterministic target rules in code | Updating a phone number (reversible) versus sending an email only to the verified address on file (constrainable) | Audit-log reversible edits, constrain routine targets in code, and reserve synchronous `HITL` gates for irreversible high-stakes actions. |
 | **System Prompt Rule** | **Deterministic Guardrail** | Prompt rules are probabilistic guidance; deterministic guardrails are code and infrastructure checks that cannot be talked past | Scenario asks how to *guarantee* `PII` never leaks or an unauthorized tool never runs | Treat system prompts as advisory guidance, and enforce security, `PII`, and `HITL` boundaries in deterministic application code. |
@@ -497,7 +507,7 @@ Explain in 3–4 plain sentences to a skeptical security VP why removing `HITL` 
 4. **Flashcards:**
    - **Card 1:** Attack surface, operational failure modes, token/quota exhaustion, and dependency/supply-chain risk.
    - **Card 2:** Data bias, prompt-framing bias, and evaluation-design bias.
-   - **Card 3:** Foundry satisfies Azure data residency, but returns HTTP `400` on `Agent Skills`, `Programmatic Tool Calling`, `Files API`, and `Dynamic Filtering` (and lacks Claude Managed Agents).
+   - **Card 3:** Microsoft Foundry satisfies Azure data residency, but returns HTTP `400` on `Dynamic Filtering`, `response inclusion`, `cache bypass`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API` (and does not support Claude Managed Agents).
 5. **Teach-Back Key Points:** Gating every low-risk step floods reviewers with routine approvals, causing approval fatigue where reviewers click "Approve" without reading. By automating reversible updates with audit logs and constraining routine actions in code, human reviewers only see genuinely irreversible, high-stakes decisions—restoring meaningful scrutiny where it matters.
 
 ---

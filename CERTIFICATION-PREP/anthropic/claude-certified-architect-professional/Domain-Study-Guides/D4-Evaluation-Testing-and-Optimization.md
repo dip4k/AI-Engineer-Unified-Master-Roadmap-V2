@@ -106,7 +106,7 @@ Notice why this lifecycle prevents wasted engineering: you never guess at prompt
 
 ### 4.3 LLM-as-Judge Design and Bias
 
-**What it is & why it exists:** Human review does not scale to thousands of nightly CI runs, so teams use an LLM-as-judge with a scoring rubric. However, uncalibrated LLM judges exhibit systematic biases that cause their scores to diverge from human subject-matter experts.
+**What it is & why it exists:** Human review does not scale to thousands of nightly Continuous Integration (`CI`) runs, so teams use an LLM-as-judge with a scoring rubric. However, uncalibrated LLM judges exhibit systematic biases that cause their scores to diverge from human subject-matter experts.
 
 | Bias Type | Symptom in Eval Scores | Architectural Fix |
 |---|---|---|
@@ -162,7 +162,7 @@ def compare_pair_balanced(judge_fn, case: str, out_a: str, out_b: str) -> float:
 
 **What it is & why it exists:** Every failing trace belongs to one of five root-cause categories:
 1. **Retrieval Failure:** The retriever missed the relevant chunk or ranked noise above it (`Recall@K` miss), which is typically fixed by tuning chunking, adding Contextual Retrieval (`CR`), or adjusting `top-k`.
-2. **Tool or Subagent Error:** A downstream tool timed out, returned `isError: true`, or violated a schema contract.
+2. **Tool or Subagent Error:** A downstream tool timed out, violated a schema contract, or returned an explicit error flag (camelCase `isError: true` in Model Context Protocol (`MCP`) tool results, versus snake_case `is_error: true` in Messages Application Programming Interface (`API`) `tool_result` blocks).
 3. **Hallucination:** The right source chunk was in context, yet Claude fabricated an unsupported claim.
 4. **Prompt Failure:** Underspecified instructions, ambiguous taxonomy, or missing formatting rules caused drift.
 5. **Model Mismatch:** Retrieval, tools, and prompt were all sound, yet the task exceeded the model tier's reasoning capacity or `effort` setting.
@@ -188,6 +188,34 @@ flowchart TD
     H -- "No" --> HL["Root Cause:\nHallucination"]
     H -- "Yes" --> MM["Root Cause:\nModel Tier / Effort"]
 ```
+
+**Trace-Isolation Drill (Skill 4.5):** Read the failing support trace below and identify which of the five root-cause categories applies before revealing the answer.
+
+```json
+{
+  "trace_id": "tr-9042",
+  "model": "claude-sonnet-5-5",
+  "retrieved_chunks": [
+    {"id": "pol-14", "text": "Refunds are permitted within 30 days for unused annual plans."}
+  ],
+  "tool_call": {"name": "lookup_order", "args": {"order_id": "ORD-7781"}},
+  "tool_result": {"isError": false, "status": "ok", "days_since_purchase": 18, "plan_used": false},
+  "schema_valid": true,
+  "prompt_rules_followed": true,
+  "model_output": {"decision": "approve", "policy_note": "Approved under Section 9.4 emergency waiver."}
+}
+```
+
+<details>
+<summary>Show 5-Way Root-Cause Answer</summary>
+
+**Root Cause: Hallucination.** Follow the diagnostic funnel in order to rule out every other category:
+- **Retrieval failure is ruled out** because chunk `pol-14` explicitly contains the 30-day unused-plan refund policy needed for this decision.
+- **Tool or subagent error is ruled out** because `lookup_order` succeeded with `isError: false` (MCP camelCase; in Messages API `tool_result` blocks, check `is_error: false`) and returned valid fields.
+- **Prompt failure is ruled out** because `schema_valid` and `prompt_rules_followed` are both `true`.
+- **Hallucination is confirmed** because the model invented `"Section 9.4 emergency waiver"`, a claim that does not exist anywhere in the retrieved chunks or tool output. Because the evidence was already present and the prompt rules were followed, upgrading the model tier is also unnecessary until groundedness checks are added.
+
+</details>
 
 ---
 
@@ -358,7 +386,7 @@ if __name__ == "__main__":
 | **Confident policy hallucinations reach production despite `95%` unit-test pass rate** | Eval suite only checked JSON schema / exact-match format, missing **groundedness** | Production transcripts + retrieved context chunks | **Evaluation coverage gap** (missing groundedness metric) | Add claim-to-source groundedness grading against retrieved chunks on production-sampled cases | Adding more JSON schema unit tests |
 | **A/B prompt experiment shows `+4%` lift on `N=200, k=1`, then vanishes in production** | Stochastic run-to-run variance masked by `k=1` single-trial design | Per-case variance across repeated runs | Underpowered single-trial experimental design | Run **paired multi-trial experiments** (`k >= 3` trials per case on identical inputs) | Increasing `N` with `k=1` without measuring trial variance |
 | **Release gate suddenly fails `30%` more builds overnight with zero code changes** | Unpinned LLM-as-judge model version silently updated, causing **judge drift** | Judge model ID, score distribution histogram, Cohen's kappa vs. gold set | **Judge drift** | Pin the judge model version and re-calibrate Cohen's kappa against human labels on any judge change | Rewriting application prompts to chase a shifted judge |
-| **Prompt tuning fails to stop wrong answers on policy Q&A** | Retriever never returned the relevant policy paragraph in `top_k` | Retrieval span logs (`top_k` chunks vs. gold document) | **Retrieval failure**, not prompt failure | Fix chunking, add Contextual Retrieval + hybrid `BM25`/dense + reranker | Upgrading from Sonnet to Opus when the evidence is missing from context |
+| **Prompt tuning fails to stop wrong answers on policy Q&A** | Retriever never returned the relevant policy paragraph in `top_k` | Retrieval span logs (`top_k` chunks vs. gold document) | **Retrieval failure**, not prompt failure | Fix chunking, add Contextual Retrieval and hybrid Best Matching 25 (`BM25`) plus dense retrieval with a reranker | Upgrading from Sonnet to Opus when the evidence is missing from context |
 
 ---
 
@@ -375,10 +403,41 @@ if __name__ == "__main__":
 
 ## 9. Active Recall, Flashcards & Teach-Back Prompts
 
-1. **Flashcard 1:** Why is running `1` trial per case across `200` test cases inferior to running `3` paired trials per case across `33`–`100` cases when comparing Prompt A vs. Prompt B?
+### Scenario Quick-Checks
+
+1. **Quick-Check 1 (Missing Evaluation Dimension):** Your document-extraction assistant achieves `96%` pass rate on JavaScript Object Notation (`JSON`) schema validation tests before launch, yet customers report confident, fabricated warranty exclusions during week one. Which evaluation dimension was missing, and what grader target would have caught it before release?
+
+<details>
+<summary>Show Answer</summary>
+
+**Groundedness** was missing. Schema validation only verifies structural formatting, not whether claims are supported by the retrieved source text. You should add claim-to-source groundedness grading against the retrieved chunks on production-sampled transcripts before release.
+
+</details>
+
+2. **Quick-Check 2 (Reliability vs. Judge Bias):** A pairwise automated judge prefers Candidate A over Candidate B `70%` of the time when Candidate A is always placed in the first slot, and a separate unattended workflow reports `85%` single-trial accuracy. What bias invalidates the A/B comparison, and what is the true `pass^3` reliability of the unattended workflow?
+
+<details>
+<summary>Show Answer</summary>
+
+The A/B comparison suffers from **position bias** because Candidate A is always shown first; you must randomize presentation order across paired trials and average the scores. For the unattended workflow, `pass^3 = 0.85^3 = 0.6141` (`61.4%`), meaning it fails nearly four times out of ten across three consecutive runs.
+
+</details>
+
+3. **Quick-Check 3 (Cost & Model Migration):** Telemetry on a production `claude-sonnet-5-5` service shows a `15%` prompt-cache hit rate with zero quality headroom to downgrade to Haiku. Meanwhile, a staged upgrade to a newer model breaks brittle exact-match assertions even though human reviewers prefer the newer prose. What cost optimization should you run first, and which migration action applies?
+
+<details>
+<summary>Show Answer</summary>
+
+Fix **prompt-cache prefix ordering** (`Tools -> System -> Messages`) and ensure the static prefix meets the token floor first, because caching lowers cost and Time-To-First-Token (`TTFT`) with zero quality loss (and move offline jobs to the Message Batches API for a `50%` discount). For the migration, choose **re-baseline evaluations** rather than downgrading or unnecessarily re-tuning prompts, because the newer model legitimately improved and only the brittle exact-match tests need updating.
+
+</details>
+
+### Flashcards & Teach-Back Prompts
+
+1. **Flashcard 1:** Under a fixed `600`-call A/B evaluation budget (`2` arms multiplied by `N` cases multiplied by `k` trials), why is running `1` trial per case across `N = 300` cases inferior to running `3` paired trials per case across `N = 100` cases when comparing Prompt A against Prompt B?
 2. **Flashcard 2:** If a single-trial success rate is `0.80`, what is `pass^3`? What does that tell an architect about unattended agent reliability?
 3. **Flashcard 3:** Name the four classic LLM-as-judge biases and the exact fix for each.
-4. **Teach-Back Prompt:** Explain to a product manager why upgrading an LLM-as-judge model without re-calibrating against human labels can break your CI/CD release gate even if the underlying product did not change.
+4. **Teach-Back Prompt:** Explain to a product manager why upgrading an LLM-as-judge model without re-calibrating against human labels can break your Continuous Integration and Continuous Deployment (`CI/CD`) release gate even if the underlying product did not change.
 
 ### Active Recall Answer Key
 1. Because LLM outputs are stochastic, `k=1` cannot separate true configuration lift from random run-to-run variance. Paired multi-trial runs on identical inputs control task difficulty and quantify trial variance.

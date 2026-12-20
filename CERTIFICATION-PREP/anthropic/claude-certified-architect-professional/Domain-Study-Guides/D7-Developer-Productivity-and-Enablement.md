@@ -5,7 +5,7 @@
   1. **Packaging and Distributing Claude Code Workflows**
   2. **Agent SDK and Claude Code Configuration**
   3. **Accountability for AI-Generated Code**
-- **Canonical Core Modules & Blueprint:** [Exam Blueprint](../Exam-Blueprint.md) · [M12: Coding Agents and AI SDLC](../../../../12-CODING-AGENTS-AND-AI-SDLC/README.md) · [M06: Agents and Orchestration](../../../../06-AGENTS-AND-ORCHESTRATION/README.md) · [M08: AI Security and Governance](../../../../08-AI-SECURITY-AND-GOVERNANCE/README.md)
+- **Canonical Core Modules & Blueprint:** [Exam Blueprint](../Exam-Blueprint.md) · [M12: Coding Agents and AI Software Development Life Cycle (`SDLC`)](../../../../12-CODING-AGENTS-AND-AI-SDLC/README.md) · [M06: Agents and Orchestration](../../../../06-AGENTS-AND-ORCHESTRATION/README.md) · [M08: AI Security and Governance](../../../../08-AI-SECURITY-AND-GOVERNANCE/README.md)
 
 Domain 7 (`8%`) tests how an architect scales **Claude Code** and the **Claude Agent Software Development Kit (`SDK`)** from a single team's local experiment to a governed, organization-wide engineering capability—without exposing production secrets in Continuous Integration and Continuous Deployment (`CI/CD`) pipelines or surrendering human ownership of shipped code.
 
@@ -100,6 +100,32 @@ flowchart TD
     Plugin -->|"Installed into"| Shared
     Managed -.->|"Blocks unapproved\nMCP & cmds"| Plugin
 ```
+
+**Settings-Precedence Conflict Drill (Skill 7.1):** Decide which layer wins in each conflict below before opening the answer.
+
+1. **Conflict 1:** `managed-settings.json` denies `Bash(rm -rf *)`, while a developer passes a Command Line Interface (`CLI`) flag or edits `.claude/settings.local.json` to allow it.
+   <details>
+   <summary>Show Answer</summary>
+
+   **`managed-settings.json` wins.** Organization-enforced managed settings hold the highest precedence and cannot be overridden by CLI flags, local repository settings, shared repository settings, or user settings.
+
+   </details>
+
+2. **Conflict 2:** `.claude/settings.json` (shared repository) sets one default permission mode, `.claude/settings.local.json` overrides it on a developer's laptop, and a one-off CLI flag specifies a different mode for a single run.
+   <details>
+   <summary>Show Answer</summary>
+
+   **The CLI flag wins for that single session.** When no managed setting conflicts, precedence flows downward from CLI flags to `.claude/settings.local.json`, then `.claude/settings.json`, and finally `~/.claude/settings.json`.
+
+   </details>
+
+3. **Conflict 3:** `managed-settings.json` defines `allowedMcpServers` containing only internal enterprise servers, and a developer adds an unapproved external `MCP` server inside `.claude/settings.local.json`.
+   <details>
+   <summary>Show Answer</summary>
+
+   **`managed-settings.json` wins and blocks the unapproved server.** Local repository settings cannot expand or bypass centrally enforced `MCP` allowlists, ensuring every workstation and Continuous Integration runner stays within policy.
+
+   </details>
 
 ---
 
@@ -263,7 +289,7 @@ Below is the minimal three-file JavaScript Object Notation (`JSON`) blueprint fo
 }
 ```
 
-**Why this works:** Product teams install `sec-triage-workflow@1.4.0` cleanly from `acme-internal-marketplace` and keep their own `CLAUDE.md` in each repo, while `managed-settings.json` guarantees no repo can bypass secret-scanning hooks, read `.env` files, or connect an unapproved external `MCP` server.
+**Why this works:** Product teams install `sec-triage-workflow@1.4.0` cleanly from `acme-internal-marketplace` to standardize Common Vulnerabilities and Exposures (`CVE`) triage and keep their own `CLAUDE.md` in each repo, while `managed-settings.json` guarantees no repo can bypass secret-scanning hooks, read `.env` files, or connect an unapproved external `MCP` server.
 
 ---
 
@@ -399,7 +425,7 @@ if __name__ == "__main__":
 | **Interactive Refactor (Trusted Repo)** | `acceptEdits` | Auto-approve edits; prompt on shell | Developer reviews diff + runs tests |
 | **Read-Only Architecture / Incident Triage** | `plan` | Read-only tools (`Read`, `Grep`, `Glob`) | No writes permitted |
 | **Unattended `CI/CD` Pipeline (Shared Runner)** | `dontAsk` | Explicit minimal allowlist (`Read`, `Grep`, `Glob`, scoped `Bash`) | Named human `PR` reviewer + `CODEOWNERS` + `SAST` + `unittest` |
-| **Isolated Ephemeral Sandbox (Zero Prod Secrets)** | `bypassPermissions` (only if required) | Container/VM network & secret isolation | Output artifacts reviewed by human before merge |
+| **Isolated Ephemeral Sandbox (Zero Prod Secrets)** | `bypassPermissions` (only if required) | Container or Virtual Machine (`VM`) network and secret isolation | Output artifacts reviewed by human before merge |
 
 ### Constraint-Flip Scenarios
 

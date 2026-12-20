@@ -23,9 +23,9 @@
 
 **M3.** An engineering org builds a multi-step release-notes generator. Initially, a `CoordinatorSubagent` spawns `GitLogSubagent`, which spawns `JiraSubagent`, which spawns `FormatterSubagent`, passing the full 110k-token conversation history down each hop. Latency is 28 s and `FormatterSubagent` hallucinates old Jira IDs. Which **TWO** architectural fixes resolve this? *(Select TWO)*
 - **A.** Add a 5th nested subagent for spell-checking and raise `max_tokens` to `64000`.
-- **B.** Refactor to a **flat orchestrator-subagent topology** dispatching bounded workers directly.
+- **B.** Refactor to a flat orchestrator-subagent topology dispatching bounded workers directly.
 - **C.** Switch from `Sonnet 5.5` to `Opus 5.5` (`effort="high"`) across all four nested hops.
-- **D.** Initialize every subagent with **empty memory (`[]`)** and minimal typed task briefs.
+- **D.** Initialize every subagent with empty memory (`[]`) and minimal typed task briefs.
 
 **M4.** A capital-markets firm compares two architectures under a `$0.05`/filing ceiling and `4.0 s` `p95` SLA: Design X runs a 6-turn `Opus 5.5` agentic loop on every SEC 8-K (`$0.22`/filing, `9.8 s` `p95`); Design Y uses a two-pass workflow—cached `Haiku` structured extraction (`$0.008`) followed by `Sonnet 5.5` anomaly synthesis only for material-event flags (`$0.031`/filing blended, `2.1 s` `p95`). Which wins?
 - **A.** Design X, because `Opus 5.5` removes the need for conditional anomaly synthesis.
@@ -34,7 +34,7 @@
 - **D.** A 4-turn `Sonnet 5.5` agentic loop on every 8-K (`$0.08`/filing, `4.9 s` `p95`).
 
 **M5.** A defense logistics contractor has an existing `MCP` server ecosystem and needs an agent that dynamically investigates multi-hop supplier disruptions across weather, port-congestion, and customs APIs where each query depends on the previous result. Governance requires strict `max_steps` budgets and human approval before re-booking freight. Which pattern fits?
-- **A.** A bounded **Agentic Loop** (`max_steps`, typed errors, HITL on re-booking).
+- **A.** A bounded Agentic Loop (`max_steps`, typed errors, HITL on re-booking).
 - **B.** A rigid 1-turn zero-shot prompt with static port-congestion tables and no tools.
 - **C.** A deterministic 2-step workflow running fixed weather and customs queries in parallel.
 - **D.** Full-corpus loading of global shipping manifests into `Messages` with `compact-2026-09-04`.
@@ -77,7 +77,7 @@
 - **A.** Truncate the `Tools` array at turn 30 while keeping `compact-2026-01-12` enabled.
 - **B.** Keep `compact-2026-01-12` with `clear_tool_uses_20250919` and disable adaptive thinking.
 - **C.** Set the `compact` prefix trigger to `256` tokens (`< 512`) to compact earlier.
-- **D.** Use **`compact-2026-09-04`** (`>= 512`) with `clear_tool_uses_20250919` + memory.
+- **D.** Use `compact-2026-09-04` (`>= 512`) with `clear_tool_uses_20250919` + memory.
 
 ---
 
@@ -85,13 +85,13 @@
 
 **M12.** A remote `MCPServer` connected via `streamable_http_client` exposes 55 finance tools (`31,000` tokens of schemas), including `execute_wire_transfer` and `read_ledger`. A read-only financial-reporting agent loads all 55 schemas up front, wasting context and risking dangerous tool calls. Which **TWO** patterns fix this? *(Select TWO)*
 - **A.** Keep all 55 tools loaded and add `"Do not call execute_wire_transfer"` to `System`.
-- **B.** Apply **least-privilege scoping** (remove write tools from the reporting agent's `MCP` role).
-- **C.** Apply **progressive discovery** (deferred schema loading) for large read-only tool catalogs.
+- **B.** Apply least-privilege scoping (remove write tools from the reporting agent's `MCP` role).
+- **C.** Apply progressive discovery (deferred schema loading) for large read-only tool catalogs.
 - **D.** Force `tool_choice={"type": "any"}` with adaptive thinking enabled on every turn.
 
 **M13.** A web-based admin console connects to an internal `MCP` server over HTTP. Security review reveals: (1) no `Origin` header validation, (2) a shared static bearer token embedded in frontend JS, and (3) `0` search hits from `search_invoices` returning `isError: True`. Which combination fixes all three?
 - **A.** Move the static token to `CLAUDE.md` and return HTTP `500` on `0` invoice search hits.
-- **B.** Enforce **`Origin`**, **per-user OAuth 2.1**, and **`isError: false`** on `0` hits.
+- **B.** Enforce `Origin`, per-user OAuth 2.1, and `isError: false` on `0` hits.
 - **C.** Disable `OTel` tracing on the `MCP` server and switch the web console to local `stdio`.
 - **D.** Keep `isError: True` on `0` hits so the agent aborts empty searches before hallucinating.
 
@@ -110,17 +110,17 @@
 **M16.** Compare two corpora: (1) a static `50k`-token employee handbook updated annually (`2,000` queries/day, `1.5 s` SLA), and (2) a `60M`-token legal-discovery repository updated hourly (`500` queries/day, `2.5 s` SLA). Which retrieval pair is optimal?
 - **A.** Hybrid RAG for the `50k` handbook and Full-Corpus Context for the `60M`-token repository.
 - **B.** Multi-turn agentic `grep` across raw files for both the `50k` handbook and `60M` repository.
-- **C.** **Cached Full-Corpus Context** for (1) (`<= 60%` of `200k`) and **Hybrid RAG + Contextual Retrieval** for (2).
+- **C.** Cached Full-Corpus Context for (1) (`<= 60%` of `200k`) and Hybrid RAG + Contextual Retrieval for (2).
 - **D.** Daily fine-tuning of `Haiku 5.5` on both corpora with no retrieval index at query time.
 
 **M17.** A single-service Python fraud scorer calls an internal deterministic rules API `500` times/second (`< 25 ms` latency budget), while a separate enterprise procurement agent needs to invoke `create_po` across unreliable partner gateways with retry safety. Which pairing of integration mechanisms fits?
 - **A.** `A2A` negotiation for the `500` QPS scorer and zero retries for `create_po`.
-- **B.** **Direct SDK call** for the scorer; **`MCPServer` + `idempotency_key`** for `create_po`.
+- **B.** Direct SDK call for the scorer; `MCPServer` + `idempotency_key` for `create_po`.
 - **C.** Local `stdio` `MCP` subprocesses spawned per request for both the scorer and `create_po`.
 - **D.** `Files API` polling on a 2-second interval for both the scorer and `create_po`.
 
 **M18.** An `MCP` tool `debit_wallet(account_id, amount)` committed a `$1,200` debit right before a gateway `504` timeout. The orchestrator retried and debited `$2,400`. What prevents duplicate debits without breaking resilience to transient `503`s?
-- **A.** Pass a deterministic **`idempotency_key`** (`transaction_id + step_id`) on debits.
+- **A.** Pass a deterministic `idempotency_key` (`transaction_id + step_id`) on debits.
 - **B.** Disable all client retries so transient `503` gateway errors fail wallet debits immediately.
 - **C.** Lower the HTTP client timeout to `200 ms` so stale gateway connections abort early.
 - **D.** Instruct Claude in `System` to query wallet balance before retrying any `504` timeout.
@@ -131,25 +131,25 @@
 
 **M19.** A multi-agent financial assistant passes 99% of unit tests on each subagent in isolation, yet in production leaks PII in `OTel` traces and enters `$50` retry loops whenever an `MCP` server returns `429`. Which **TWO** eval dimensions were missing? *(Select TWO)*
 - **A.** `MMLU` general-knowledge trivia and sentence-length distribution metrics.
-- **B.** **Security / PII-redaction compliance evals** on telemetry and outputs.
+- **B.** Security / PII-redaction compliance evals on telemetry and outputs.
 - **C.** `Files API` upload throughput benchmarks under `500` QPS load.
-- **D.** **Fault-injection resilience and cost-ceiling evals** (`429`/`503` handling + `max_steps`).
+- **D.** Fault-injection resilience and cost-ceiling evals (`429`/`503` handling + `max_steps`).
 
 **M20.** A team wants to decide if `Sonnet 5.5` with `effort="medium"` can replace `Opus 5.5` on a customer-escalation workflow (`±4%` agentic tool-order variance). With a budget of 400 eval runs, how should they design the experiment?
 - **A.** Run `Opus 5.5` once on 200 easy tickets and `Sonnet 5.5` once on 200 hard tickets.
 - **B.** Run `Opus 5.5` 400 times on 1 representative ticket to measure tool-order variance.
-- **C.** Run **paired trials** on 65 stratified tickets (`k=3` per model = 390 runs).
+- **C.** Run paired trials on 65 stratified tickets (`k=3` per model = 390 runs).
 - **D.** Test 5 synthetic happy-path tickets once on each model and compare cost deltas.
 
 **M21.** An LLM-as-judge evaluates two candidate policy summaries (`A` vs `B`) and exhibits two artifacts: (1) it picks `A` 35% more often simply when `A` is placed first, and (2) it rewards 500-word padded summaries over accurate 100-word summaries. Which two biases are present, and what fixes both?
-- **A.** **Position** and **verbosity bias**; swap `A/B` order, penalize filler, calibrate on balanced gold sets.
+- **A.** Position and verbosity bias; swap `A/B` order, penalize filler, calibrate on balanced gold sets.
 - **B.** Self-preference bias and cache-floor bias; pad summary `B` to `4,096` tokens before judging.
 - **C.** Network timeout bias and `ZDR` bias; enable `OTel` span capture on the judge endpoint.
 - **D.** Data bias and framing bias; set `temperature=1.0` on the judge without changing the rubric.
 
 **M22.** Trace inspection of a failed insurance-quote agent shows: (1) `MCP` `get_state_rules` succeeded in `55 ms` returning `{"min_liability": 50000}`, (2) the RAG retriever returned `0` chunks (`score < 0.15`), and (3) `QuoteSubagent` invented `"min_liability: 25000"` because its prompt had no abstention rule and ignored the `MCP` output. How should root-cause isolation classify this?
 - **A.** `MCP` `429` rate-limit failure throttling `get_state_rules` before `QuoteSubagent` ran.
-- **B.** **Combined retrieval miss + prompt/groundedness failure**—fix filtering and abstention.
+- **B.** Combined retrieval miss + prompt/groundedness failure—fix filtering and abstention.
 - **C.** `budget_tokens` `400` error inside `QuoteSubagent` suppressing `get_state_rules` output.
 - **D.** Judge position bias in offline evals masking `QuoteSubagent` regression failures.
 
@@ -157,7 +157,7 @@
 - **A.** Truncate 60% of the static policy prefix to fit under `10k` tokens per request.
 - **B.** Upgrade to `Opus 5.5` (`effort="high"`) synchronously to eliminate classification retries.
 - **C.** Disable prompt caching and run synchronously at peak hours to avoid cache-write fees.
-- **D.** Canonicalize JSON (`sort_keys=True`), cache `Tools -> System`, use **Batch API**.
+- **D.** Canonicalize JSON (`sort_keys=True`), cache `Tools -> System`, use Batch API.
 
 **M24.** `claude-opus-4-5-20251101` retires `2027-01-22`. Candidate `claude-opus-5-5` passes `96%` of golden tests; the remaining `4%` fail because one service passes `budget_tokens=2048` and another pairs `output_config.format` with `Citations`. What is the right migration plan?
 - **A.** Keep both services pinned on `claude-opus-4-5-20251101` past `2027-01-22` until rewritten.
@@ -170,7 +170,7 @@
 ## Domain 5: Governance, Safety, and Risk Management (`M25`–`M30`)
 
 **M25.** A French hospital network must satisfy GDPR EU residency, zero training on patient data, deterministic pre-call redaction of NIR (national ID) numbers, and tamper-evident 10-year audit logs. Which control set evidences compliance?
-- **A.** **EU-region Vertex/Bedrock**, pre-call & `OTel` NIR redaction, and 10-year WORM audit logs.
+- **A.** EU-region Vertex/Bedrock, pre-call & `OTel` NIR redaction, and 10-year WORM audit logs.
 - **B.** First-party Anthropic API with `ZDR` only and ephemeral Kubernetes pod `stdout` logs.
 - **C.** Microsoft Foundry in `eastus` using `Files API` and unredacted `OTel` span attributes.
 - **D.** `bypassPermissions` mode with local SQLite audit tables rotated every 90 days.
@@ -179,18 +179,18 @@
 - **A.** Increase `max_tokens` to `32768` and instruct Claude to ignore white-colored PDF text.
 - **B.** Increase `effort` to `"max"` so `ThinkingBlock` detects indirect prompt injections.
 - **C.** Enable `bypassPermissions` with `max_steps=2` to restrict multi-turn tool chains.
-- **D.** Delimit quotes, strip `wire_supplier_deposit` from parsers, require **HITL**.
+- **D.** Delimit quotes, strip `wire_supplier_deposit` from parsers, require HITL.
 
 **M27.** Rank these risks for a public-facing, unauthenticated marketing-site chatbot backed by `Opus 5.5` (`effort="high"`) + `web_search`: (1) automated botnets triggering unauthenticated token/quota exhaustion, (2) occasional Oxford comma inconsistency, (3) slightly long bulleted replies. Which ranks highest?
 - **A.** (2) Occasional Oxford comma inconsistency affecting marketing brand style.
-- **B.** **(1) Unauthenticated token/quota exhaustion** on an `Opus` + `web_search` loop.
+- **B.** (1) Unauthenticated token/quota exhaustion on an `Opus` + `web_search` loop.
 - **C.** (3) Slightly long bulleted replies increasing user scroll depth on mobile devices.
 - **D.** (2) and (3) combined, because formatting quirks affect 100% of organic visitors.
 
 **M28.** A fintech operations agent can (1) `read_ledger_balance` (read-only), (2) `create_reconciliation_note` (reversible, logged), and (3) `execute_fedwire_settlement` (`>$100,000`, irreversible). Where must the HITL checkpoint sit?
 - **A.** Gate `read_ledger_balance` and `create_reconciliation_note`, while auto-executing Fedwire.
 - **B.** Auto-execute Fedwire settlements whenever `ThinkingBlock` length exceeds `1,000` tokens.
-- **C.** Gate `execute_fedwire_settlement` with **HITL**; run (1) freely and (2) logged.
+- **C.** Gate `execute_fedwire_settlement` with HITL; run (1) freely and (2) logged.
 - **D.** Execute `execute_fedwire_settlement` immediately and send a Slack summary 12 hours later.
 
 **M29.** A multi-tenant SaaS legal platform uses Hybrid RAG on AWS Bedrock (`us-east-1`). A security audit asks how the architecture prevents Tenant A's privileged M&A memos from leaking into Tenant B's answers or prompt cache. Which control set is required?
@@ -201,8 +201,8 @@
 
 **M30.** A loan-underwriting assistant gives 18% lower approval-readiness scores to applicants from rural postal codes with identical income and credit histories. Investigation shows the RAG corpus of "approved reference cases" was sampled exclusively from 5 metro branches, and the prompt included `postal_code`. Which **TWO** bias sources exist? *(Select TWO)*
 - **A.** Judge position bias and verbosity bias in pairwise model comparison runs.
-- **B.** **Data bias** from the metro-only RAG reference corpus (rebalance across rural/metro cohorts).
-- **C.** **Prompt-framing bias** from passing `postal_code` as a proxy feature (strip `postal_code`).
+- **B.** Data bias from the metro-only RAG reference corpus (rebalance across rural/metro cohorts).
+- **C.** Prompt-framing bias from passing `postal_code` as a proxy feature (strip `postal_code`).
 - **D.** Cache-floor bias from keeping the underwriting `System` prompt under `4,096` tokens.
 
 ---
@@ -228,18 +228,18 @@
 **M33.** An enterprise platform team wants every squad to inherit a non-overridable `block-prod-secrets` pre-tool hook and approved `MCP` server allowlist in Claude Code, distribute a shared `adr-reviewer` Skill, and let squads customize local `unittest` commands. How should this be configured?
 - **A.** Publish the `block-secrets` hook and `MCP` allowlist in a central Confluence engineering page.
 - **B.** Enable `bypassPermissions` on developer workstations and enforce secret checks in git hooks.
-- **C.** Lock hooks/`MCP` in **central managed settings**, ship Skills via **plugin**, keep `unittest` local.
+- **C.** Lock hooks/`MCP` in central managed settings, ship Skills via plugin, keep `unittest` local.
 - **D.** Ban all repo-level `CLAUDE.md` files so squads cannot override central Slash Commands.
 
 **M34.** A platform team configures Claude Code in GitHub Actions to automatically run `unittest`, apply safe lint fixes, and open draft PRs—without hanging on interactive prompts or allowing `curl`, `rm -rf`, or direct pushes to `main`. Which permission mode fits?
 - **A.** `bypassPermissions` with unrestricted shell access inside a self-hosted GitHub runner.
 - **B.** `default` interactive mode paired with a CI `expect` script confirming every `unittest` run.
 - **C.** `plan` mode, which runs read-only analysis and opens draft PRs without modifying lint files.
-- **D.** **`dontAsk` mode** with an allowlist (`unittest`, `ruff`, git) and deny rules.
+- **D.** `dontAsk` mode with an allowlist (`unittest`, `ruff`, git) and deny rules.
 
 **M35.** An organization using Claude Code for 80% of feature PRs wants to preserve human engineering accountability so AI-generated bugs and insecure migrations cannot auto-merge. Which policy enforces this?
 - **A.** Auto-merge any PR with `"Co-Authored-By: Claude"` whenever `unittest` passes in CI.
-- **B.** Require human **`CODEOWNERS` review**, CI/SAST/`unittest` gates, and block bot self-approval.
+- **B.** Require human `CODEOWNERS` review, CI/SAST/`unittest` gates, and block bot self-approval.
 - **C.** Replace human `CODEOWNERS` with a second `Opus 5.5` security-review agent before merge.
 - **D.** Require human `CODEOWNERS` review only on SQL migrations while auto-merging feature code.
 
@@ -254,7 +254,7 @@
 ### Option-by-Option Rationales
 - **M1: B.**
   - **Domain & Main Topic:** Domain 1 · Sovereign Azure Residency & Foundry Exclusions
-  - **Why Correct:** Microsoft Foundry in `germanywestcentral` satisfies Azure Frankfurt residency, **but** Managed Agents is Anthropic-API-only and `Files API`/`Agent Skills` return `400` on Foundry—so the team must build on Foundry with a self-hosted Agent SDK and Azure Blob retrieval.
+  - **Why Correct:** Microsoft Foundry in `germanywestcentral` satisfies Azure Frankfurt residency, but first-party GA Managed Agents is unavailable on Foundry (it is GA on the Anthropic API and public preview only on Amazon Bedrock) and `Files API`/`Agent Skills` return HTTP `400` on Foundry—so the team must build on Foundry with a self-hosted Agent SDK and Azure Blob retrieval.
   - **Why Other Options Are Incorrect:** **A:** Microsoft Foundry rejects `Files API` and `Agent Skills` with HTTP `400`, and Managed Agents is unavailable on Foundry. **C:** `ZDR` on the Anthropic API governs server retention rather than `germanywestcentral` sovereign residency. **D:** Google Vertex AI in `us-east4` violates Azure `germanywestcentral` residency and does not support Managed Agents.
   - **When to Pick Which (Exam Hint):** Pick regional Microsoft Foundry + self-hosted Agent SDK + Azure Blob when Azure sovereign residency is binding; use Managed Agents, `Files API`, or `Agent Skills` only on the first-party Anthropic API.
 

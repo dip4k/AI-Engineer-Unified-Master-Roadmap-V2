@@ -78,6 +78,36 @@ class TestArchitectureSim(unittest.TestCase):
         self.assertAlmostEqual(pass_at_3, 0.9966, places=4)
         self.assertAlmostEqual(pass_pow_3, 0.6141, places=4)
 
+    def test_dated_snapshot_model_ids_resolve_exact_cache_floor(self) -> None:
+        haiku_res = simulate_prompt_cache_economics(
+            model="claude-haiku-4-5-20251001",
+            static_prefix_tokens=2000,
+            dynamic_suffix_tokens=500,
+            dynamic_before_breakpoint=False,
+            calls_per_day=50,
+        )
+        self.assertFalse(haiku_res.cache_eligible)
+        self.assertIn("4096", haiku_res.reason)
+
+        opus47_res = simulate_prompt_cache_economics(
+            model="claude-opus-4-7-20260101",
+            static_prefix_tokens=1600,
+            dynamic_suffix_tokens=500,
+            dynamic_before_breakpoint=False,
+            calls_per_day=50,
+        )
+        self.assertFalse(opus47_res.cache_eligible)
+        self.assertIn("2048", opus47_res.reason)
+
+        sonnet5_res = simulate_prompt_cache_economics(
+            model="claude-sonnet-5-20260501",
+            static_prefix_tokens=1024,
+            dynamic_suffix_tokens=500,
+            dynamic_before_breakpoint=False,
+            calls_per_day=50,
+        )
+        self.assertTrue(sonnet5_res.cache_eligible)
+
 
 if __name__ == "__main__":
     unittest.main()

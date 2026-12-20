@@ -34,7 +34,7 @@ flowchart TD
 | **Anthropic API + `ZDR`** | Anthropic-managed (not customer `VPC`) | Supported (`managed-agents-2026-04-01`) | All supported on day one | Batch API (`29`-day retention) is excluded from `ZDR`; requires `PII` redaction before send |
 | **Amazon Bedrock** | Customer AWS region | **Public Preview** *(AWS-hosted harness)* | Follows marketplace rollout lag | Team must still own fallback routing, `429`/`529` budgets, and preview-tier risk |
 | **Google Vertex AI** | Customer GCP region | **Unavailable** *(self-host `Agent SDK`)* | Follows marketplace rollout lag | Team owns session state, checkpointing, and `429`/`529` retry budgets |
-| **Microsoft Foundry** | Customer Azure region | **Unavailable** *(self-host `Agent SDK`)* | **HTTP `400`** on `Dynamic Filtering`, `Agent Skills`, `PTC`, and `Files API` | Must replace `Files API` with Azure Blob + app-layer parsing; no `Agent Skills` |
+| **Microsoft Foundry** | Customer Azure region | **Unavailable** *(self-host `Agent SDK`)* | **HTTP `400`** on `Dynamic Filtering`, `Agent Skills`, Programmatic Tool Calling (`PTC`), `Files API`, `response inclusion`, and `cache bypass` | Must replace `Files API` with Azure Blob + app-layer parsing; no `Agent Skills` |
 
 ---
 

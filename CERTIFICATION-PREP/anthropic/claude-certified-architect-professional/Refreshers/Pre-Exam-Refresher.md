@@ -68,10 +68,12 @@ Before sitting the exam, explain each idea out loud in plain English for 60 seco
 <details>
 <summary>Quick Self-Check Answers (Open After Speaking Out Loud)</summary>
 
-- **1 (`D1`):** `ZDR` only stops Anthropic from saving data after the call—it does not keep computing inside your cloud account. Moving to `Vertex AI` or `Foundry` gives cloud residency, but you lose `Claude Managed Agents` (Bedrock has public preview only) and Foundry blocks `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, and `Files API` with HTTP `400`.
-- **2 (`D2`):** Caching matches strictly from Token `0`, so any changing text at the top breaks every block after it. Also, prefixes shorter than the model's floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`, `2,048` on `opus-4-7`, `4,096` on `haiku-4-5`/`opus-4-5`) are silently ignored.
+- **1 (`D1`):** `ZDR` only stops Anthropic from saving data after the call—it does not keep computing inside your cloud account. Moving to `Vertex AI` or `Foundry` gives cloud residency, but you lose `Claude Managed Agents` (Bedrock has public preview only) and Foundry blocks `Dynamic Filtering`, `Agent Skills`, `Programmatic Tool Calling`, `Files API`, `response inclusion`, and `cache bypass` with HTTP `400`.
+- **2 (`D2`):** Caching matches strictly from Token `0`, so any changing text at the top breaks every block after it. Also, prefixes shorter than the model's floor (`512` on `5.2`/`5.5`, `1,024` on `sonnet-4-6`/`4-8`/`5`, `2,048` on `opus-4-7`, `4,096` on `haiku-4-5`/`opus-4-5`/`opus-4-6`) are silently ignored.
 - **3 (`D3`):** When a payment succeeds on the server right before a network timeout, a retry replays it unless the tool server checks a unique **idempotency key**. Progressive Discovery loads a compact index first and fetches full tool schemas on demand, saving tokens and improving tool choice.
 - **4 (`D4` & `D5`):** Randomize A/B order, use length-neutral rubrics, and calibrate against human gold labels. Put human approval only on irreversible, high-stakes actions; let read-only lookups run freely and log reversible edits.
 - **5 (`D6` & `D7`):** Replace `"100% accuracy"` with measurable golden-set targets (`>= 98%` groundedness) and document remaining risks honestly in the `ADR`. Distribute workflows via versioned plugins, enforce safety with managed settings, run `CI` with `dontAsk`, and keep human `PR` ownership.
 
 </details>
+
+> **Need deeper domain summaries first?** Read [CCAR-P-Complete-Exam-Refresher.md](./CCAR-P-Complete-Exam-Refresher.md) the day before your exam, then use this rapid sheet in the final 15–30 minutes before check-in.

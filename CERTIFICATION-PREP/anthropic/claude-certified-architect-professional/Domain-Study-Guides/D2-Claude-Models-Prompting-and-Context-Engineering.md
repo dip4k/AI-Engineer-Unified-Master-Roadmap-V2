@@ -86,6 +86,24 @@ Notice the ordering invariant: **Tools -> System -> Messages**, with **static co
 
 **Exam insight:** Never upgrade a model tier to fix an **underspecified prompt** or a **broken retriever**. Diagnose prompt clarity and retrieval evidence first; upgrade the tier only when the task genuinely exceeds the current tier's reasoning capacity.
 
+```mermaid
+---
+config:
+  htmlLabels: false
+  fontFamily: "Arial, sans-serif"
+  flowchart:
+    padding: 16
+---
+flowchart TD
+    Start["Select Claude 5.5 Tier"] --> Q1{"High-volume routing\nor simple extraction?"}
+    Q1 -- "Yes" --> Q2{"Input prompt exceeds\n100K tokens?"}
+    Q2 -- "No (<= 100K)" --> H["claude-haiku-5-5\n(Lowest base cost,\n0.1x cache reads)"]
+    Q2 -- "Yes (> 100K)" --> Cliff["100K Tier Cliff!\nTrim/cache or compare\nclaude-sonnet-5-5"]
+    Q1 -- "No" --> Q3{"Frontier legal, math,\nor complex planning?"}
+    Q3 -- "No" --> S["claude-sonnet-5-5\n(Default workhorse,\n0.05x cache reads)"]
+    Q3 -- "Yes" --> O["claude-opus-5-5\n(Highest reasoning,\ntune effort level)"]
+```
+
 ---
 
 ### 4.2 System Prompt Diagnosis and Revision
@@ -94,7 +112,7 @@ Notice the ordering invariant: **Tools -> System -> Messages**, with **static co
 
 **Diagnostic patterns:**
 - **Symptom 1 — Format drift or prose mixed into JSON:** The prompt asks politely for JSON ("please return JSON") without enforcing a schema. **Fix:** Use deterministic structured outputs via `output_config={"format": ...}` on `.create()` or `output_format=PydanticModel` on `.parse()` / `.stream()`.
-- **Symptom 2 — Over-refusal or rule over-application:** A vague prohibition ("never discuss pricing") causes Claude to refuse answering even about published public tiers. **Fix:** Replace vague prohibitions with **explicit positive scope boundaries** and XML delimiters (`<pricing_table>`, `<instructions>`): state exactly what sources Claude may quote and the exact fallback string (`"unavailable"`) for anything outside that table.
+- **Symptom 2 — Over-refusal or rule over-application:** A vague prohibition ("never discuss pricing") causes Claude to refuse answering even about published public tiers. **Fix:** Replace vague prohibitions with **explicit positive scope boundaries** and Extensible Markup Language (`XML`) delimiters (`<pricing_table>`, `<instructions>`): state exactly what sources Claude may quote and the exact fallback string (`"unavailable"`) for anything outside that table.
 - **Symptom 3 — Over-constraining legitimate variation:** Forcing rigid templates on open-ended customer communication produces robotic, unhelpful responses. Constrain **invariants** (required fields, policy citations, tone floor) while leaving phrasing flexible.
 
 **Verified compatibility rule:** Structured outputs (`output_config={"format": ...}`) are **incompatible with the `Citations` API** on the same call, and **assistant prefill** (sending a partial assistant message such as `'{'`) returns **HTTP `400`** on Claude `4.6+` and `5.x`.
@@ -123,8 +141,8 @@ Notice the ordering invariant: **Tools -> System -> Messages**, with **static co
 |---|---|---|---|
 | **Zero-shot** | The instructions are clear and unambiguous, and you have a deterministic schema. | The task requires subtle domain formatting or an edge-case label taxonomy. | Minimal input and output token overhead because no examples or reasoning traces are added. |
 | **Few-shot** | The model misunderstands domain tone, edge-case boundaries, or a specific label taxonomy. | The examples are longer than necessary or crowd out dynamic user context. | Moderate input token increase, which becomes inexpensive when placed before a cache breakpoint. |
-| **Prompted reasoning (Chain-of-Thought, `CoT`)** | You are targeting legacy models (`4.5` or earlier) or need audit-visible intermediate steps. | You are using `4.7+` or `5.x` models where native adaptive thinking is cleaner and better calibrated. | Higher output token consumption because intermediate reasoning steps are generated as visible text. |
-| **Native adaptive thinking** | The task involves complex planning, math, code, or multi-constraint architectural trade-offs. | You are running simple classification with a strict latency service-level agreement under `500 ms`. | Scales dynamically with the configured `output_config.effort` level (`low`, `medium`, `high`, or `max`). |
+| **Prompted reasoning (Chain-of-Thought, `CoT`)** | You are targeting legacy models (`4.5` or earlier), using `4.6` during migration, or needing audit-visible intermediate steps. | You are using `4.7+` or `5.x` models where native adaptive thinking is cleaner and better calibrated (and `budget_tokens` is rejected with HTTP `400`). | Higher output token consumption because intermediate reasoning steps are generated as visible text. |
+| **Native adaptive thinking** | The task involves complex planning, math, code, or multi-constraint architectural trade-offs (`4.6` offers transitional support; `4.7+` and `5.x` are adaptive-only). | You are running simple classification with a strict latency service-level agreement under `500 ms`. | Scales dynamically with the configured `output_config.effort` level (`low`, `medium`, `high`, or `max`). |
 | **Structured output** | Downstream code must parse fields deterministically via `output_config={"format": ...}`. | You also need span-level `Citations` enabled on the exact same API call. | Minimal overhead because the constrained-decoding grammar is cached for `24` hours. |
 
 ---
@@ -136,7 +154,7 @@ Notice the ordering invariant: **Tools -> System -> Messages**, with **static co
 **Key mechanisms:**
 1. **Prompt Caching Economics:** On `claude-sonnet-5-5` and `claude-opus-5-5`, a 5-minute cache write costs **`1.25x`** base input price (1-hour write costs **`2.0x`**), while cache reads cost only **`0.05x`** (`0.1x` on `claude-haiku-5-5` and `4.x` models). On high-volume workloads, moving static instructions and few-shot examples before a cache breakpoint routinely cuts input spend by **80%–95%**.
 2. **Cache-Aware Rate Limits:** Anthropic Input Tokens Per Minute (`ITPM`) rate limits are **cache-aware** on supported models—cached read tokens do not consume your uncached `ITPM` quota at 1:1, relieving throughput bottlenecks at scale.
-3. **Eliminating Redundant Context:** Strip unused tool schemas, verbose boilerplate HTML, and duplicate system instructions. Every unnecessary token in the dynamic suffix is paid for on *every* turn at full `1.0x` input price.
+3. **Eliminating Redundant Context:** Strip unused tool schemas, verbose boilerplate HyperText Markup Language (`HTML`), and duplicate system instructions. Every unnecessary token in the dynamic suffix is paid for on *every* turn at full `1.0x` input price.
 
 ---
 
@@ -244,7 +262,7 @@ def build_claude_5_5_request(document_text: str) -> dict[str, Any]:
     }
 
     return {
-        "model": "claude-haiku-5-5",
+        "model": "claude-sonnet-5-5",
         "max_tokens": 2048,
         "thinking": {"type": "adaptive"},
         "system": [
@@ -271,7 +289,7 @@ def build_claude_5_5_request(document_text: str) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    payload = build_claude_5_5_request("Vendor requests Azure EU residency with ZDR.")
+    payload = build_claude_5_5_request("Vendor requests Azure EU residency with Zero-Data Retention (ZDR).")
     print(json.dumps(payload, indent=2))
 ```
 
@@ -280,7 +298,7 @@ if __name__ == "__main__":
 ```python
 # INVALID on Claude 4.7+/5.x (causes HTTP 400):
 invalid_payload = {
-    "model": "claude-haiku-5-5",
+    "model": "claude-sonnet-5-5",
     "thinking": {"type": "enabled", "budget_tokens": 2048},   # Rejected on 4.7+/5.x
     "citations": {"enabled": True},                           # Incompatible with output_config.format
     "output_config": {"format": {"type": "json_schema", "schema": {}}},
@@ -337,7 +355,7 @@ print("Fixed: ", calculate_daily_cache_cost(10_000, 100, 4_000, 1_000, 3.00))
 
 | Baseline Scenario | Flipped Constraint | Architectural Shift Required | Why the Naive Option Fails |
 |---|---|---|---|
-| **Flip 1: Strict JSON extraction using `output_config={"format": ...}`** | Legal requires span-level `Citations` pointing to exact PDF page numbers | Split into a **two-step pipeline**: Call 1 generates cited findings with `Citations`; Call 2 extracts strict JSON from Call 1's output | `Citations` and `output_config.format` cannot be enabled on the same `.create()` call |
+| **Flip 1: Strict JSON extraction using `output_config={"format": ...}`** | Legal requires span-level `Citations` pointing to exact Portable Document Format (`PDF`) page numbers | Split into a **two-step pipeline**: Call 1 generates cited findings with `Citations`; Call 2 extracts strict JSON from Call 1's output | `Citations` and `output_config.format` cannot be enabled on the same `.create()` call |
 | **Flip 2: `claude-haiku-5-5` classification pipeline with `40K`-token prompts** | Context grows to `130K` tokens per request | Evaluate prompt trimming/caching or `claude-sonnet-5-5` against total cost—do not blindly assume `haiku-5-5` stays cheap above `100K` | `claude-haiku-5-5` crosses its **`>100K` prompt-length pricing tier cliff**, changing unit economics |
 | **Flip 3: Long-running coding agent using `compact-2026-01-12`** | Team wants to also add `clear_tool_uses_20250919` (`context-management-2025-06-27`) in the same call | Switch to **on-demand compaction (`compact-2026-09-04`)** at phase boundaries or separate passes | Threshold compaction (`compact-2026-01-12`) cannot be combined with `context-management-2025-06-27` in one API call |
 | **Flip 4: Legacy `claude-opus-4-5` prompt using `budget_tokens=4000` and prefill `'{'`** | Migrating to `claude-opus-5-5` | Remove `budget_tokens` (use `thinking={"type": "adaptive"}` + `effort`) and replace prefill with `output_config={"format": ...}` | Both `budget_tokens` (`4.7+`/`5.x`) and assistant prefill (`4.6+`) return **HTTP `400`** |
@@ -348,7 +366,7 @@ print("Fixed: ", calculate_daily_cache_cost(10_000, 100, 4_000, 1_000, 3.00))
 
 | Symptom | Likely causes | Evidence to inspect | Correct diagnosis | Recommended fix | Exam trap |
 |---|---|---|---|---|---|
-| **Cache hit rate is `0%` despite `cache_control: ephemeral` on system prompt** | Static prefix is below model's token floor, or dynamic metadata (`timestamp`, `user_id`) appears before Token `0` breakpoint | `usage.cache_creation_input_tokens`, `usage.cache_read_input_tokens`, prompt prefix order | Prefix misses floor (`512`/`1,024`/`2,048`/`4,096`) or dynamic prefix invalidation | Reorder `Tools -> System -> Messages` (static first) and ensure static block meets model floor | Raising TTL from 5m to 1h when the prefix never matches in the first place |
+| **Cache hit rate is `0%` despite `cache_control: ephemeral` on system prompt** | Static prefix is below model's token floor, or dynamic metadata (`timestamp`, `user_id`) appears before Token `0` breakpoint | `usage.cache_creation_input_tokens`, `usage.cache_read_input_tokens`, prompt prefix order | Prefix misses floor (`512`/`1,024`/`2,048`/`4,096`) or dynamic prefix invalidation | Reorder `Tools -> System -> Messages` (static first) and ensure static block meets model floor | Raising Time-To-Live (`TTL`) from 5 minutes to 1 hour when the prefix never matches in the first place |
 | **HTTP `400` after upgrading model ID from `4.5` to `5.5`** | Request still passes `thinking.budget_tokens` or ends `messages` with an assistant prefill | HTTP `400` error body and request payload | Deprecated `4.5` parameters rejected on `4.7+`/`5.x` | Switch to `thinking={"type": "adaptive"}` + `output_config={"effort": ...}` and `output_config={"format": ...}` | Rolling back permanently instead of updating deprecated request fields |
 | **Model refuses legitimate customer questions about public pricing** | Vague negative rule in system prompt ("never mention prices") | System prompt wording and refused user turns | **Prompt underspecification / over-broad prohibition** | Replace vague ban with explicit `<pricing_table>` scope and fallback rule | Upgrading from `claude-sonnet-5-5` to `claude-opus-5-5` expecting better judgment |
 | **Agent forgets early constraints in turn 45 of a 60-turn session** | Unbounded tool results crowded out early instructions ("context rot") | Token count per turn and tool payload sizes | Context lifecycle mismanagement | Apply `clear_tool_uses_20250919`, compaction, or `memory_20250818` | Doubling `max_tokens` instead of managing stale input context |
@@ -367,6 +385,37 @@ print("Fixed: ", calculate_daily_cache_cost(10_000, 100, 4_000, 1_000, 3.00))
 ---
 
 ## 9. Active Recall, Flashcards & Teach-Back Prompts
+
+### Scenario Quick-Checks
+
+1. **Scenario 1 (Silent Cache Miss Across Model Tiers):** A team deploys the exact same `1,600`-token static system prompt with `cache_control: {"type": "ephemeral"}` on `claude-sonnet-5-5`, `claude-sonnet-4-6`, and `claude-opus-4-7`. Caching works on both Sonnet models, yet `cache_read_input_tokens` remains `0` on `claude-opus-4-7`. Why does this happen without throwing an error?
+
+<details>
+<summary>Show Answer</summary>
+
+`claude-opus-4-7` enforces a **`2,048`-token minimum cacheable prefix floor**, whereas `claude-sonnet-5-5` requires `512` tokens and `claude-sonnet-4-6` requires `1,024` tokens. Because `1,600` tokens falls below `2,048`, the API silently skips cache creation on `claude-opus-4-7` and bills `1.0x` base input price on every call.
+
+</details>
+
+2. **Scenario 2 (Citations vs. Structured Outputs Conflict):** A legal-review pipeline asks `claude-sonnet-5-5` to return strict JSON via `output_config={"format": ...}` *and* span-level `Citations` on the same `.create()` call. The request fails. What is the clean architectural fix?
+
+<details>
+<summary>Show Answer</summary>
+
+Structured outputs (`output_config.format`) are incompatible with the `Citations` API on the same call. Split the workflow into a **two-step pipeline**: Call 1 generates grounded findings with `Citations` enabled, and Call 2 extracts strict schema-validated JSON from Call 1's output.
+
+</details>
+
+3. **Scenario 3 (Compaction + Context Editing Incompatibility):** A long-running coding agent enables both threshold-triggered compaction (`compact-2026-01-12`) and `clear_tool_uses_20250919` (`context-management-2025-06-27`) in the same API request. Why must the team change this design?
+
+<details>
+<summary>Show Answer</summary>
+
+Threshold-triggered compaction (`compact-2026-01-12`) **cannot** be combined with `context-management-2025-06-27` in the same API call. Switch to **on-demand compaction (`compact-2026-09-04`)** at explicit workflow phase boundaries, or run context editing and compaction in separate passes.
+
+</details>
+
+### Flashcards & Teach-Back Prompts
 
 1. **Flashcard 1:** What are the four exact minimum cacheable prefix floors across Anthropic's `4.x` and `5.x` models?
 2. **Flashcard 2:** You are migrating a `claude-opus-4-5` workflow to `claude-opus-5-5`. Which two request patterns must you remove to avoid HTTP `400` errors?

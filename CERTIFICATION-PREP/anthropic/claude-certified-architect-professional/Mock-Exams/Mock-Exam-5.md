@@ -23,7 +23,7 @@
 
 **M3.** A media monitoring firm wants an automated morning digest that pulls the top 20 RSS headlines at 6:00 a.m., classifies each into 5 fixed industry verticals, and emails a formatted summary. The pipeline never branches dynamically or calls follow-up search tools. Which pattern fits best?
 - **A.** A 4-layer recursive subagent tree with `max_steps=40` and shared memory.
-- **B.** A deterministic **augmented-LLM workflow** (RSS fetch -> cached `Haiku` -> template).
+- **B.** A deterministic augmented-LLM workflow (RSS fetch -> cached `Haiku` -> template).
 - **C.** Loading 5 years of historical RSS archives into `Opus 5.5` (`effort="high"`) every morning.
 - **D.** A headless Claude Code `plan`-mode session triggered via cron to draft daily digests.
 
@@ -51,7 +51,7 @@
 
 **M7.** A real-time customer-intent router must classify incoming chat messages into 12 intents in `< 400 ms` `p95` at `180` QPS. Which model tier and prompting setup fits best?
 - **A.** `Opus 5.5` with `effort="high"` and 15 few-shot intent examples in `System`.
-- **B.** **Haiku** with **zero-shot structured output** (`output_config={"format": ...}`).
+- **B.** Haiku with zero-shot structured output (`output_config={"format": ...}`).
 - **C.** `Sonnet 5.5` with `thinking={"type": "enabled", "budget_tokens": 2048}` enabled.
 - **D.** `Sonnet 5.5` using assistant prefill `"{\"intent\":"` to force deterministic JSON keys.
 
@@ -75,7 +75,7 @@
 
 **M11.** A 55-turn compliance-audit agent on `Opus 5.5` hits `155k` tokens at turn 32 from accumulated tool responses. The team wants to combine server-side compaction with context editing (`clear_tool_uses_20250919`) and an external memory tool. Which compaction version avoids a `400` conflict?
 - **A.** `compact-2026-01-12` paired with `context-management-2025-06-27` (`clear_tool_uses_20250919`).
-- **B.** **`compact-2026-09-04`** paired with `clear_tool_uses_20250919` and external memory.
+- **B.** `compact-2026-09-04` paired with `clear_tool_uses_20250919` and external memory.
 - **C.** Truncate the `System` prompt at turn 25 while keeping `compact-2026-01-12` active.
 - **D.** Restart the audit session every 4 turns with an empty `Messages` array and no memory handoff.
 
@@ -91,8 +91,8 @@
 
 **M13.** A web-based developer portal communicates with an internal `MCPServer` over `streamable_http_client`. Security audit finds two issues: (1) the `MCP` endpoint accepts requests from any browser `Origin`, and (2) all users share one long-lived static API key. Which **TWO** controls remediate both? *(Select TWO)*
 - **A.** Switch the browser portal to local `stdio` subprocesses on each user's machine.
-- **B.** Enforce strict **`Origin` header validation** on the `MCP` HTTP endpoint.
-- **C.** Replace the shared static key with **per-user OAuth 2.1 scoped tokens**.
+- **B.** Enforce strict `Origin` header validation on the `MCP` HTTP endpoint.
+- **C.** Replace the shared static key with per-user OAuth 2.1 scoped tokens.
 - **D.** Disable `OTel` logging on the `MCP` server so API keys never appear in traces.
 
 **M14.** A financial RAG assistant retrieves `top_k=50` chunks (`~40k` tokens) into `Opus 5.5` with `effort="high"`, achieving `96%` accuracy at `5.9 s` `p95` latency (SLA is `2.5 s`). Which change relieves the binding latency constraint with minimal accuracy loss?
@@ -111,18 +111,18 @@
 - **A.** A distributed vector cluster with Contextual Retrieval and nightly Spark re-indexing.
 - **B.** Multi-turn agentic `grep` across 300 markdown files on every developer query.
 - **C.** Quarterly fine-tuning of `Haiku` on the docs with no documentation in context.
-- **D.** **Full-corpus context** before a cache breakpoint (`55k <= 60%` of `200k` window).
+- **D.** Full-corpus context before a cache breakpoint (`55k <= 60%` of `200k` window).
 
 **M17.** A single microservice calls an internal deterministic credit-score rules engine `400` times/second with a `< 30 ms` network budget and no external tool sharing. Which connection mechanism fits best?
 - **A.** Remote `A2A` agent-to-agent negotiation per credit-score evaluation.
-- **B.** **Direct internal API/SDK call** without `MCP` or `A2A` hops.
+- **B.** Direct internal API/SDK call without `MCP` or `A2A` hops.
 - **C.** Spawning a local `stdio` `MCP` subprocess on every incoming scoring request.
 - **D.** Asynchronous `Batch API` polling on a 5-second interval for each batch.
 
 **M18.** An invoicing agent calls `post_journal_entry(batch_id, amount)`. A transient `502` drops the response after the ERP already committed the entry; the retry wrapper re-sends the call and posts a duplicate `$120,000` entry. What prevents this?
 - **A.** Reduce the HTTP client timeout from `30 s` to `500 ms` to fail fast on `502`s.
 - **B.** Disable all client retries so transient `502` responses surface immediately as hard failures.
-- **C.** Pass a deterministic **`idempotency_key`** (`batch_id + step_id`) on `post_journal_entry`.
+- **C.** Pass a deterministic `idempotency_key` (`batch_id + step_id`) on `post_journal_entry`.
 - **D.** Instruct Claude in `System` to query the ERP ledger before retrying any failed tool call.
 
 ---
@@ -130,7 +130,7 @@
 ## Domain 4: Evaluation, Testing, and Optimization (`M19`–`M24`)
 
 **M19.** A clinical-intake assistant passes 99% of formatting evals in CI, but in production fabricates medication dosages whenever the `get_patient_meds` `MCP` tool returns `{"isError": False, "medications": []}`. Which eval coverage gap existed?
-- **A.** Missing **empty-result abstention and groundedness evals** on `0`-hit calls.
+- **A.** Missing empty-result abstention and groundedness evals on `0`-hit calls.
 - **B.** Missing `p50` and `p95` latency-histogram assertions in the CI pipeline.
 - **C.** Missing `MMLU` clinical-knowledge trivia benchmarks on `Sonnet 5.5`.
 - **D.** Missing token-count budget alerts when `get_patient_meds` returns `> 50` records.
@@ -139,24 +139,24 @@
 - **A.** Run `Prompt V1` 300 times on the hardest production task to measure variance bounds.
 - **B.** Run `Prompt V1` once on 150 tasks and `Prompt V2` once on 150 *different* tasks.
 - **C.** Run `Prompt V1` on `Opus 5.5` and `Prompt V2` on `Haiku` across 150 shared tasks.
-- **D.** Run **paired trials** on 50 stratified tasks (`k=3` per prompt = 300 runs).
+- **D.** Run paired trials on 50 stratified tasks (`k=3` per prompt = 300 runs).
 
 **M21.** An LLM-as-judge evaluates candidate customer-support replies (`A` vs. `B`) and systematically favors whichever reply appears first, flipping its winner 38% of the time when `A` and `B` are swapped. Which bias is this, and how do you fix it?
 - **A.** Self-preference bias; set `temperature=1.0` on the judge to diversify winner selection.
-- **B.** **Position bias**; swap `A/B` presentation order across paired runs and aggregate.
+- **B.** Position bias; swap `A/B` presentation order across paired runs and aggregate.
 - **C.** Verbosity bias; pad reply `B` to match reply `A`'s exact word count.
 - **D.** Data bias; upload additional golden examples via `Files API` before judging.
 
 **M22.** Production traces for a failing compliance bot show: (1) `MCP` `fetch_policy` returned `200 OK` with `"Retention period: 7 years"` in `40 ms`, (2) the retriever passed the exact policy chunk to Claude, and (3) Claude output `"Retention period: 3 years"` despite the chunk in context. How should root-cause isolation classify this?
 - **A.** `MCP` `429` rate-limit failure throttling the `fetch_policy` response payload.
 - **B.** Retrieval chunking failure requiring smaller chunk sizes and BM25 tuning.
-- **C.** **Hallucination / groundedness failure** requiring groundedness prompting and verification.
+- **C.** Hallucination / groundedness failure requiring groundedness prompting and verification.
 - **D.** `OTel` span duplication corrupting the `fetch_policy` tool-result block.
 
 **M23.** Telemetry on an overnight `Sonnet 5.5` contract-tagging pipeline (10-hour SLA) shows `70%` of spend comes from uncached `35k`-token static taxonomy prefixes sent synchronously. Which **TWO** optimizations cut cost without hurting quality? *(Select TWO)*
 - **A.** Place the `35k`-token static taxonomy before a prompt cache breakpoint.
 - **B.** Randomly sample 50% of the taxonomy labels per contract to halve input tokens.
-- **C.** Route the overnight 10-hour-SLA tagging jobs through the **Batch API**.
+- **C.** Route the overnight 10-hour-SLA tagging jobs through the Batch API.
 - **D.** Upgrade to `Opus 5.5` (`effort="high"`) synchronously to reduce downstream re-runs.
 
 **M24.** `claude-sonnet-4-5-20250929` is approaching retirement. Candidate `claude-sonnet-5-5` tests score `98.5%` parity, with `1.5%` failures caused by one legacy service passing `assistant` prefill `"{"` (`400` on `4.6+`). What is the right migration action?
@@ -171,7 +171,7 @@
 
 **M25.** A German healthcare SaaS must satisfy GDPR EU data residency, zero training on patient data, PII masking of national health IDs before inference, and 10-year immutable auditability. Which control set satisfies all four?
 - **A.** Anthropic API with `ZDR` only and ephemeral Kubernetes pod `stdout` logs.
-- **B.** **EU-region Bedrock/Vertex AI**, deterministic pre-call PII redaction, and 10-year WORM logs.
+- **B.** EU-region Bedrock/Vertex AI, deterministic pre-call PII redaction, and 10-year WORM logs.
 - **C.** Microsoft Foundry in `eastus` using `Files API` and `OTel` span capture.
 - **D.** `bypassPermissions` mode with local encrypted SQLite audit tables.
 
@@ -179,10 +179,10 @@
 - **A.** Increase `max_tokens` to `32768` and set `effort="max"` on the recruitment agent.
 - **B.** Enable `bypassPermissions` so the orchestrator logs every tool call after execution.
 - **C.** Remove `issue_offer_letter` from autonomous resume-screening agents (least privilege).
-- **D.** Delimit untrusted resume text as data and require **pre-execution HITL** for offer issuance.
+- **D.** Delimit untrusted resume text as data and require pre-execution HITL for offer issuance.
 
 **M27.** Rank these risks for an internal-only engineering-wiki Q&A bot behind corporate Okta SSO: (1) unauthenticated public internet quota exhaustion, (2) a bot returning outdated production-failover steps because the wiki index has not synced in 4 months, (3) minor font-size mismatch in the sidebar. Which risk has the highest **current** exposure?
-- **A.** **(2) Stale wiki index returning outdated production-failover steps**.
+- **A.** (2) Stale wiki index returning outdated production-failover steps.
 - **B.** (1) Unauthenticated public internet quota exhaustion from automated external scrapers.
 - **C.** (3) Minor sidebar font-size mismatch affecting internal readability.
 - **D.** (1) and (3) combined, because quota exhaustion affects the entire API budget.
@@ -202,7 +202,7 @@
 **M30.** A hiring-triage model scores female applicants 14% lower on "leadership potential" than identically qualified male applicants. Inspection shows the RAG corpus of "benchmark leader" profiles was sampled from 1995–2005 executive bios that were 92% male. What is the bias source and fix?
 - **A.** Judge verbosity bias; shorten candidate profile summaries to 100 words.
 - **B.** Cache-floor bias; pad the system prompt to `4,096` tokens before retrieval.
-- **C.** **Data bias** in the RAG corpus; rebalance the dataset, strip proxies, and audit parity.
+- **C.** Data bias in the RAG corpus; rebalance the dataset, strip proxies, and audit parity.
 - **D.** `MCP` `Origin` header mismatch filtering out female executive bios at query time.
 
 ---
@@ -227,18 +227,18 @@
 
 **M33.** An enterprise platform team wants every squad to inherit a mandatory `block-secrets` pre-tool hook and approved `MCP` server allowlist in Claude Code, while letting each squad define its own repo-specific `lint` and `test` Slash Commands. How should this be structured?
 - **A.** Publish the `block-secrets` hook and `MCP` allowlist in a read-only Confluence wiki.
-- **B.** Lock hooks/`MCP` in **central managed settings**, ship Skills via **marketplace plugin**, keep `lint`/`test` local.
+- **B.** Lock hooks/`MCP` in central managed settings, ship Skills via marketplace plugin, keep `lint`/`test` local.
 - **C.** Enable `bypassPermissions` across all squads and enforce `block-secrets` via git pre-push.
 - **D.** Ban repo-level `CLAUDE.md` files so squads cannot override central Slash Commands.
 
 **M34.** A platform team runs Claude Code headlessly in CI to review PR diffs and post security-audit comments, with strict requirements that it never edits repository files or hangs waiting for interactive `y/n` prompts. Which configuration fits?
 - **A.** `bypassPermissions` with write access to `main` and a `max_steps=5` cap.
 - **B.** `acceptEdits` mode with a post-run `git checkout -- .` cleanup step in CI.
-- **C.** **`plan` mode** (read-only) paired with **`dontAsk`** / read-only allowlists for headless CI.
+- **C.** `plan` mode (read-only) paired with `dontAsk` / read-only allowlists for headless CI.
 - **D.** Interactive `default` mode with a CI `expect` script confirming every file read.
 
 **M35.** A fintech team uses Claude Code to generate 75% of its backend service code. Which governance control preserves human accountability for production changes?
-- **A.** Require human **`CODEOWNERS` review**, CI/SAST/`unittest` gates, and block bot self-approval.
+- **A.** Require human `CODEOWNERS` review, CI/SAST/`unittest` gates, and block bot self-approval.
 - **B.** Auto-merge PRs labeled `"AI-generated"` whenever `unittest` passes with `> 80%` coverage.
 - **C.** Replace human `CODEOWNERS` with a second `Opus 5.5` security-review agent before merge.
 - **D.** Require human review only on payment-ledger files while auto-merging service utilities.
