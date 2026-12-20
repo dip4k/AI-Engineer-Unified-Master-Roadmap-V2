@@ -74,7 +74,10 @@ The exam has **70 items** (`60` scored + `10` unscored pretest) with a **`720`**
 If you can explain each of these five mechanisms out loud in plain English, you are ready for the hardest scenario questions on `CCDV-F`:
 
 1. **📡 Streaming Assembly & Truncation (`D2`):** Explain why stopping on `content_block_stop` breaks multi-block responses (such as adaptive thinking followed by text or tool use), and walk through how `message_delta.delta.stop_reason` and `message_stop` work together.
-2. **🧱 Layered Prompt Caching (`D5`):** Explain why prompt caching requires an exact prefix match, why placing `cache_control` after the user query yields `0%` cache reads, and how the `Tools -> System -> Messages` ordering and model token floors (`512` to `4,096`) determine actual cache hits.
+2. **🧱 Layered Prompt Caching (`D5`):** Explain three rules aloud:
+   - Why caching requires an exact byte-for-byte prefix match.
+   - Why putting `cache_control` after the user query yields `0%` cache reads.
+   - How `Tools -> System -> Messages` ordering and model floors (`512` to `4,096`) drive cache hits.
 3. **🛡️ Deterministic Guardrails vs. Prompts (`D1` / `D7`):** Explain why a system-prompt instruction cannot guarantee safety against indirect prompt injection, and describe how a tool-less quarantine subagent plus a `PreToolUse` hook (`on_failure="block"`, exit code `2`) closes that gap.
 4. **🧭 Capability Mechanism Selection (`D8` / `D3`):** Contrast a **Skill** (`SKILL.md`), a **custom Messages API tool**, a **built-in tool**, and a remote **`MCPServer`** (`mcp>=2.3.0`), giving one concrete scenario where each is the only clean architectural choice.
 5. **📊 Diagnosing `pass@k` vs. `pass^k` (`D4`):** Explain what it means when an agent scores `pass@4 = 0.92` but `pass^4 = 0.38`, and name two engineering fixes (one in the tool/harness layer, one in evaluation) that close the reliability gap.

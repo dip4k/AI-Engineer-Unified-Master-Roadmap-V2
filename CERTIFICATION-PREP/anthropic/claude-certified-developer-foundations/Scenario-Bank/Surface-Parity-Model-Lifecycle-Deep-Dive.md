@@ -6,7 +6,10 @@
 
 ## 1. The Big Picture (In Plain English)
 
-Code that passes every test on the **first-party (`1P`) Anthropic Application Programming Interface (`API`)** can fail immediately with Hypertext Transfer Protocol (`HTTP`) `400` when pointed at **Microsoft Foundry**, or behave differently when a prompt pasted from `claude.ai` is moved into a raw Messages API backend. Meanwhile, using a floating model alias in a regulated pipeline can silently shift output formatting overnight. `CCDV-F v1.1` tests **application boundaries (`D2.2`)**, **cloud parity (`D2.4`)**, and **Software Development Lifecycle (`SDLC`) model lifecycle (`D2.3`, `D5.2`)**.
+Code that passes on the **first-party (`1P`) Anthropic API** can fail instantly in other environments:
+- **☁️ Cloud parity (`D2.4`):** Calling unsupported features on **Microsoft Foundry** triggers Hypertext Transfer Protocol (`HTTP`) `400`.
+- **🧱 Surface boundary (`D2.2`):** Prompts copied from `claude.ai` behave differently in a raw Messages API backend.
+- **📌 Model lifecycle (`D2.3`, `D5.2`):** Floating model aliases can shift output formatting overnight in regulated Software Development Lifecycle (`SDLC`) pipelines.
 
 **Everyday Analogy — Regional Power Outlets & Building Codes:**
 Your laptop works right out of the box in your home office (`1P Anthropic API`), but plugging the exact same adapter into an enterprise hospital outlet (`Microsoft Foundry` or `Vertex AI`) without checking voltage and local building codes (`cloud feature parity` and Virtual Private Cloud (`VPC`) residency) trips the breaker (`HTTP 400`).

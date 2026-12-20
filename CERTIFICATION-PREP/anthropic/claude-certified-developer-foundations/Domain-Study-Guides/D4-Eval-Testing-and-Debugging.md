@@ -6,7 +6,7 @@
 
 ## 1. Exam Scope & Objective Coverage Map
 
-Domain 4 accounts for **10% of scored items** (~6 of 60 scored questions on `CCDV-F v1.1`). It tests whether you can build layered evaluation harnesses—combining deterministic Python checks, calibrated Large Language Model (`LLM`) judges, and `pass@k` / `pass^k` reliability metrics—and isolate whether a trace failure originates in your **integration layer** or in the **model's output** before rewriting prompts.
+Domain 4 accounts for **10% of scored items** (~6 of 60 scored questions on `CCDV-F v1.1`). It tests whether you can build layered evaluation harnesses with deterministic Python checks, calibrated Large Language Model (`LLM`) judges, and `pass@k` or `pass^k` reliability metrics. You must also isolate whether a trace failure starts in your **integration layer** or the **model's output** before rewriting prompts.
 
 | `v1.1` Named Skill | Study Guide Section | Scenario Bank (`Scenarios.md`) | Artifact Diagnostics (`Diagnostics.md`) | Question Bank (`Questions.md`) |
 |---|---|---|---|---|
@@ -45,7 +45,9 @@ flowchart TD
     GATE -->|No| DIAG["Isolate Integration Layer\nvs. Model Output"]
 ```
 
-Notice two golden rules at the end of the funnel. First, **never rewrite a prompt until you have verified the integration layer is healthy**—fixing a broken Retrieval-Augmented Generation (`RAG`) filter by adding `"NEVER HALLUCINATE"` to the system prompt only masks the underlying bug. Second, **prefer structure over prompting**: when an application produces malformed parameters or drifts in format, tightening the tool schema or enforcing `output_config.format` is far more reliable than adding more prose instructions.
+> **🏆 Two Golden Rules at the End of the Funnel**
+> 1. **Verify the integration layer before rewriting prompts:** Adding `"NEVER HALLUCINATE"` to fix a broken Retrieval-Augmented Generation (`RAG`) filter only masks the real bug.
+> 2. **Prefer structure over prompting:** For malformed parameters or format drift, tighten the tool schema or enforce `output_config.format` instead of adding more prose instructions.
 
 ---
 
@@ -68,12 +70,18 @@ Every evaluation suite should map a plain-English business requirement into thre
 #### The Three Evaluation Tiers
 1. **Tier 1 — Deterministic Behavioral & Regression Checks:**
    Fast Python `unittest` assertions on JSON schema validity, required tool-call arguments, citation IDs matching retrieved chunks, and expected refusals on canary inputs. Always run Tier 1 *before* paying for an LLM judge—if the JSON is malformed or a citation ID is fabricated, fail immediately in milliseconds.
-   - **Citation-ID validity vs. claim-to-source groundedness:** A Tier 1 check verifies **citation-ID validity** (`cited_ids <= retrieved_doc_ids`), which catches invented document IDs at zero cost. However, a `RAG` answer can still cite a *real* document ID while making an unsupported or contradicted claim—catching that requires **claim-to-source groundedness (faithfulness)** graded by a Tier 3 calibrated judge against the actual chunk text.
+   - **Citation-ID validity vs. claim-to-source groundedness:** A Tier 1 check verifies **citation-ID validity** (`cited_ids <= retrieved_doc_ids`), which catches invented document IDs at zero cost. However, a `RAG` answer can still cite a *real* document ID while making an unsupported or contradicted claim. Catching that requires **claim-to-source groundedness (faithfulness)**, which a Tier 3 calibrated judge grades against the actual chunk text.
 2. **Tier 2 — Golden Sets (Regression vs. Capability Evals):**
    - **Regression evals:** Curated production edge cases the system *already* handles; target pass rate must stay near **`100%`** on every `PR` to catch silent regressions.
    - **Capability evals:** Harder stretch tasks where current pass rates are lower (for example, `60%–80%`), used to measure headroom when testing a new prompt strategy or model upgrade. Never lower your regression gate to accommodate capability stretch tasks.
 3. **Tier 3 — Calibrated LLM-as-Judge:**
-   For open-ended quality (tone, completeness, groundedness), an LLM judge scores outputs against an explicit rubric. **Never trust an uncalibrated judge.** Before calibrating the judge, first check **human-vs-human inter-rater agreement** on your golden set—if human reviewers disagree, the rubric itself is ambiguous and must be clarified first. Next, **isolate evaluation dimensions** into separate focused rubrics (scoring groundedness separately from tone and formatting so strong prose cannot mask a factual error), and provide an **`"Unknown"` escape hatch** when the transcript or source context lacks enough evidence for a confident `PASS`/`FAIL`. Finally, measure judge-to-human agreement using **Cohen's kappa (κ)** (targeting substantial agreement, typically `κ >= 0.7`–`0.8`) and guard against four classic judge failure modes:
+   For open-ended quality (tone, completeness, groundedness), an LLM judge scores outputs against an explicit rubric. **Never trust an uncalibrated judge.** Follow this calibration checklist:
+   - **Check human agreement first:** Verify human-vs-human inter-rater agreement on your golden set. If reviewers disagree, clarify the rubric first.
+   - **Isolate dimensions:** Score groundedness separately from tone and formatting so strong prose cannot mask a factual error.
+   - **Include an `"Unknown"` escape hatch:** Let the judge abstain when source context lacks enough evidence for a confident `PASS` or `FAIL`.
+   - **Measure Cohen's kappa (κ):** Target substantial judge-to-human agreement (typically `κ >= 0.7`–`0.8`).
+
+   Guard against four classic judge failure modes:
    - **Position bias:** Judge prefers whichever answer appears first (mitigate by swapping A/B order across two passes and requiring agreement or averaging).
    - **Verbosity bias:** Judge rewards longer answers over concise, accurate ones (mitigate with explicit conciseness criteria in the rubric).
    - **Self-preference bias:** Judge rates outputs from its own model family higher (mitigate by using an independent judge model or blinded scoring).
@@ -175,7 +183,7 @@ judge_response = client.messages.create(
 production_reliability = pass_pow_k(trial_success_rate, k=5)
 ```
 
-**Why valid is better:** Running the judge in a fresh `messages` list eliminates same-chat self-confirmation bias from the generator's own reasoning history, and gating automated workflows on `pass^k` (`p^k`) instead of `pass@k` exposes an `80%` per-run model that would fail two-thirds of five-step production sequences.
+**Why valid is better:** Running the judge in a fresh `messages` list eliminates same-chat self-confirmation bias from the generator's own reasoning history. Gating automated workflows on `pass^k` (`p^k`) instead of `pass@k` also exposes an `80%` per-run model that would fail two-thirds of five-step production sequences.
 
 #### Classification, Retrieval & Guardrail Metrics: Precision, Recall, and F1
 
@@ -206,12 +214,14 @@ A mature evaluation strategy pairs **offline CI gates** with **online production
 | **Data & Mechanism** | Versioned golden dataset + deterministic `unittest` + calibrated LLM judge. | **Shadow traffic** (running a candidate prompt/model silently alongside production), **production sampling** (grading a random slice of live traces), and **drift alerts** (latency, refusal rate, format-error spikes). |
 | **Primary Goal** | Block regressions (`~100%` regression gate) before users see them. | Catch distribution shift, novel user inputs, and real-world degradation that static golden sets missed. |
 
-To avoid blind spots, stratify your golden dataset across three **test case coverage** buckets, and always validate LLM-as-judge rubrics on a **held-out labeled set** before granting gating authority (high agreement on tuning examples—such as `57/60`—followed by `71%` on fresh production items indicates rubric overfitting to the tuning set):
+To avoid blind spots, stratify your golden dataset across three **test case coverage** buckets. Always validate LLM-as-judge rubrics on a **held-out labeled set** before granting gating authority. High agreement on tuning examples (such as `57/60`) followed by `71%` on fresh production items indicates rubric overfitting:
 1. **Happy path:** Core representative workflows that must pass reliably (`~100%` regression floor).
 2. **Edge cases:** Boundary inputs such as empty strings, truncated documents, multi-turn `tool_result` chains, and ambiguous user requests.
 3. **Adversarial & canary inputs:** Prompt-injection attempts, out-of-scope policy traps, and unanswerable queries where the only valid behavior is a clean refusal or `"not found"` response.
 
-Always report **slice-level metrics** rather than relying on a single **aggregate average**. A `92%` overall mean across `100` prompts can easily hide a `40%` failure rate on a critical `10`-item adversarial or refund-edge-case slice. Similarly, avoid drawing conclusions from **small sample sizes (`n = 5–10`)**: at `n = 5`, a single failed trial causes a **20 percentage-point swing** (`100%` down to `80%`), and at `n = 10` one failure swings the rate by **10 percentage points**, making small-sample benchmarks too noisy for release gates.
+> **📊 Reporting Rule — Slices Over Averages**
+> - **Always report slice-level metrics:** A `92%` overall mean across `100` prompts can hide a `40%` failure rate on a critical `10`-item adversarial or refund-edge-case slice.
+> - **Beware small sample sizes (`n = 5–10`):** At `n = 5`, one failed trial swings accuracy by **20 percentage points** (`100%` to `80%`). At `n = 10`, one failure swings it by **10 percentage points**—too noisy for release gates.
 
 ---
 
@@ -242,7 +252,7 @@ def diagnose_trace(trace: dict) -> str:
     return "model_defect: inspect prompt clarity, schema, or grounding rules"
 ```
 
-**Why valid is better:** Adding louder prompt rules cannot fix an empty `retrieved_chunks` list or a truncated `max_tokens` response; inspecting the integration layer first fixes the actual root cause and avoids wasting cycles on prompt churn.
+**Why valid is better:** Adding louder prompt rules cannot fix an empty `retrieved_chunks` list or a truncated `max_tokens` response. Inspecting the integration layer first fixes the actual root cause and avoids wasting cycles on prompt churn.
 
 > **Exam Perspective:** Whenever an exam trace shows `retrieved_chunks: []`, a dropped `tool_result`, or `stop_reason == "max_tokens"`, **never pick an answer that rewrites the system prompt first**—always fix the integration-layer defect before evaluating model output.
 
@@ -353,7 +363,7 @@ if __name__ == "__main__":
 ```
 
 ✅ **Why this works:**
-- Here, 9 of 10 labels match ($p_o = 0.90$), and chance agreement is $p_e = (0.6 \times 0.7) + (0.4 \times 0.3) = 0.54$, giving $\kappa = (0.90 - 0.54) / (1 - 0.54) \approx 0.783$—above the `0.70` calibration threshold.
+- Here, 9 of 10 labels match ($p_o = 0.90$), and chance agreement is $p_e = (0.6 \times 0.7) + (0.4 \times 0.3) = 0.54$. This gives $\kappa = (0.90 - 0.54) / (1 - 0.54) \approx 0.783$, which is above the `0.70` calibration threshold.
 - If a judge flips its preference from `"A"` to `"B"` when the presentation order is swapped, `debiased_pairwise_winner` returns `"TIE"` instead of letting position bias corrupt your benchmark.
 - ⚠️ **Edge case:** Pin the exact judge model snapshot in `CI` so a silent alias update cannot shift κ over time.
 
@@ -486,7 +496,7 @@ Walk through the trace in three deterministic steps before touching any prompt t
 
 1. **Check `retrieved_chunks` and `tool_result`:** Here, `retrieved_chunks` is `[]` and `tool_result.doc_ids` is `[]`. The retriever or `ACL` filter failed to supply the policy document, which is an **integration-layer failure**.
 2. **Check `tool_use`:** The model *did* invoke `lookup_policy` with valid arguments (`"digital_refund"`), so tool selection and schema adherence are not the root cause.
-3. **Check `stop_reason`:** `stop_reason` is `"end_turn"` (not `"max_tokens"`), so output truncation did not happen. Even though the model also violated groundedness by inventing `"POL-99"`, rewriting the prompt alone cannot supply missing policy text—fix the integration-layer retriever/`ACL` filter and add a deterministic empty-context guard (`if not retrieved_chunks: return "not found"`) first.
+3. **Check `stop_reason`:** `stop_reason` is `"end_turn"` (not `"max_tokens"`), so output truncation did not happen. The model also violated groundedness by inventing `"POL-99"`, yet rewriting the prompt alone cannot supply missing policy text. Fix the integration-layer retriever or `ACL` filter first. Then add a deterministic empty-context guard (`if not retrieved_chunks: return "not found"`).
 
 ### Hands-On Labs: Deterministic Gates, Judge Calibration, and Trace Debugging
 
@@ -514,13 +524,13 @@ With the concrete Python patterns and trace-inspection steps in place, use the d
 ### Constraint-Flip Scenarios: How Stakes, Tolerance, or Workload Flips the Eval Metric
 
 1. **Flip 1 — Coding Exploration to Production Support:**
-   *If* an internal developer tool (evaluated with `pass@5`, where an engineer picks from 5 generated patches) is turned into an automated self-healing bot with no human selector, **flip the release metric from `pass@k` to `pass^k`** so every automated run is gated for consistency.
+   Suppose an internal developer tool uses `pass@5`, where an engineer picks from 5 generated patches. If you turn it into an automated self-healing bot with no human selector, **flip the release metric from `pass@k` to `pass^k`**. That gates every automated run for consistency.
 2. **Flip 2 — Format Drift Under `stop_reason == "max_tokens"`:**
-   *If* a trace shows `Format Drift` accompanied by `stop_reason == "max_tokens"` instead of `"end_turn"`, **do not rewrite the JSON prompt**—increase `max_tokens` (and enforce structured output via `output_config={"format": ...}` or `.parse()`).
+   *If* a trace shows `Format Drift` with `stop_reason == "max_tokens"` instead of `"end_turn"`, **do not rewrite the JSON prompt**. Instead, increase `max_tokens`, and enforce structured output via `output_config={"format": ...}` or `.parse()`.
 3. **Flip 3 — Pairwise Judge Position Bias:**
-   *If* human calibration reveals your pairwise LLM judge picks Option A `78%` of the time regardless of quality, **swap A/B order across two passes** and require agreement (or score independently against a rubric) rather than trusting single-order scoring.
+   Suppose human calibration shows your pairwise LLM judge picks Option A `78%` of the time regardless of quality. Do not trust single-order scoring. **Swap A/B order across two passes** and require agreement, or score independently against a rubric.
 4. **Flip 4 — Hallucination With `retrieved_chunks == []`:**
-   *If* a `RAG` trace shows fabricated answers while `retrieved_chunks == []`, **do not tweak the prompt**—fix the broken retriever/`ACL` filter in the integration layer and add a deterministic empty-context guard.
+   *If* a `RAG` trace shows fabricated answers while `retrieved_chunks == []`, **do not tweak the prompt**. Fix the broken retriever or `ACL` filter in the integration layer. Then add a deterministic empty-context guard.
 
 ---
 
@@ -568,7 +578,7 @@ Many Domain 4 exam questions pair two closely related concepts as distractors; r
 ### Active Recall Answer Key
 
 1. **Answer 1:** `pass@5` $= 1 - 0.20^5 = \mathbf{99.97\%}$; `pass^5` $= 0.80^5 = \mathbf{32.77\%}$. A customer-facing automated refund bot must gate on **`pass^k`** because each live customer only gets one attempt.
-2. **Answer 2:** (1) **Position bias** -> swap A/B order across two passes; (2) **Verbosity bias** -> add explicit conciseness rubric criteria; (3) **Self-preference bias** -> use an independent judge model or blinded scoring; (4) **Judge drift** -> pin the judge model snapshot and re-check Cohen's κ.
+2. **Answer 2:** Mitigate **position bias** by swapping A/B order across two passes. Mitigate **verbosity bias** by adding explicit conciseness rubric criteria. Mitigate **self-preference bias** with an independent judge model or blinded scoring. Finally, prevent **judge drift** by pinning the judge model snapshot and re-checking Cohen's κ.
 3. **Answer 3:** Fix the **integration/retrieval layer** (for example, the broken `ACL` filter or `top_k` query) and add a deterministic empty-context guard. Rewriting the `system` prompt cannot supply missing documents when `retrieved_chunks == []`.
 4. **Answer 4:** Deterministic `unittest` checks verify exact structural invariants (valid JSON, required keys, valid citation IDs) in milliseconds at zero API cost. Running them first catches objective failures immediately and avoids wasting LLM-judge tokens on broken payloads.
 5. **Answer 5:** Increase **`max_tokens`** (and enforce structured output with `output_config={"format": ...}` or `.parse()`) rather than rewriting the prompt.

@@ -6,7 +6,12 @@
 
 ## 1. The Big Picture (In Plain English)
 
-Long-running agents and streaming web applications rarely crash with obvious syntax errors. Instead, they fail in subtle, production-breaking ways: a User Interface (`UI`) renders a completely blank screen when Claude emits a `thinking` block before a `text` block, a retry loop hammers an account that has already hit its hard billing cap, or an engineer enables two incompatible context-compaction betas in the same request and receives Hypertext Transfer Protocol (`HTTP`) `400`. The `CCDV-F v1.1` exam tests whether you understand the **exact Server-Sent Events (`SSE`) lifecycle**, **error-retry boundaries**, and **context-compaction rules** needed to keep these systems reliable.
+Long-running agents and streaming web apps rarely fail with syntax errors—they fail subtly in production:
+- **🫥 Blank UI:** Rendering stops when Claude emits a `thinking` block before a `text` block.
+- **🔁 Retry storm:** Loops hammer an account that already hit its hard billing cap.
+- **⛔ Compaction conflict:** Combining two incompatible context-compaction betas returns Hypertext Transfer Protocol (`HTTP`) `400`.
+
+`CCDV-F v1.1` tests the exact **Server-Sent Events (`SSE`) lifecycle**, **error-retry boundaries**, and **context-compaction rules**.
 
 **Everyday Analogy — A Multi-Course Meal vs. Leaving After the Appetizer:**
 Treating `content_block_stop` as the end of a streamed response is like walking out of a restaurant as soon as the waiter clears your appetizer plate (`index=0`, `thinking`) before your main course (`index=1`, `text`) ever leaves the kitchen. In a multi-course meal, you stay seated until the check arrives (`message_stop`).

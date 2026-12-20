@@ -128,7 +128,9 @@ Analyze each broken log, trace, config, or Python snippet below. Identify the ro
   # Uploads raw 9200x4800 scanned blueprint PNG
   anthropic.BadRequestError: Error code: 400 - {'message': 'image dimensions exceed 8000px limit'}
   ```
-- 🔍 **Root Cause:** Claude vision tokenizes images into **`28 x 28` pixel patches** (~1 token per patch), automatically downscales images above **`1568px`** on the long edge (<=4.6), and rejects any image exceeding **`8000px`** on either dimension (or `> 2000px` when sending many images in one request) with HTTP `400`.
+- 🔍 **Root Cause:** Claude tokenizes images in **`28 x 28` pixel patches** (~1 token per patch):
+  - **Auto-downscale:** Long edges above **`1568px`** (`<=4.6`) are downscaled server-side.
+  - **Hard HTTP `400` limit:** Rejects images above **`8000px`** on either edge (or **`> 2000px`** in multi-image requests).
 - ✅ **Fix:** Pre-resize images client-side (preserving aspect ratio) so the long edge is `<= 1568px` before base64 encoding, eliminating `400` rejections and wasted upload bandwidth.
 - ❌ **Rejected Alternatives:** Retrying the `400` error with backoff (deterministic dimension failure); base64-compressing JPEG quality without resizing pixel dimensions (still `> 8000px`, still fails `400`).
 - 🔄 **Twister / Follow-Up:** If a single request bundles 25 multi-page screenshot images at `2400px` each, resize them below `2000px` (or `<= 1568px`) to avoid multi-image `> 2000px` dimension rejection.

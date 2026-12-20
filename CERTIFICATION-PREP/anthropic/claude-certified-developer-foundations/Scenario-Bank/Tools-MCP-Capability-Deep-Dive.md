@@ -6,7 +6,12 @@
 
 ## 1. The Big Picture (In Plain English)
 
-When multiple Claude applications (for example, a web helpdesk, a Slack bot, and Claude Code) all need live access to the same internal backend Application Programming Interface (`API`), teams commonly make three mistakes: duplicating custom tool wrappers in every codebase, returning `45-KB` raw database rows that flood the context window, or importing legacy `mcp 1.x` symbols (`FastMCP`, `streamablehttp_client`) on `mcp>=2.0.0`. `CCDV-F v1.1` tests **capability selection**, **tool craft**, and **`MCPServer` v2 standards**.
+When multiple Claude apps (web helpdesk, Slack bot, Claude Code) share one internal backend Application Programming Interface (`API`), three mistakes dominate:
+- **🔁 Duplicated wrappers:** Rebuilding custom tool code in every repository instead of sharing one server.
+- **🌊 Bloated payloads:** Returning `45-KB` raw database rows that flood the context window.
+- **🕰️ Legacy imports:** Using deprecated `mcp 1.x` names (`FastMCP`, `streamablehttp_client`) on `mcp>=2.0.0`.
+
+`CCDV-F v1.1` tests **capability selection**, **tool craft**, and **`MCPServer` v2 standards**.
 
 **Everyday Analogy — A Shared Utility Socket vs. Re-Wiring Every Appliance:**
 A procedural checklist (`SKILL.md`) is a paper instruction manual. A custom tool inside one app is a hard-wired power cord. An **`MCPServer`** is a standardized wall outlet with a circuit breaker (`OAuth 2.1` + `Origin` validation) that any authorized Claude application can plug into cleanly.

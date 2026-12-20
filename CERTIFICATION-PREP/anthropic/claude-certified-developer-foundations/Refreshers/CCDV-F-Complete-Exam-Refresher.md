@@ -318,7 +318,11 @@ claude mcp add --scope project orders -- uv run orders_mcp.py
 claude -p "Audit diff" --bare --tools "Read,Grep" --allowedTools "Read,Grep" --permission-mode dontAsk --output-format json --json-schema '{...}'
 ```
 
-> **Memory Hook:** Remember that `settings.json` uses strict override (Enterprise Managed Policy overrides CLI Flags, `.claude/settings.local.json`, `.claude/settings.json`, and `~/.claude/settings.json`, and `deny` rules always win), whereas `CLAUDE.md` files concatenate across levels. Cloud sessions (`claude.ai/code`) start from a fresh repository clone and ignore local `~/.claude/`, shared CI checkouts should pass `--resume <session_id>` rather than `--continue`, and Plugins (`.claude-plugin/plugin.json`) bundle Skills, Hooks, Commands, and `.mcp.json` (remember to run `claude plugin install` in fresh CI runners).
+> **🧠 Memory Hook — Scopes, Cloud & CI**
+> - **Settings override:** `settings.json` uses strict override (Managed Policy → CLI Flags → Local → Project → User), and **`deny` always wins**.
+> - **Memory concat:** `CLAUDE.md` files concatenate across levels rather than overriding.
+> - **Cloud & CI sessions:** `claude.ai/code` clones fresh and ignores `~/.claude/`. Shared CI should pass `--resume <session_id>` (not `--continue`).
+> - **Plugins:** `.claude-plugin/plugin.json` bundles Skills, Hooks, Commands, and `.mcp.json`—run `claude plugin install` in fresh CI runners.
 
 ### I. Prompt Caching Breakpoints & Model Tier Economics (`D5.2`, `D5.3`)
 **Basic concept:** Prompt caching matches an exact byte-for-byte prefix from the start of the request up to each `cache_control` breakpoint (maximum 4 breakpoints). Items must be ordered from least-frequently changing to most-frequently changing so early prefixes stay hot across requests.
@@ -389,7 +393,10 @@ Every exam question maps to one of 24 named skills across 8 domains. Use these d
 ### Domain 7: Security & Safety (`8%` — `D7.1`, `D7.2`, `D7.3`)
 - **D7.1 Prompt Injection Defense:** Return untrusted external content in `tool_result` (never in `system`), escape it with `html.escape()` inside XML boundaries, and parse it in a tool-less quarantine subagent (`tools=[]`) while removing unnecessary write tools.
 - **D7.2 Deterministic Guardrails:** Remember that SDK permission checks run `PreToolUse -> deny/ask -> permission_mode -> allow -> can_use_tool`, so mandatory invariants under `bypassPermissions` belong in a `PreToolUse` hook (`on_failure="block"`), never `can_use_tool`. Enforce domain allowlists inside `fetch_url`, backend RBAC, SSRF IP/metadata blocks, `../` path validation, `srt` sandboxing, and out-of-band HITL approval.
-- **D7.3 Credential Handling:** Proxy API calls through an authenticated backend server (never embed keys in web or mobile bundles; `App Attest` is optional on iOS/macOS for app attestation), separate workspace-scoped keys by environment, reserve Admin keys for org management, and enforce key rotation and access monitoring.
+- **D7.3 Credential Handling:**
+  - **Server proxy:** Route API calls through an authenticated backend (never embed keys in web/mobile bundles; `App Attest` is optional on iOS/macOS).
+  - **Key separation:** Isolate workspace-scoped keys per environment, and reserve Admin keys for org management.
+  - **Hygiene:** Enforce key rotation and access monitoring.
 
 ### Domain 8: Tools & MCP (`10%` — `D8.1`, `D8.2`, `D8.3`)
 - **D8.1 Tool Design:** Write clear parameter descriptions with format examples, shape responses to minimal actionable fields, set `strict: true`, return `is_error: true` with expected format hints on validation failures, consolidate/namespace overlapping tools alongside `tool_search`, and enforce payout/approval thresholds in code.

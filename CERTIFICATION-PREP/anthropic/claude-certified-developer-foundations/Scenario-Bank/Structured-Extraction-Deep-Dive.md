@@ -6,7 +6,10 @@
 
 ## 1. The Big Picture (In Plain English)
 
-Imagine an accounts payable or medical intake pipeline that reads messy PDFs, receipts, and forms, turns them into clean JSON for a database, checks that the numbers actually add up, and routes uncertain cases to human reviewers. The core challenge is simple to state and tricky in production: **guarantee valid JSON shape every time without letting the model invent facts that are not on the page, and without triggering `400` API errors on Claude `4.6+` / `5.x`.**
+Imagine an accounts-payable or medical-intake pipeline that reads messy PDFs, receipts, and forms into PostgreSQL/JSON, checks arithmetic, and escalates uncertain cases. Three goals define the contract:
+- **📐 Guaranteed JSON shape:** Valid schema output on every run.
+- **🚫 Zero fabricated facts:** Missing fields stay `null` instead of being guessed.
+- **✅ Modern SDK safety:** No `400` errors on Claude `4.6+` / `5.x`.
 
 **Everyday Analogy — A Customs Declaration with an "N/A" Box:**
 If a customs form has a mandatory box asking for *"Serial Number of Secondary Electronics"* and offers no `"N/A"` or `"None"` option, travelers who do not carry a second device are pressured to write something anyway. In structured JSON extraction, marking an optional field (such as `tax_id` or `purchase_order_number`) as a required non-null `"string"` forces Claude to invent a realistic fake value whenever the document omits it.

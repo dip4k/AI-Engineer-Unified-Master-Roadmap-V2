@@ -6,7 +6,11 @@
 
 ## 1. The Big Picture (In Plain English)
 
-When building a document Q&A assistant, two costly mistakes dominate: (1) spinning up a complex vector database and reranker for a 12-page handbook that easily fits in a single cached prompt, or (2) stuffing 50,000 rapidly changing documents into context instead of using Hybrid `RAG` with access-control pre-filters. On `CCDV-F v1.1`, you are tested on **right-sizing the retrieval architecture**, **enforcing grounded `"not found"` abstention**, and **revising prompts from evaluation failures**.
+When building a document Q&A assistant, two costly mistakes dominate:
+1. **🏗️ Over-engineering:** Spinning up a vector database and reranker for a 12-page handbook that fits in one cached prompt.
+2. **🌊 Under-filtering:** Stuffing 50,000 changing documents into context instead of using Hybrid `RAG` with access-control pre-filters.
+
+`CCDV-F v1.1` tests **right-sizing retrieval**, **grounded `"not found"` abstention**, and **eval-driven prompt revision**.
 
 **Everyday Analogy — Keeping a Pocket Manual on Your Desk vs. Using a Library Card Catalog:**
 If your team references one 12-page HR handbook that changes once a quarter, you keep the entire booklet on your desk (`cached full-context`) so you never miss a footnote on page 11. If you work across 50,000 regional legal memos updated every 15 minutes with strict department clearance (`ACLs`), you use a searchable catalog (`Hybrid RAG + pre-filter ACLs`).

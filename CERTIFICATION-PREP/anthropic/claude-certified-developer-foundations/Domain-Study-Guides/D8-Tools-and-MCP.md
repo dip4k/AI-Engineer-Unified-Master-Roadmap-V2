@@ -6,7 +6,7 @@
 
 ## 1. Exam Scope & Objective Coverage Map
 
-Domain 8 accounts for **10%** (~6 scored items) of the Claude Certified Developer – Foundations (`CCDV-F` `v1.1`) exam. It tests whether you design unambiguous tool schemas and shaped responses, build and secure Model Context Protocol (`MCP`) servers using the `mcp>=2.3.0` Software Development Kit (`SDK`), and choose cleanly among built-in tools, custom tools, Skills, and MCP servers.
+Domain 8 accounts for **10%** (~6 scored items) of the Claude Certified Developer – Foundations (`CCDV-F` `v1.1`) exam. It tests whether you can design unambiguous tool schemas and shaped responses. You also need to build and secure Model Context Protocol (`MCP`) servers with the `mcp>=2.3.0` Software Development Kit (`SDK`). Finally, it tests choosing cleanly among built-in tools, custom tools, Skills, and MCP servers.
 
 | Official Named Skill (`v1.1`) | Guide Sections | Scenario Practice | Artifact Diagnostics | Question Bank |
 |---|---|---|---|---|
@@ -20,7 +20,11 @@ With the Domain 8 blueprint weights and named skills mapped out, the next step i
 
 ## 2. Prerequisites & Exam Focus
 
-Before studying Domain 8, make sure you are comfortable with Messages API `tool_use` / `tool_result` turns, JSON Schema (`additionalProperties: false`), and `stdio` vs. HTTP services. On `CCDV-F`, this domain tests **exact SDK and protocol details**: `MCPServer` (`mcp>=2.3.0`, renamed from `FastMCP`) and `streamable_http_client`, `isError` (MCP) vs. `is_error` (API) with `0` hits = `false`, `strict: true` + `additionalProperties: false`, `tool_search` (`defer_loading`), OAuth 2.1 (`RFC 8707/9207/9728`, `CIMD`) + `Origin` checks, untrusted `ToolAnnotations`, and choosing between Built-in Tools, Custom Tools, Skills, and MCP Servers.
+Before studying Domain 8, be comfortable with Messages API `tool_use` / `tool_result` turns, JSON Schema (`additionalProperties: false`), and `stdio` vs. HTTP services. On `CCDV-F`, expect **exact SDK and protocol details**:
+- **🔌 SDK & transport:** `MCPServer` (`mcp>=2.3.0`, renamed from `FastMCP`) and `streamable_http_client`.
+- **✅ Error casing:** `isError` (MCP) vs. `is_error` (Messages API), where `0` hits means `false`.
+- **📐 Schema & scale:** `strict: true` with `additionalProperties: false`, plus `tool_search` with `defer_loading`.
+- **🔐 Security & design:** OAuth 2.1 (`RFC 8707/9207/9728`, `CIMD`), `Origin` checks, untrusted `ToolAnnotations`, and choosing among Built-in Tools, Custom Tools, Skills, and MCP Servers.
 
 ---
 
@@ -78,7 +82,9 @@ lookup_order_tool = {
 
 #### Response Shaping & Valid Empty Sets
 
-Tools should return only the minimal, actionable fields Claude needs for the next step—such as `order_id`, `status`, and `eta`—rather than dumping raw 50-KB database rows or verbose Hypertext Markup Language (`HTML`) pages into the context window. When a tool genuinely fails, return a structured recovery payload with an error category (`transient`, `validation`, `business`, or `permission`) and an `isRetryable` flag so Claude knows whether to retry or ask the user for help. Pay close attention to the wire-format casing difference: **MCP `CallToolResult` uses camelCase `isError: true`**, whereas **Messages API `tool_result` blocks use snake_case `is_error: true`**.
+- **✂️ Minimal fields:** Return only actionable fields Claude needs next (such as `order_id`, `status`, and `eta`). Never dump raw 50-KB database rows or verbose Hypertext Markup Language (`HTML`) pages into context.
+- **🧭 Structured recovery errors:** On real failures, return an error category (`transient`, `validation`, `business`, or `permission`) and `isRetryable` so Claude knows whether to retry or ask the user.
+- **🔤 Wire-format casing:** **MCP `CallToolResult` uses camelCase `isError: true`**, whereas **Messages API `tool_result` blocks use snake_case `is_error: true`**.
 
 Crucially, a search that runs cleanly and finds **zero matching records** is a **valid empty set** (`isError: false, count: 0` in MCP or `is_error: false` in the Messages API), *not* an error. Marking an empty search result as an error tells the model the call failed and traps it in pointless retry loops.
 
@@ -90,21 +96,37 @@ Crucially, a search that runs cleanly and finds **zero matching records** is a *
 return {"matches": [], "count": 0, "isError": False}
 ```
 
-**Why valid is better:** Returning `isError: False` with `count: 0` tells Claude the query succeeded and no matching records exist, so the agent can answer the user or stop cleanly instead of retrying the same search repeatedly.
+**Why valid is better:** Returning `isError: False` with `count: 0` tells Claude that the query succeeded and no matching records exist. The agent can then answer the user or stop cleanly instead of retrying the same search repeatedly.
 
 #### `tool_choice`, `strict: true`, and Tool-Set Bloat
 
-During a multi-turn conversation, whenever Claude returns `stop_reason == "tool_use"`, your application executes each requested `tool_use` block, appends the assistant turn and a user turn containing matching `tool_result` blocks (`tool_use_id`, `content`, and snake_case `is_error`), and repeats until `stop_reason == "end_turn"` (see [Domain 1](./D1-Agents-and-Workflows.md) for the full raw Messages API loop).
+During a multi-turn conversation, Claude pauses with `stop_reason == "tool_use"` whenever it needs a tool. Your application executes each requested `tool_use` block and appends the assistant turn. Next, append a user turn with matching `tool_result` blocks (`tool_use_id`, `content`, and snake_case `is_error`). Repeat this loop until `stop_reason == "end_turn"`. See [Domain 1](./D1-Agents-and-Workflows.md) for the full raw Messages API loop.
 
-You control how Claude selects tools with `tool_choice`: `"auto"` lets the model decide, `"any"` forces it to call at least one tool, `{"type": "tool", "name": "..."}` forces a specific tool, and `"none"` disables tool calls (add `disable_parallel_tool_use: true` when steps must run strictly one per turn). Be careful with extended or adaptive thinking: combining `"any"` or a forced tool with thinking triggers **HTTP `400`** (use `"auto"` or `"none"`), and changing `tool_choice` mid-session invalidates cached message blocks.
+Control tool selection with `tool_choice`:
+- **`"auto"`:** Let Claude decide whether to call a tool.
+- **`"any"`:** Force at least one tool call.
+- **`{"type": "tool", "name": "..."}`:** Force a specific named tool.
+- **`"none"`:** Disable tool calls.
+- **`disable_parallel_tool_use: true`:** Restrict Claude to strictly one call per turn.
+
+> **⚠️ Thinking Compatibility Trap**
+> Combining `"any"` or a forced tool with extended or adaptive thinking triggers **HTTP `400`** (use `"auto"` or `"none"`). Changing `tool_choice` mid-session also invalidates cached message blocks.
 
 To guarantee schema-valid arguments, set `strict: true` (which requires `additionalProperties: false` on object schemas) and follow the tool-name regex `^[a-zA-Z0-9_-]{1,128}$` (MCP tools appear in Claude Code as `mcp__<server>__<action>`).
 
-Understanding where a tool executes is equally important for latency and security. **Server-side tools**—such as Anthropic's hosted `web_search` or `tool_search` (`tool_search_tool_regex_20251119` / `_bm25_20251119`)—run on Anthropic's managed infrastructure within the same API turn, so your application does not write a local handler for them. By contrast, **client-side tools**—your custom `tool_use` functions and connected MCP tools—execute inside your own application runtime or connected MCP server, meaning your code is responsible for argument validation, network calls, and returning `tool_result`.
+| Execution Location | Examples | Where It Runs & What You Own |
+|---|---|---|
+| **☁️ Server-Side Tools** | Anthropic's hosted `web_search` and `tool_search` (`tool_search_tool_regex_20251119` / `_bm25_20251119`) | Runs on Anthropic's managed infrastructure within the same API turn—no local handler needed. |
+| **🖥️ Client-Side Tools** | Custom `tool_use` functions and connected MCP tools | Runs in your own app runtime or MCP server—you handle validation, network calls, and returning `tool_result`. |
 
-Because client-side tools execute in your environment, **approval boundaries must be enforced at the application tool-execution boundary, not by polite prompt pleas**. Asking Claude in a system prompt to "please confirm before issuing a refund" is non-deterministic and can be bypassed by prompt injection or model drift. Instead, keep read-only lookups (`get_order_status`) automatic, and gate mutating or high-impact actions (`refund_order`, `delete_record`) with deterministic code checks: either pause at your application's tool-execution handler for explicit human approval, or intercept the call with a deterministic `PreToolUse` hook (returning exit code `2` or `on_failure="block"` in the Claude Agent SDK) before any side effect runs.
+> **🛡️ Enforce Approval Boundaries in Code, Not Prompts**
+> Asking Claude to *"please confirm before issuing a refund"* is non-deterministic and can be bypassed by prompt injection or model drift. Keep read-only lookups (`get_order_status`) automatic, and gate mutating actions (`refund_order`, `delete_record`) at your tool-execution handler:
+> - **Pause for explicit human approval** before running irreversible side effects.
+> - **Or block via a deterministic `PreToolUse` hook** returning exit code `2` or `on_failure="block"` in the Claude Agent SDK.
 
-Finally, resist the urge to hand a single agent dozens of overlapping tools. Extra tool schemas consume input tokens on every turn (for example, `140` tools across five `MCP` servers can add `~48,000` tokens per request) and degrade selection accuracy among near-duplicates such as two `search_listings` tools. Keep each specialist focused on **4–5 tools**, or—when a large catalog (>20–30 tools) is unavoidable—**consolidate or merge overlapping tools, prefix remaining tool names with their service**, and enable `tool_search` (`tool_search_tool_bm25_20251119` or `_regex_20251119`) with `defer_loading: true` on rarely used tools while keeping a few core tools loaded.
+Resist handing one agent dozens of overlapping tools. For example, `140` tools across five `MCP` servers can add `~48,000` input tokens per request and confuse selection between near-duplicates like two `search_listings` tools.
+- **🎯 Target size:** Keep each specialist focused on **4–5 tools**.
+- **🗂️ Large catalogs (`> 20–30` tools):** Merge overlapping tools, prefix names with their service, and enable `tool_search` (`tool_search_tool_bm25_20251119` or `_regex_20251119`) with `defer_loading: true` on rarely used tools.
 
 When a client-side tool raises an input validation error (such as receiving `"next Tuesday"` instead of an ISO date), never return a bare `"failed"` string or a full Python stack traceback. Return a `tool_result` with **`is_error: true`** and an **actionable message stating the expected format** (for example, `"Invalid date; expected YYYY-MM-DD"`) so Claude can self-correct and retry cleanly.
 
@@ -117,9 +139,12 @@ When a client-side tool raises an input validation error (such as receiving `"ne
 
 #### Built-In Exploration, 3-Stage Edit Fallback, and Config Files
 
-In coding-agent workflows, prefer built-in exploration tools in order: use `Glob` to locate file names and paths, `Grep` to search text or symbols inside files, and chunked `Read` before making surgical `Edit` calls. Because `Edit` requires unique anchor text, never retry the exact same failed `Edit` in a loop; instead, follow the **3-stage Edit Fallback Protocol**: (1) try `Edit`, (2) expand the unique anchor lines, and (3) `Read` + `Write` the full file if anchoring still fails.
+In coding-agent workflows, explore in order: **`Glob`** (file paths) → **`Grep`** (symbols/text) → chunked **`Read`** → surgical **`Edit`**. Never retry the exact same failed `Edit` in a loop—use the **3-stage Edit Fallback Protocol**:
+1. **Stage 1:** Try a surgical `Edit` with unique anchor text.
+2. **Stage 2:** Expand the anchor to include more surrounding lines.
+3. **Stage 3:** `Read` and `Write` the full file if anchoring still fails.
 
-For MCP configuration in Claude Code, commit team-shared servers in the repository's **`.mcp.json`** file using `${ENV_VAR}` secret expansion so API keys are never hardcoded in Git, and keep personal or experimental local servers in **`~/.claude.json`**.
+For MCP configuration in Claude Code, commit team-shared servers in the repository's **`.mcp.json`** file. Use `${ENV_VAR}` secret expansion there so API keys are never hardcoded in Git. Keep personal or experimental local servers in **`~/.claude.json`**.
 
 ---
 
@@ -140,7 +165,11 @@ Choose your MCP transport based on who needs to reach the server. For local Comm
 
 For shared enterprise services, deploy over **Streamable HTTP** (`streamable_http_client`), sending the `MCP-Protocol-Version: 2026-07-28` header on requests (note that the legacy dual-endpoint `HTTP+SSE` transport—`/sse` + `/messages` from `2024-11-05`—is formally deprecated).
 
-Remote HTTP endpoints must be secured with **OAuth 2.1**. On an unauthenticated call, the server returns `HTTP 401` with a `WWW-Authenticate` header pointing to `RFC 9728` Protected Resource Metadata (`/.well-known/oauth-protected-resource`), which pairs with `RFC 8414` Authorization Server Metadata, **Client ID Metadata Documents (`CIMD`)** (replacing Dynamic Client Registration in `2026-07-28`), `RFC 8707` Resource Indicators (binding tokens to the specific MCP server audience), and `RFC 9207` Authorization Server Issuer Identification. Always enforce strict **`Origin` header validation** on the server to block `DNS` rebinding and `CSRF` attacks.
+Remote HTTP endpoints must be secured with **OAuth 2.1**:
+1. **Challenge:** Unauthenticated calls return `HTTP 401` with a `WWW-Authenticate` header pointing to `RFC 9728` Protected Resource Metadata (`/.well-known/oauth-protected-resource`).
+2. **Discovery & client ID:** Pairs with `RFC 8414` Authorization Server Metadata and **Client ID Metadata Documents (`CIMD`)**, which replaced Dynamic Client Registration in `2026-07-28`.
+3. **Token binding & issuer check:** Uses `RFC 8707` Resource Indicators (binding tokens to the MCP server audience) and `RFC 9207` Authorization Server Issuer Identification.
+4. **Origin protection:** Always enforce strict **`Origin` header validation** on the server to block `DNS` rebinding and `CSRF` attacks.
 
 > ⚠️ **`ToolAnnotations` Trust Rule:** MCP `ToolAnnotations` (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`—mapped to snake_case `read_only_hint`, `destructive_hint`, etc. in Python) are **purely advisory UI/agent hints**. Clients must treat annotations from third-party servers as **untrusted** and never rely on `readOnlyHint=True` as a security boundary instead of deterministic `PreToolUse` hooks or sandbox enforcement.
 
@@ -178,11 +207,11 @@ def search_catalog(query: str) -> dict[str, object]:
     return {"matches": matching_items, "count": len(matching_items), "isError": False}
 ```
 
-**Why valid is better:** Using `from mcp.server import MCPServer` aligns with the `mcp>=2.3.0` SDK, and returning `isError=False` on zero matching rows tells Claude the search succeeded so it can answer or stop instead of retrying repeatedly.
+**Why valid is better:** Using `from mcp.server import MCPServer` aligns with the `mcp>=2.3.0` SDK. Returning `isError=False` on zero matching rows tells Claude that the search succeeded. The model can then answer or stop instead of retrying repeatedly.
 
 For full transport and security baselines, see the [MCP `2026-07-28` Specification](https://modelcontextprotocol.io/specification/2026-07-28), the [Official `mcp` Python SDK (`2.3.0`)](https://pypi.org/project/mcp/), and the Open Worldwide Application Security Project ([OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/)).
 
-> **Exam Perspective:** Remember the three MCP ownership boundaries (**Tools** = model-controlled, **Resources** = app-controlled, **Prompts** = user-controlled), use **`MCPServer`** (`mcp>=2.3.0`, not `FastMCP`) and **`streamable_http_client`** with OAuth 2.1 + `Origin` checks for remote servers, and never trust `ToolAnnotations` as a security lock.
+> **Exam Perspective:** Remember the three MCP ownership boundaries: **Tools** are model-controlled, **Resources** are app-controlled, and **Prompts** are user-controlled. Use **`MCPServer`** (`mcp>=2.3.0`, not `FastMCP`). For remote servers, use **`streamable_http_client`** with OAuth 2.1 and `Origin` checks, and never trust `ToolAnnotations` as a security lock.
 
 ---
 
@@ -213,7 +242,7 @@ flowchart TD
 | **Skill (`SKILL.md`)** | Local/repo markdown skill folder | App/workflow author | Loaded as procedural instructions when task matches skill description |
 | **MCP Server (`MCPServer`)** | Standalone local (`stdio`) or remote (`Streamable HTTP`) server | Platform / service team | Discovered via MCP handshake (`tools/list`, `resources/list`) and called over MCP |
 
-> **Exam Perspective:** Choose a **Skill (`SKILL.md`)** for portable procedural instructions without external I/O, a **Custom App Tool** for single-app logic, and an **`MCPServer`** whenever live external data or actions must be shared across multiple clients (e.g., Claude Code, Slack bot, and backend agents).
+> **Exam Perspective:** Choose a **Skill (`SKILL.md`)** for portable procedural instructions without external I/O. Choose a **Custom App Tool** for single-app logic. Build an **`MCPServer`** whenever live external data or actions must be shared across multiple clients, such as Claude Code, a Slack bot, and backend agents.
 
 ---
 
@@ -356,7 +385,7 @@ if __name__ == "__main__":
 
 ### 5.3 Python MCP Client Integration (Streamable HTTP + Bearer Auth)
 
-To connect a Python client to a remote `MCPServer` over Streamable HTTP, pass an `httpx.AsyncClient` configured with your OAuth 2.1 Bearer token and `MCP-Protocol-Version` header into `streamable_http_client`, then drive the session with the high-level `Client(transport)` context manager:
+To connect a Python client to a remote `MCPServer` over Streamable HTTP, start by configuring an `httpx.AsyncClient`. Include your OAuth 2.1 Bearer token and `MCP-Protocol-Version` header, then pass it into `streamable_http_client`. Drive the session with the high-level `Client(transport)` context manager:
 
 ```python
 import httpx

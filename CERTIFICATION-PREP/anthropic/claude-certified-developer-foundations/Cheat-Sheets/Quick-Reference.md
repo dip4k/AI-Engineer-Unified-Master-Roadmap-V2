@@ -44,10 +44,17 @@
 ## 💰 4. Model Selection, Cost & Prompt Caching (`D5` — `12%`)
 
 - 🧱 **Cache Prefix Order:** Prompt caching hashes an exact byte-for-byte prefix in the fixed order **`Tools -> System -> Messages`** (with up to **4 breakpoints**). Use a **rolling breakpoint** (or top-level automatic caching) in long multi-turn conversations so growing history hits the cache instead of re-billing every turn from scratch.
-- 📏 **Minimum Token Floors:** Prompt caching silently skips activation when the prefix up to a breakpoint is shorter than the model's minimum floor: **`512`** tokens for `5.2` and `5.5` models, **`1,024`** tokens for `sonnet-4-6`, `4-8`, and `sonnet-5`, **`2,048`** tokens for `opus-4-7`, and **`4,096`** tokens for `opus-4-5`, `4-6`, and `haiku-4-5`.
+- 📏 **Minimum Token Floors** *(caching silently skips below these thresholds)*:
+  - **`512` tokens:** `5.2` and `5.5` models
+  - **`1,024` tokens:** `sonnet-4-6`, `4-8`, and `sonnet-5`
+  - **`2,048` tokens:** `opus-4-7`
+  - **`4,096` tokens:** `opus-4-5`, `4-6`, and `haiku-4-5`
 - 💵 **Pricing, `TTL` & Cliffs:** A `5`-minute (`5m`) cache write costs **`1.25x`** base input and a `1`-hour (`1h`) write costs **`2.0x`**, while a cache read costs **`0.05x`** (`sonnet-5-5` / `opus-5-5`) or **`0.1x`** (`haiku-5-5` / `4.x`). Steady traffic that refreshes the cache within its Time To Live (`TTL`) yields roughly **`90%` prefix savings** (one write at `1.25x` followed by `999` reads at `0.1x`). Switch to **`1h` TTL** when tool calls take **6–9 minutes** between turns, because a `5m` cache expires before every next turn. Watch for **`claude-haiku-5-5`'s `5x` input price cliff above `100K` tokens**.
 - 🧠 **`max_tokens` & Output-Dominated Cost:** The `max_tokens` parameter caps **thinking tokens and visible text together**. When a response ends with `stop_reason == "max_tokens"` and only one or two sentences of visible text, internal thinking tokens consumed the budget. Because output tokens cost **3x–5x** as much as input tokens, when `output_tokens` dominate spend (for example, `2,800` output tokens vs. `1,200` input tokens means output drives roughly `92%` of total cost), lower `output_config.effort` and remove prose using `output_config.format`.
-- 📌 **Model Lifecycle & Sampling:** Pin dated snapshots in production (**`claude-sonnet-4-5-20250929`** retired `2026-11-30`; **`claude-opus-4-5-20251101`** retires `2027-01-22`), evaluate regressions **per segment** rather than relying only on aggregate averages, and never pass **`temperature`**, **`top_p`**, or **`top_k`** (they return `HTTP 400` on `4.7+`/`5.x`, extended thinking, and API version **`2026-10-21`**).
+- 📌 **Model Lifecycle & Sampling:**
+  - **Pin dated snapshots:** `claude-sonnet-4-5-20250929` retired `2026-11-30`; `claude-opus-4-5-20251101` retires `2027-01-22`.
+  - **Eval per segment:** Do not rely only on aggregate averages when gating upgrades.
+  - **No sampling params:** Never pass `temperature`, `top_p`, or `top_k`—they return `HTTP 400` on `4.7+`/`5.x`, extended thinking, and API version `2026-10-21`.
 
 ---
 
@@ -78,7 +85,11 @@
 
 - 🔌 **MCP Python SDK v2:** Import **`from mcp.server import MCPServer`** (renamed from `FastMCP`), **`Client(transport)`**, and **`streamable_http_client`** (renamed from `streamablehttp_client`). Test servers locally with **MCP Inspector** (`npx @modelcontextprotocol/inspector`), and treat **`ToolAnnotations`** (`readOnlyHint`, `destructiveHint`) as **untrusted advisory hints** rather than a security lock.
 - 🎛️ **Three MCP Primitives (Who Controls Each):** **Tools** are actions called by the model (`place_order`), **Resources** are read-only data attached by the host app (`catalog://schema`), and **Prompts** are templates invoked by the human user from a menu.
-- 🧭 **Capability Mechanism Selection:** Choose a **Skill (`SKILL.md`)** for a team-maintained multi-step procedure with no external I/O, a **Built-in Tool** (`web_search`) for vendor-hosted public capabilities, a **Custom Client Tool** for single-app logic inside your private network, and an **MCP Server** for shared external I/O across multiple clients. Use `stdio` transport for local single-user tools, and deploy shared remote servers over **Streamable HTTP** secured with **OAuth 2.1** (`RFC 9728`, `8707`, and `9207`) and **`Origin` header validation**.
+- 🧭 **Capability Mechanism Selection:**
+  - **Skill (`SKILL.md`):** Team-maintained multi-step procedure with no external I/O.
+  - **Built-in Tool (`web_search`):** Vendor-hosted public capability.
+  - **Custom Client Tool:** Single-app logic inside your private network.
+  - **MCP Server:** Shared external I/O reused across multiple clients. Use `stdio` transport for local single-user tools, and deploy shared remote servers over **Streamable HTTP** secured with **OAuth 2.1** (`RFC 9728`, `8707`, and `9207`) and **`Origin` header validation**.
 - 🔧 **Tool Catalog Scale & Recovery:** Enforce irreversible thresholds (such as refunds over `$200`) in **tool or hook code**, not descriptions. Return **`is_error: true`** with an actionable format hint (`"Expected YYYY-MM-DD"`) on validation failures, and **`is_error: false`** on valid `0`-hit searches. When `50–140+` MCP tools bloat tokens and cause duplicate confusion, **consolidate overlapping tools, prefix names with their service**, and enable **`tool_search`** with `defer_loading: true`.
 
 ---
@@ -116,7 +127,9 @@ total_input_tokens = (
 # tool_choice modes: "auto" | "none" | "any" | {"type": "tool", "name": "..."}
 # (with thinking enabled, ONLY "auto" or "none" is valid; add "disable_parallel_tool_use": True for <=1 call/turn)
 ```
-- **What constitutes a full response:** In non-streaming calls, verify `HTTP 200` and `stop_reason == "end_turn"`; in streaming calls, consume events until **`message_stop`** without a mid-stream `event: error` while reading `stop_reason` from **`message_delta`** (and buffering `input_json_delta` per block `index` until `content_block_stop`).
+- **What constitutes a full response:**
+  - **Non-streaming:** Verify `HTTP 200` and `stop_reason == "end_turn"`.
+  - **Streaming:** Consume events until **`message_stop`** with no mid-stream `event: error`. Read `stop_reason` from **`message_delta`**, and buffer `input_json_delta` per block `index` until `content_block_stop`.
 - **`429` error body check:** Retry `error.type == "rate_limit_error"` with jittered backoff, and **never** retry `"enforced_spend_limit_reached"`.
 
 ### B. `claude-agent-sdk` Stream, Subagent & Hook Return Shapes (`D1`, `D7`)

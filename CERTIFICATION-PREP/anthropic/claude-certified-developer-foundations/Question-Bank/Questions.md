@@ -254,7 +254,9 @@ All 32 items below are original scenario-based questions aligned with **`CCDV-F`
     - **B:** Claude Managed Agents (`managed-agents-2026-04-01`) is supported on the first-party (`1P`) Anthropic API and in Public Preview on Amazon Bedrock (via AgentCore Runtime/Gateway), but is unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped custom VPCs.
     - **C:** Claude Code headless mode (`claude -p`) hosted on Anthropic's cloud runner is outside your private Vertex AI VPC boundary.
     - **D:** A single Messages API call with `thinking={"type": "adaptive"}` performs reasoning, not local VPC tool execution loops.
-  - 💡 **When to Pick Which (Exam Hint):** Pick a self-hosted harness when Vertex AI, Microsoft Foundry, or air-gapped custom VPC isolation is required; pick Claude Managed Agents when zero-ops sandboxed execution on the `1P` Anthropic API (or Amazon Bedrock AgentCore Public Preview) is approved.
+  - 💡 **When to Pick Which (Exam Hint):**
+    - **Self-hosted harness:** Vertex AI, Microsoft Foundry, or air-gapped custom VPC isolation.
+    - **Claude Managed Agents:** Zero-ops sandboxed execution on `1P` Anthropic API (or Bedrock AgentCore Public Preview).
 
 - **Q03: C** — **Domain 1 · Agents and Workflows (Agent SDK Construction & Deterministic Hooks)**
   - ✅ **Why Correct:** A `PreToolUse` hook (`on_failure="block"`) inspects shell commands in Python and deterministically blocks `--force` / `-f` pushes before execution regardless of model reasoning.
@@ -312,7 +314,9 @@ All 32 items below are original scenario-based questions aligned with **`CCDV-F`
   - 💡 **When to Pick Which (Exam Hint):** Always pin exact model IDs and gate upgrades behind CI evals in regulated production systems; when a pinned model retires (such as `claude-sonnet-4-5-20250929` on `2026-11-30`), stage the replacement ID in CI first.
 
 - **Q10: B, D** — **Domain 2 · Applications and Integration (Integration Resilience & Error Semantics)**
-  - ✅ **Why Correct:** Failing fast and alerting on deterministic `400 BadRequestError` and `429 enforced_spend_limit_reached` errors stops futile retries (B), while retrying only transient `429` rate limits, `529` overloaded errors, and timeouts with exponential backoff and jitter resolves retry storms safely (D).
+  - ✅ **Why Correct:** Two complementary fixes stop the retry storm safely:
+    - **Fail fast & alert (B):** Stop retrying deterministic `400 BadRequestError` and `429 enforced_spend_limit_reached` errors.
+    - **Backoff with jitter (D):** Retry only transient `429` rate limits, `529` overloaded errors, and timeouts.
   - ❌ **Why Other Options Are Incorrect:**
     - **A:** Increasing `max_retries` to `10` makes retry storms worse because `400` invalid-request errors never succeed on retry.
     - **C:** Disabling request timeouts (`timeout=None`) causes worker threads to hang indefinitely during upstream network stalls.
@@ -359,7 +363,9 @@ All 32 items below are original scenario-based questions aligned with **`CCDV-F`
   - 💡 **When to Pick Which (Exam Hint):** Always pair LLM-as-judge rubrics (calibrated against human labels) with deterministic assertions for mandatory rules; never trust a high judge pass rate without human-agreement checks.
 
 - **Q16: A, D** — **Domain 4 · Eval, Testing, and Debugging (Reliability Metrics & Judge Calibration)**
-  - ✅ **Why Correct:** `pass^5 = 0.45` proves the agent succeeds across all 5 consecutive trials less than half the time, requiring workflow/schema stabilization (A), while calibrating the LLM judge against a human-labeled golden set and adding deterministic assertions closes grading blind spots (D).
+  - ✅ **Why Correct:** Two steps address both reliability and grading blind spots:
+    - **Stabilize the workflow (A):** `pass^5 = 0.45` means all 5 consecutive trials succeed less than half the time.
+    - **Calibrate grading (D):** Pair deterministic assertions with an LLM judge calibrated against a human-labeled golden set.
   - ❌ **Why Other Options Are Incorrect:**
     - **B:** `pass@5 = 0.95` only measures whether at least 1 of 5 attempts succeeded, which is unsafe for production payment routing.
     - **C:** Replacing deterministic schema checks with an uncalibrated judge removes cheap, reliable structural guarantees.
@@ -403,7 +409,9 @@ All 32 items below are original scenario-based questions aligned with **`CCDV-F`
     - **A:** Extending TTL to 1 hour on a breakpoint placed after the unique user query still yields 0% cache hits because every query differs.
     - **B:** Moving the single breakpoint before `tools` leaves the system prompt and tenant policy uncached, and caching the unique query yields 0% reuse.
     - **C:** Switching to `claude-opus-4-7` raises the minimum cache floor to `2,048` tokens without fixing the broken breakpoint placement.
-  - 💡 **When to Pick Which (Exam Hint):** Place cache breakpoints in `Tools -> System -> Messages` order by change cadence (static -> periodic -> uncached query) and verify the model's minimum token floor (`512` on `5.x`, `2,048` on `opus-4-7`, `4,096` on `haiku-4-5`).
+  - 💡 **When to Pick Which (Exam Hint):**
+    - **Order by change cadence:** Place cache breakpoints in `Tools -> System -> Messages` order (static → periodic → uncached query).
+    - **Verify the token floor:** `512` on `5.x`, `2,048` on `opus-4-7`, and `4,096` on `haiku-4-5`.
 
 - **Q22: A** — **Domain 6 · Prompt and Context Engineering (Context Management Compatibility)**
   - ✅ **Why Correct:** Threshold-based compaction (`compact-2026-01-12`) cannot be combined in the same request with context editing (`clear_tool_uses_20250919` / `context-management-2025-06-27`).

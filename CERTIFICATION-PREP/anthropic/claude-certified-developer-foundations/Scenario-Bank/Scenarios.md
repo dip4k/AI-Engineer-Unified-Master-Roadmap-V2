@@ -28,7 +28,11 @@ Use each case study below to practice spotting the **binding constraint**, recal
 - 🔑 **Key Facts & Invariants Tested:**
   - A **workflow** (application code owns the control flow) beats an **autonomous agent** whenever the step sequence is known at design time.
   - Autonomous loops add token variance, higher tail latency, and non-deterministic tool ordering that complicate financial audits.
-- ✅ **Recommended Decision & Why:** Use a **deterministic workflow**: one Messages API call using `output_config={"format": ...}` (or `.parse(output_format=InvoiceModel)`) to extract the five fields into a strict Pydantic schema, followed by deterministic Python checksum validation and a parameterized PostgreSQL insert. Because the steps never vary, keeping control flow in Python guarantees predictable latency, low cost, and exact auditability.
+- ✅ **Recommended Decision & Why:** Use a **deterministic workflow**:
+  1. Call Messages API once with `output_config={"format": ...}` (or `.parse(output_format=InvoiceModel)`) to extract all five fields.
+  2. Run deterministic Python checksum validation (`subtotal + tax_amount == total_amount`).
+  3. Execute a parameterized PostgreSQL insert.
+  *Why:* Fixed steps in Python guarantee predictable latency, low cost, and exact auditability.
 - 🎯 **Exam Options & Distractor Breakdown:**
   - ❌ *Option A (Tempting Distractor — "Over-Agentification"):* Build an autonomous `ClaudeSDKClient` agent with `max_turns=10` and tools for `extract_pdf`, `check_math`, and `insert_postgres`. -> **Why it fails:** You pay for multiple LLM round-trips and risk the model skipping or reordering `check_math` when Python can run both validation and insertion deterministically in `< 5 ms`.
   - ❌ *Option B (Tempting Distractor — "Prompt-Only Math"):* Ask Claude in the `system` prompt to double-check its own arithmetic before returning JSON, then insert directly into PostgreSQL. -> **Why it fails:** LLMs are probabilistic; self-checked arithmetic is not an auditable financial control.
@@ -63,7 +67,9 @@ Use each case study below to practice spotting the **binding constraint**, recal
   - System prompts are **probabilistic guidance**, not deterministic enforcement.
   - In `claude-agent-sdk`, `ClaudeSDKClient` supports lifecycle **hooks** (`PreToolUse`, `PostToolUse`, `Stop`) configured via `HookMatcher(matcher=..., hooks=[...], on_failure="block")`.
   - In Claude Code, hooks run deterministically and block tool execution by exiting with **exit code `2`** and writing the reason to `stderr`.
-- ✅ **Recommended Decision & Why:** Register a deterministic **`PreToolUse` hook** on the `bash` tool with `on_failure="block"`. Whenever the command contains `git push`, the Python hook checks a verified state flag confirming `unittest` passed on the current git SHA; if not, it returns `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Run unittest before pushing."}}` before the shell ever executes.
+- ✅ **Recommended Decision & Why:** Register a deterministic **`PreToolUse` hook** on `bash` with `on_failure="block"`:
+  1. When the command contains `git push`, check a verified flag confirming `unittest` passed on the current git SHA.
+  2. If missing, return `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Run unittest before pushing."}}` before the shell runs.
 - 🎯 **Exam Options & Distractor Breakdown:**
   - ❌ *Option A (Tempting Distractor):* Move the test rule to the end of every `user` message and raise `output_config={"effort": "max"}`. -> **Why it fails:** Higher effort does not turn a prompt suggestion into a deterministic gate, and it adds unnecessary latency/cost.
   - ❌ *Option B (Tempting Distractor):* Switch from `ClaudeSDKClient` to stateless `query()` so each turn starts fresh. -> **Why it fails:** `query()` is for single-turn stateless calls and drops multi-turn tool/hook orchestration.
@@ -142,7 +148,10 @@ Use each case study below to practice spotting the **binding constraint**, recal
 - 🔑 **Key Facts & Invariants Tested:**
   - **Application Boundary:** `claude.ai`, Claude Desktop, and Claude Code inject their own system scaffolding, memory, and workspace files (`CLAUDE.md`, `.claude/rules/`). Raw Messages API calls receive **only** what your code explicitly sends.
   - **Microsoft Foundry Parity:** Foundry returns **HTTP `400`** on **Files API**, **Agent Skills**, **dynamic filtering**, and **programmatic tool calling (`PTC`)**.
-- ✅ **Recommended Decision & Why:** Explicitly load the formatting rules into the microservice's `system` prompt at startup, remove `Files API` and `Agent Skills` calls when targeting Microsoft Foundry, and pass supported inline document payloads (`<= 32 MB` for cross-cloud parity) with standard tool definitions.
+- ✅ **Recommended Decision & Why:** Build a clean, portable integration boundary:
+  - Load formatting rules explicitly into the microservice's `system` prompt at startup.
+  - Strip `Files API` and `Agent Skills` calls when targeting Microsoft Foundry.
+  - Pass supported inline document payloads (`<= 32 MB` for cross-cloud parity) with standard tool definitions.
 - 🎯 **Exam Options & Distractor Breakdown:**
   - ❌ *Option A (Tempting Distractor):* Commit `CLAUDE.md` to the microservice Docker image so `anthropic>=2.14.0` loads it automatically. -> **Why it fails:** The Python Messages API SDK does not auto-read `CLAUDE.md` or `.claude/rules/`—that is a Claude Code harness feature.
   - ❌ *Option B (Tempting Distractor):* Retry the Microsoft Foundry `400` errors 5 times with exponential backoff. -> **Why it fails:** `400` is a deterministic unsupported-feature error; retries never succeed.
@@ -160,7 +169,10 @@ Use each case study below to practice spotting the **binding constraint**, recal
   - Pin **exact dated model IDs** in regulated pipelines, version prompts in Git, and gate upgrades behind **CI regression evaluations**.
   - `claude-sonnet-4-5-20250929` retired **`2026-11-30`**; `claude-opus-4-5-20251101` retires **`2027-01-22`**.
   - Claude `4.7+` and `5.x` **reject `budget_tokens` with HTTP `400`** (use `thinking={"type": "adaptive"}` + `output_config={"effort": ...}`).
-- ✅ **Recommended Decision & Why:** Pin an active model snapshot (`claude-sonnet-5-5`) in Git-tracked config, replace `budget_tokens` with `thinking={"type": "adaptive"}` + `output_config={"effort": "medium"}`, enforce strict JSON via `output_config={"format": ...}`, and pass your CI golden regression suite before promoting to production.
+- ✅ **Recommended Decision & Why:**
+  - Pin an active model snapshot (`claude-sonnet-5-5`) in Git-tracked config.
+  - Replace `budget_tokens` with `thinking={"type": "adaptive"}` and `output_config={"effort": "medium"}`.
+  - Enforce strict JSON via `output_config={"format": ...}` and pass your CI golden regression suite before promoting.
 - 🎯 **Exam Options & Distractor Breakdown:**
   - ❌ *Option A (Tempting Distractor):* Keep `claude-sonnet-4-5-20250929` and increase `max_retries=5` in production. -> **Why it fails:** Retired models return errors regardless of retry count.
   - ❌ *Option B (Tempting Distractor):* Swap the model string to `claude-sonnet-5-5` directly in production without touching `budget_tokens` or running evals. -> **Why it fails:** `budget_tokens` immediately triggers HTTP `400` on `5.x` models.
@@ -214,7 +226,11 @@ Use each case study below to practice spotting the **binding constraint**, recal
   - **Rules File (`.claude/rules/*.md`):** Auto-loaded by `paths:` glob frontmatter (`paths: ["db/models/**/*.py"]`).
   - **Hook (`.claude/settings.json`):** Deterministic enforcement (shell/HTTP/MCP/prompt evaluator; exit code `2` blocks).
   - **Plugin (`.claude-plugin/plugin.json`):** Versioned bundle packaging Skills, commands, hooks, subagents, and `.mcp.json` for one-command team distribution.
-- ✅ **Recommended Decision & Why:** Put the SQLAlchemy rules in `.claude/rules/sqlalchemy.md` with `paths: ["db/models/**/*.py"]` (so they don't bloat unrelated frontend sessions), put the 6-step checklist in `SKILL.md`, define the two slash commands, enforce the `DROP TABLE` check in a `PreToolUse` hook (exit code `2`), and distribute the entire bundle as a versioned **Claude Code Plugin**.
+- ✅ **Recommended Decision & Why:** Combine each extension for its exact job and ship them as one versioned **Claude Code Plugin**:
+  - **Path-scoped rules (`.claude/rules/sqlalchemy.md`):** Set `paths: ["db/models/**/*.py"]` so unrelated frontend sessions stay lean.
+  - **Procedural checklist (`SKILL.md`):** Holds the 6-step migration guide.
+  - **Shortcuts:** Define `/plan-migration` and `/verify-rollback` slash commands.
+  - **Hard guardrail (`PreToolUse` hook):** Block `DROP TABLE` with exit code `2` unless a ticket ID is present.
 - 🎯 **Exam Options & Distractor Breakdown:**
   - ❌ *Option A (Tempting Distractor):* Paste the entire checklist, SQLAlchemy guide, and `DROP TABLE` warning into root `./CLAUDE.md` and email it to all 10 teams. -> **Why it fails:** Root `CLAUDE.md` bloats every session regardless of file path, provides no deterministic `PreToolUse` enforcement, and drifts across repos.
   - ❌ *Option B (Tempting Distractor):* Build a remote `MCPServer` just to serve the 6-step checklist text. -> **Why it fails:** A pure procedural playbook with no external I/O belongs in a `SKILL.md` Skill, not an MCP server.
@@ -429,7 +445,12 @@ Use each case study below to practice spotting the **binding constraint**, recal
   - **Opaque `file_id` boundary:** `file_id` is a workspace-scoped server reference (`files-api-2025-04-14`), never a local path or URL, and cannot be passed to `open()`.
   - **Block-type & format matching:** Images (`image/png`, `image/jpeg`, `image/webp`) must use `"type": "image"` (resized `<= 1568px`, strictly `<= 8000px` per edge), PDFs and plain text use `"type": "document"`, and unsupported Office binaries (`.docx`/`.xlsx`) must be converted to `text/plain`, `application/json`, or `application/pdf` before upload.
   - **Cloud parity:** **Microsoft Foundry** returns `HTTP 400` on the Files API; Bedrock and Vertex AI do not support `files-api-2025-04-14` and enforce `~32 MB` inline caps (`100` visual pages on Vertex).
-- ✅ **Recommended Decision & Why:** Add a pre-upload normalization router: convert `.docx` to `text/plain` or `application/pdf` locally, downscale `.png`/`.jpeg` scans to `<= 1568px` and send them in `"type": "image"` blocks, send `.pdf`/`.txt` in `"type": "document"` blocks, never pass `file_id` to `open()`, and delete expired `file_id` handles via `client.beta.files.delete()`. For the Microsoft Foundry deployment, bypass the Files API entirely and send inline/chunked payloads.
+- ✅ **Recommended Decision & Why:** Add a pre-upload normalization router:
+  - **Convert `.docx`** to `text/plain` or `application/pdf` locally.
+  - **Resize `.png`/`.jpeg` scans** to `<= 1568px` and send them in `"type": "image"` blocks.
+  - **Route `.pdf`/`.txt`** into `"type": "document"` blocks.
+  - **Respect `file_id` boundaries:** Never pass `file_id` to `open()`, and clean up expired handles via `client.beta.files.delete()`.
+  - **Mirror on Microsoft Foundry:** Bypass the Files API and send inline or chunked payloads.
 - 🎯 **Exam Options & Distractor Breakdown:**
   - ❌ *Option A (Tempting Distractor):* Keep wrapping `.png` and `.docx` `file_id` handles in `"type": "document"` and add `betas=["files-api-2025-04-14"]` to Microsoft Foundry requests. -> **Why it fails:** Image MIME types inside `"type": "document"` and raw `.docx` binaries fail validation, and Microsoft Foundry returns `400` on the Files API.
   - ❌ *Option B (Tempting Distractor):* Mount `/var/anthropic/files/{file_id}` in the container so `open(file_id)` can read the uploaded bytes locally. -> **Why it fails:** `file_id` is an opaque server-side handle, not a local filesystem path.
@@ -447,7 +468,9 @@ Use each case study below to practice spotting the **binding constraint**, recal
   - **5 Claude Code surfaces:** `CLI`, `desktop`, `IDE` (VS Code / JetBrains), `web`, and `mobile`.
   - **Cloud vs. Local boundary:** Web and mobile run in cloud-hosted sandboxes connected to the Git repo—they read committed `CLAUDE.md` and `.claude/settings.json` and can call remote HTTP `MCP` servers, but cannot access gitignored `.claude/settings.local.json` or unexposed `localhost` `stdio` MCP servers.
   - **Session continuity:** Pull/resume the cloud session locally in `CLI` (`claude --resume` / `--fork-session`) when local filesystem, worktree, or `stdio` MCP access is needed.
-- ✅ **Recommended Decision & Why:** Keep shared team rules and remote HTTP `MCP` servers in committed `CLAUDE.md`, `.claude/settings.json`, and `.mcp.json` so web/mobile sessions work consistently, and resume the session on local `CLI` (or `IDE`/`desktop`) whenever local `stdio` MCP tools or `.claude/settings.local.json` overrides are required.
+- ✅ **Recommended Decision & Why:** Match each config to its surface boundary:
+  - **Web & mobile cloud sessions:** Keep shared team rules and remote HTTP `MCP` servers in committed `CLAUDE.md`, `.claude/settings.json`, and `.mcp.json`.
+  - **Local workstation sessions:** Resume in local `CLI`, `IDE`, or `desktop` whenever you need `stdio` MCP tools or `.claude/settings.local.json` overrides.
 - 🎯 **Exam Options & Distractor Breakdown:**
   - ❌ *Option A (Tempting Distractor):* Commit `.claude/settings.local.json` and `localhost:5432` credentials into Git so Claude Code Web can read them. -> **Why it fails:** Violates Git hygiene (`.claude/settings.local.json` is personal/gitignored) and `localhost:5432` inside a cloud sandbox still cannot reach the developer's laptop.
   - ❌ *Option B (Tempting Distractor):* Tell the team that Claude Code Mobile has direct SSH access to the developer's local `~/.claude.json` `stdio` servers. -> **Why it fails:** Mobile is a cloud-session companion surface with no direct access to local workstation `stdio` processes.

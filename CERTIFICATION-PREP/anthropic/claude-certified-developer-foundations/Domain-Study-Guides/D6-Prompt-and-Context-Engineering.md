@@ -6,7 +6,7 @@
 
 ## 1. Exam Scope & Objective Coverage Map
 
-Domain 6 is the second-largest domain on the Claude Certified Developer – Foundations (`CCDV-F` `v1.1`) exam at **15%** (~9 scored items). It tests whether you can keep long-running agent contexts healthy, iterate on prompts using evaluation evidence rather than guesswork, guarantee valid structured outputs without deprecated prefill hacks, and ground answers in supplied documents with verifiable citations.
+Domain 6 is the second-largest domain on the Claude Certified Developer – Foundations (`CCDV-F` `v1.1`) exam at **15%** (~9 scored items). It tests whether you can keep long-running agent contexts healthy and iterate on prompts using evaluation evidence. You must also guarantee valid structured outputs without deprecated prefill hacks, and ground answers in supplied documents with verifiable citations.
 
 | Official Named Skill (`v1.1`) | Guide Sections | Scenario Practice | Artifact Diagnostics | Question Bank |
 |---|---|---|---|---|
@@ -21,13 +21,17 @@ With the exam scope and four named skills mapped out, let's check which architec
 
 ## 2. Prerequisites & Exam Focus
 
-Before studying Domain 6, make sure you are comfortable with separating `system` from `messages` in the Messages API, Pydantic `BaseModel` / JSON Schema validation, and full-context vs. Retrieval-Augmented Generation (`RAG`) trade-offs. On `CCDV-F`, this domain tests **exact SDK contracts**: the `output_config.format` + Citations `HTTP 400` conflict (requiring a 2-step Cite-then-Extract pipeline), `compact-2026-01-12` vs. `compact-2026-09-04` compatibility with `clear_tool_uses_20250919`, `html.escape` XML sanitization, defensive JSON fallback parsing, and `1`-indexed PDF vs. `0`-indexed text citation coordinates.
+Before studying Domain 6, be comfortable separating `system` from `messages`, Pydantic `BaseModel` / JSON Schema validation, and full-context vs. Retrieval-Augmented Generation (`RAG`). On `CCDV-F`, expect **exact SDK contracts**:
+- **🚫 Citations + schema conflict:** `output_config.format` + Citations returns `HTTP 400` (use a 2-step **Cite-then-Extract** pipeline).
+- **🗜️ Compaction versions:** `compact-2026-01-12` vs. `compact-2026-09-04` compatibility with `clear_tool_uses_20250919`.
+- **🛡️ Safe parsing & XML:** `html.escape` sanitization and defensive JSON fallback parsing.
+- **📍 Citation coordinates:** `1`-indexed PDF pages vs. `0`-indexed plain-text offsets.
 
 ---
 
 ## 3. Core Mental Model: Context as Working Memory, Structural Boundaries & Output Contracts
 
-Even with a `1M`-token context window, stuffing stale tool outputs and ungrounded instructions into every turn causes **context rot**—slower responses, higher token spend, and forgotten rules. Think of the context window as **working memory, not a database**: every token competing for attention must earn its place, untrusted data must sit inside clear structural boundaries, and downstream code must validate outputs through strict contracts rather than trusting raw text.
+Even with a `1M`-token context window, stuffing stale tool outputs and ungrounded instructions into every turn causes **context rot**—slower responses, higher token spend, and forgotten rules. Think of the context window as **working memory, not a database**. Every token competing for attention must earn its place. Untrusted data must sit inside clear structural boundaries. Downstream code must validate outputs through strict contracts rather than trusting raw text.
 
 ```mermaid
 ---
@@ -122,22 +126,22 @@ Keeping your context window lean is only half the battle; once the right tokens 
 ### 4.2 Prompt Revision: Evidence-Driven Iteration and Instruction Hierarchy
 
 #### Why Eval-Driven Prompt Revision Beats Ad-Hoc Prompt Patching
-When a regression evaluation fails, tacking an all-caps `"CRITICAL: DO NOT HALLUCINATE"` line onto the bottom of a prompt rarely fixes the failure—it does not tell Claude *what* went wrong or *how* to resolve the ambiguous edge case. Prompt revision is a disciplined, evidence-driven loop tied to your golden evaluation set.
+When a regression evaluation fails, adding an all-caps `"CRITICAL: DO NOT HALLUCINATE"` line rarely fixes the failure. That warning does not tell Claude *what* went wrong or *how* to resolve the ambiguous edge case. Prompt revision is a disciplined, evidence-driven loop tied to your golden evaluation set.
 
 #### Five-Step Revision Mechanism
-1. **Diagnose Instruction Clarity (and Calm Over-Emphatic Legacy Prompts):** Replace vague adjectives ("be concise and accurate") with concrete decision criteria and explicit edge-case rules. Conversely, if a model upgrade causes an assistant to over-trigger tools on greetings or thanks because a legacy prompt says `"CRITICAL: You MUST ALWAYS search before answering"`, **replace the absolute wording with calm, conditional guidance** explaining when searching helps and when it is unnecessary—newer models follow system prompts much more literally.
+1. **Diagnose Instruction Clarity (and Calm Over-Emphatic Legacy Prompts):** Replace vague adjectives ("be concise and accurate") with concrete decision criteria and explicit edge-case rules. Conversely, a model upgrade can cause over-triggering on greetings when a legacy prompt says `"CRITICAL: You MUST ALWAYS search before answering"`. Newer models follow system prompts much more literally. **Replace the absolute wording with calm, conditional guidance** that explains when searching helps and when it is unnecessary.
 2. **Fix `system`-vs-`user` Placement:** Put durable role boundaries, formatting rules, and safety constraints in `system`; place per-request inputs and retrieved documents in `user` wrapped in clear `XML` tags (`<instructions>`, `<ticket>`, `<document id="...">`).
 3. **Calibrate Examples (Zero-Shot vs. Single-Shot vs. Multi-Shot / Few-Shot):**
    - **Zero-shot** relies purely on clear instructions and schema rules; use it for straightforward tasks where explicit criteria suffice and you want minimal token overhead.
    - **One-shot (single-shot)** supplies a single canonical example to anchor an exact output shape or tone without biasing toward multiple specific cases.
-   - **Few-shot (multi-shot, 1–3 targeted examples)** clarifies subtle classification boundaries or edge-case formatting, but watch for **few-shot overfitting**: adding too many or overly narrow examples can cause Claude to mimic surface patterns from the examples (such as defaulting to the majority example label) instead of applying your general rules to novel inputs.
-4. **Tighten Output Constraints & Sanitize Inputs:** Escape or isolate untrusted user strings so they cannot mimic XML delimiters (for example, escaping `</ticket>` inside user text), and specify exact allowed enum values or abstention strings (`"not_found"`).
+   - **Few-shot (multi-shot, 1–3 targeted examples)** clarifies subtle classification boundaries or edge-case formatting. Watch out for **few-shot overfitting**, however. Too many or overly narrow examples can cause Claude to mimic surface patterns, such as defaulting to the majority label, instead of applying your general rules.
+4. **Tighten Output Constraints & Sanitize Inputs:** Escape or isolate untrusted user strings so they cannot mimic XML delimiters, such as escaping `</ticket>` inside user text. Also specify exact allowed enum values or abstention strings like `"not_found"`.
 5. **Regression-Lock the Fix:** Add the failing input to your golden eval suite *before* shipping so future prompt edits cannot reintroduce the bug.
 
 #### Instruction Hierarchy, Prompt Decomposition, and Versioning
-- **Instruction Hierarchy (`System > Developer/Rules > User > Untrusted Retrieved Data`):** When instructions conflict across layers, higher-priority layers always win: `system` defines non-negotiable persona, safety, and output contracts; developer/rule blocks specify workflow logic and targeted examples; `user` supplies the immediate request; and untrusted retrieved documents or tool outputs sit inside escaped XML tags (`<document>`, `<ticket>`). **Never place untrusted retrieved data or raw user text in `system`**, because doing so elevates untrusted text to the highest trust tier and lets a prompt injection inside a support ticket or web page override your core safety and schema rules.
+- **Instruction Hierarchy (`System > Developer/Rules > User > Untrusted Retrieved Data`):** Higher-priority layers always win when instructions conflict across layers. The `system` layer defines non-negotiable persona, safety, and output contracts, while developer/rule blocks specify workflow logic and targeted examples. The `user` layer supplies the immediate request. Untrusted retrieved documents or tool outputs belong inside escaped XML tags such as `<document>` and `<ticket>`. **Never place untrusted retrieved data or raw user text in `system`.** Doing so elevates untrusted text to the highest trust tier. A prompt injection inside a support ticket or web page could then override your core safety and schema rules.
 - **Prompt Decomposition:** When a single monolithic prompt mixes multiple cognitive stages—such as `triage -> extraction -> formatting`—or hits API feature incompatibilities (like Citations + `output_config.format`), decompose it into focused, single-purpose prompts. Each stage receives a narrower, unambiguous objective, which improves accuracy and makes individual stages easier to evaluate and debug.
-- **Prompt Templates & Versioning:** Treat prompts as versioned code artifacts. Keep a **static `system` prefix** so prompt caching hits reliably on repeated calls, inject untrusted per-request variables only into **escaped `user` slots** (`html.escape`), tag each template with an explicit version identifier, and require a **golden-eval-gated rollout** before promoting any template change to production.
+- **Prompt Templates & Versioning:** Treat prompts as versioned code artifacts. Keep a **static `system` prefix** so prompt caching hits reliably on repeated calls. Inject untrusted per-request variables only into **escaped `user` slots** using `html.escape`. Tag each template with an explicit version identifier. Finally, require a **golden-eval-gated rollout** before promoting any template change to production.
 
 For official guidance on XML structuring and prompting patterns, see [Claude Prompting Best Practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices).
 
@@ -169,12 +173,12 @@ Even well-structured prompts can break downstream code if a model wraps JSON in 
 Downstream code (databases, billing APIs, user interfaces) breaks when a model wraps JSON in markdown fences or invents extra keys. Structured output guarantees schema compliance at generation time, while defensive parsing protects your application whenever free-text fallbacks or legacy wrappers are involved.
 
 #### Verified Anthropic Behavior and Constraints
-- **Constrained Decoding via `output_config={"format": ...}` or `.parse(output_format=...)`:** On `anthropic>=2.14.0`, pass `output_config={"format": ...}` to `messages.create()` (Generally Available) or `output_format=PydanticModel` to `messages.parse()` / `messages.stream()`. Under the hood, Anthropic compiles your JSON Schema into a finite-state grammar (cached for 24 hours per unique schema) and applies **constrained decoding** at token-generation time—masking out any token that would violate the schema so the output is guaranteed to parse cleanly.
-- **`additionalProperties: false` Requirement:** Every `object` node in an `output_config.format` JSON Schema (including nested objects) **must** explicitly set `"additionalProperties": false`; omitting it causes the API to reject the request with **HTTP `400`** (`messages.parse()` with a Pydantic `BaseModel` sets this automatically, but raw schema dicts must include it).
-- **`output_config.format` vs. `strict: true` on Tools:** Use `output_config.format` when you want constrained decoding on **assistant text responses** (returning a final structured payload to your app), and use `strict: true` on a tool definition when you want constrained decoding on **tool-call `input_schema` arguments**.
+- **Constrained Decoding via `output_config={"format": ...}` or `.parse(output_format=...)`:** On `anthropic>=2.14.0`, pass `output_config={"format": ...}` to `messages.create()` (Generally Available) or `output_format=PydanticModel` to `messages.parse()` / `messages.stream()`. Under the hood, Anthropic compiles your JSON Schema into a finite-state grammar, which is cached for 24 hours per unique schema. It then applies **constrained decoding** at token-generation time. Any token that would violate the schema is masked out, so the output is guaranteed to parse cleanly.
+- **`additionalProperties: false` Requirement:** Every `object` node in an `output_config.format` JSON Schema, including nested objects, **must** explicitly set `"additionalProperties": false`. Omitting it causes the API to reject the request with **HTTP `400`**. Using `messages.parse()` with a Pydantic `BaseModel` sets this automatically, while raw schema dicts must include it.
+- **`output_config.format` vs. `strict: true` on Tools:** Use `output_config.format` for constrained decoding on **assistant text responses** that return a final structured payload. Use `strict: true` on a tool definition for constrained decoding on **tool-call `input_schema` arguments**.
 - **Never Use Assistant Prefill on `4.6+` / `5.x`:** Pre-filling an assistant turn (`{"role": "assistant", "content": "{"}`) returns **Hypertext Transfer Protocol (`HTTP`) `400`** on Claude `4.6+` and `5.x`.
-- **Schema Validation vs. Business-Rule Validation (`stop_reason` & Range Checks):** Structured outputs guarantee schema-valid JSON **only** when `stop_reason` completes normally (`end_turn` or `tool_use`), so always check `stop_reason` for `max_tokens` or `refusal` before calling `json.loads()`. Furthermore, constrained decoding guarantees structure and types, **not** semantic business rules—range keywords such as `minimum: 1` or `format: date` are not enforced as business logic (for example, preventing `quantity: -3` or a past `delivery_date` like `2019`). Always validate numeric ranges and dates in application code after parsing.
-- **Defensive Parsing for Legacy Free-Text JSON:** When a legacy integration cannot yet adopt `output_config.format`, extract the JSON object from any surrounding Markdown fences or preamble, validate it against your schema in code, and run a single bounded retry with the validation error before falling back.
+- **Schema Validation vs. Business-Rule Validation (`stop_reason` & Range Checks):** Structured outputs guarantee schema-valid JSON **only** when `stop_reason` completes normally (`end_turn` or `tool_use`), so always check `stop_reason` for `max_tokens` or `refusal` before calling `json.loads()`. Furthermore, constrained decoding guarantees structure and types, **not** semantic business rules. Range keywords such as `minimum: 1` or `format: date` are not enforced as business logic. They will not prevent `quantity: -3` or a past `delivery_date` like `2019`. Always validate numeric ranges and dates in application code after parsing.
+- **Defensive Parsing for Legacy Free-Text JSON:** Use this pattern when a legacy integration cannot yet adopt `output_config.format`. First extract the JSON object from any surrounding Markdown fences or preamble, then validate it against your schema in code. Run a single bounded retry with the validation error before falling back.
 - **Citations API Incompatibility:** `output_config.format` is **incompatible with the Citations API** in the same request. When you need both verified citations and strict JSON, run a **two-step pipeline**: generate the cited answer first, then extract the structured JSON (or validate cited passages in code) second.
 - **Anti-Hallucination Schema Design:** Allow `[]` for empty lists, `["string", "null"]` (`str | None`) for missing fields, and `"unclear"` for ambiguous or sarcastic sentiment. Forcing required non-null strings on missing document fields pressures Claude into fabricating values.
 - **Conflicting Sources:** When two supplied sources disagree (for example, `$1.2B` in a 2024 filing vs. `$1.4B` in a 2025 filing), **never average them** (`$1.3B`) and never let Claude silently pick a winner from memory—present both claims side-by-side with dates and citations (and render multi-year shifts as a timeline).
@@ -204,7 +208,7 @@ response = client.messages.create(
 
 Enforcing output structure guarantees valid syntax, but enterprise applications also need every factual claim traced to an authorized source with explicit abstention when evidence is missing.
 
-> **Exam Perspective:** If a scenario requires **both** verifiable source citations and strict JSON output, reject any single-call option that combines `citations={"enabled": True}` with `output_config={"format": ...}` (`HTTP 400`)—choose the **two-step pipeline** (cite first, then extract structured JSON).
+> **Exam Perspective:** Suppose a scenario requires **both** verifiable source citations and strict JSON output. Reject any single-call option combining `citations={"enabled": True}` with `output_config={"format": ...}`, because it returns `HTTP 400`. Choose the **two-step pipeline** instead: cite first, then extract structured JSON.
 
 ---
 
@@ -214,7 +218,9 @@ Enforcing output structure guarantees valid syntax, but enterprise applications 
 Enterprise knowledge tasks require every claim to trace back to an authorized source—and require Claude to abstain rather than guess when the source is silent.
 
 #### Grounding Rules, Citations API, and Application Abstention
-Instruct Claude to answer **strictly from supplied `<document>` blocks**, cite exact document IDs or page numbers (note: Anthropic's Citations API uses **1-indexed pages** for PDFs and **0-indexed character offsets** for plain text), and return an explicit **`"not_found"`** abstention when evidence is missing. In production, prompting for `"not_found"` is only half the contract: your **application code must inspect that status and escalate or suppress the answer** (for example, routing to a human agent or secondary search) rather than surfacing a raw `"not_found"` string to the user.
+- **📄 Strict grounding:** Instruct Claude to answer **strictly from supplied `<document>` blocks** and cite exact document IDs or page numbers.
+- **🔢 Coordinate indexing:** Anthropic's Citations API uses **1-indexed pages** for PDFs and **0-indexed character offsets** for plain text.
+- **✋ Explicit abstention (`"not_found"`):** Prompting for `"not_found"` is only half the contract. Your **application code must inspect that status** and escalate or suppress the answer (for example, route to a human or secondary search instead of displaying raw `"not_found"`).
 
 When you use the native Citations API, pass each source as a `"type": "document"` content block with `"citations": {"enabled": True}`. Plain-text sources emit `char_location` citations (`start_char_index` / `end_char_index`, 0-indexed), PDF sources emit `page_location` citations (`start_page_number` / `end_page_number`, 1-indexed), and custom content-block sources emit `content_block_location` citations (`start_block_index` / `end_block_index`, 0-indexed):
 
@@ -303,14 +309,17 @@ structured_extraction_response = client.messages.create(
 **Why valid is better:** Separating citation generation from `output_config.format` avoids the `HTTP 400` incompatibility error while preserving verifiable source offsets, and using `["string", "null"]` lets Claude emit `null` instead of fabricating missing optional fields.
 
 #### Full-Corpus Caching vs. Hybrid RAG Architecture
-Use **`80_000` tokens** as the default engineering threshold within the **`<= 80K–100K` tokens** full-context guidance: above `80K–100K` tokens, Time to First Token (`TTFT`) and prefill latency degrade noticeably even on `1M`-token models, and attention dilution increases retrieval misses. In a **Hybrid RAG** pipeline, top-`k` reranked chunks from lexical and vector retrieval are formatted as individual `<document id="...">` tags (or `"type": "document"` blocks) in the `user` turn so Claude can ground claims and cite specific chunk IDs. See the [Citations API documentation](https://platform.claude.com/docs/en/build-with-claude/citations) for offset and document-block details.
+> **📏 Default Threshold — `80_000` Tokens**
+> Keep full-context prompts at or below **`80K–100K` tokens** (`80_000` default). Above that range, Time to First Token (`TTFT`) and prefill latency degrade noticeably even on `1M`-token models, and attention dilution increases retrieval misses.
+
+In a **Hybrid RAG** pipeline, top-`k` reranked chunks come from lexical and vector retrieval. Format them as individual `<document id="...">` tags (or `"type": "document"` blocks) in the `user` turn so Claude can ground claims and cite specific chunk IDs. See the [Citations API documentation](https://platform.claude.com/docs/en/build-with-claude/citations) for offset and document-block details.
 
 | Grounding Architecture | Best When | Avoid When |
 |---|---|---|
 | **Full-Corpus Cached Context** | Corpus is small/medium (`<= 80K–100K` tokens, `80_000` default), stable, fits budget, and needs holistic cross-document reasoning | Corpus exceeds `80K–100K` tokens (degrading TTFT) or updates every few minutes |
 | **Hybrid RAG (Best Matching 25 (`BM25`) + Vector + Rerank)** | Corpus is large (`> 80K–100K` up to `100M` tokens), changes frequently, or per-query cost/latency must stay low | A small static 30-page handbook fits comfortably in a cached `system` prefix |
 
-> **Exam Perspective:** Never recommend fine-tuning to inject factual or frequently changing knowledge—use **cached full-context** (`<= 80K` stable tokens) or **Hybrid `RAG` with pre-retrieval `ACL` filtering** (`> 100K` tokens or dynamic corpora), and always allow `"not found"` abstention.
+> **Exam Perspective:** Never recommend fine-tuning to inject factual or frequently changing knowledge. Use **cached full-context** for `<= 80K` stable tokens, or **Hybrid `RAG` with pre-retrieval `ACL` filtering** for `> 100K` tokens or dynamic corpora. Always allow `"not found"` abstention.
 
 Now that we have covered the mechanics and API constraints across all four skills, let's put them into practice with progressive Python 3.12+ and TypeScript implementations.
 
@@ -428,7 +437,7 @@ When running the two-step **Citations-then-JSON** pipeline (because `output_conf
 }
 ```
 
-**What to check when parsing:** Verify `stop_reason == "end_turn"`, check `citations` coordinate types (`page_location` uses **1-indexed** `start_page_number`/`end_page_number` for PDFs, whereas `char_location` uses **0-indexed** `start_char_index`/`end_char_index` for plain text), and pass the grounded text into Step 2's `.parse(output_format=ClaimDecision)` or `parse_defensively()`.
+**What to check when parsing:** First verify `stop_reason == "end_turn"` and inspect the `citations` coordinate types. Remember that `page_location` uses **1-indexed** `start_page_number` and `end_page_number` for PDFs, while `char_location` uses **0-indexed** `start_char_index` and `end_char_index` for plain text. Finally, pass the grounded text into Step 2's `.parse(output_format=ClaimDecision)` or `parse_defensively()`.
 
 ### 5.3 TypeScript Parity (`@anthropic-ai/sdk`): `output_config.format` & Defensive Parsing
 

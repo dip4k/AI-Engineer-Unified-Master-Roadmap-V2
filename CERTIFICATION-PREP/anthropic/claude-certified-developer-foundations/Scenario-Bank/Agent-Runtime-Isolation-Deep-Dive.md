@@ -6,7 +6,11 @@
 
 ## 1. The Big Picture (In Plain English)
 
-Teams building AI agents usually fail in one of two opposite ways: either they force an expensive, unpredictable autonomous loop onto a fixed 4-step pipeline, or they dump 100,000 tokens of raw log files into a single agent's memory until it forgets the user's original goal and repeats the same failing tool call forever. On `CCDV-F v1.1`, you are tested on matching **autonomy**, **cloud hosting boundaries**, and **context isolation** to the binding constraint of the use case.
+Teams building AI agents usually fail in one of two opposite ways:
+- **🤖 Over-agentifying:** Forcing an expensive, unpredictable autonomous loop onto a fixed 4-step pipeline.
+- **🧹 Context pollution:** Dumping 100,000 tokens of raw logs into one agent's memory until it forgets the goal and loops forever.
+
+On `CCDV-F v1.1`, match **autonomy**, **cloud hosting boundaries**, and **context isolation** to the binding constraint of the use case.
 
 **Everyday Analogy — A General Contractor vs. Crawling Under Every Sink Yourself:**
 A general contractor (`orchestrator`) does not personally crawl under every sink with a flashlight to inspect every pipe. Instead, the contractor sends a specialist plumber (`read-only worker subagent`) into the crawlspace and asks for a 3-line summary (`"pipe leak at joint B"`). Keeping raw crawlspace clutter out of the main office prevents the contractor from forgetting the homeowner's original budget and timeline.
