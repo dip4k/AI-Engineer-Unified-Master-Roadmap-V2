@@ -1,6 +1,6 @@
 # 🤖 Deep-Dive Scenario: Agent Runtime, Cloud Parity & Subagent Isolation (`CCDV-F v1.1`)
 
-> 🔗 **Cross-Domain Synthesis:** Unifies `S01`–`S04` (`D1.1`, `D1.2`, `D1.3`) in [`Scenarios.md`](./Scenarios.md) into one end-to-end guide for choosing **workflows vs. agents**, **Managed Agents vs. self-hosted VPC harnesses**, **`ClaudeSDKClient` vs. `query()`**, and **subagent isolation** with complete Python 3.12+ examples.
+> 🔗 **Cross-Domain Synthesis:** Unifies `S01`–`S04` (`D1.1`, `D1.2`, `D1.3`) in [`Scenarios.md`](./Scenarios.md) into one end-to-end guide for choosing **workflows vs. agents**, **Managed Agents vs. self-hosted VPC harnesses**, **`ClaudeSDKClient` vs. `query()`**, and **subagent isolation**.
 
 ---
 
@@ -25,7 +25,12 @@ A general contractor (`orchestrator`) does not personally crawl under every sink
 
 ---
 
-> 📖 **Core Terminology:** See [D1 Study Guide](../Domain-Study-Guides/D1-Agents-and-Workflows.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
+## 2. Core Terminology & Study-Guide Anchor
+
+For full `claude-agent-sdk` APIs, `HookMatcher` schemas, and cloud-provider capability matrices, see [D1 Study Guide](../Domain-Study-Guides/D1-Agents-and-Workflows.md), [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md), and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md). Focus on three scenario-critical distinctions:
+- **Deterministic workflow vs. autonomous agent:** Use a Python workflow whenever steps are fixed at design time; reserve `claude-agent-sdk` loops for open-ended investigation.
+- **`query()` vs. `ClaudeSDKClient`:** `query()` runs one-off stateless tasks; `ClaudeSDKClient` maintains multi-turn session state, custom `@tool` servers (`mcp__<server>__<tool>`), and deterministic `PreToolUse` hooks.
+- **Worker subagent isolation:** Delegating noisy log or file searches to a subagent with empty initial memory `[]` returns only a concise summary to the orchestrator, preventing attention drift.
 
 ---
 
@@ -52,137 +57,22 @@ flowchart TD
 ```
 
 ### Step-by-Step Walkthrough of the Architecture Decision
-1. **Check if the task is a workflow or an agent (`D1.1`):** If every request runs the same steps (`parse PDF -> check math -> save to database`), write a Python workflow with `client.messages.create()` or `.parse()`. Reserve agents for open-ended investigation.
-2. **Check the cloud residency constraint (`D1.1`):** If legal or security requires inference inside Google Vertex AI, Microsoft Foundry, or an air-gapped `VPC`, you must self-host `claude-agent-sdk` inside your own container. Managed Agents is only for `1P` API and Bedrock AgentCore.
-3. **Pick the SDK entrypoint (`D1.2`):** Use `query()` for one-off tasks; use `ClaudeSDKClient` for multi-turn sessions, custom `@tool` servers, and `PreToolUse` hooks.
-4. **Isolate noisy reads (`D1.3`):** Never let the main orchestrator read 14 log files directly. Spawn a read-only worker subagent so only a 200-token summary enters the main conversation.
-5. **Bound failures (`D1.3`):** Set `max_turns`, return structured recovery errors from tools, and add a repeated-call circuit breaker.
+1. **Workflow vs. agent (`D1.1`):** Fixed sequences (`parse PDF -> check math -> insert DB`) belong in Python (`client.messages.create()` or `.parse()`), not an autonomous loop.
+2. **Cloud residency (`D1.1`):** Vertex AI, Microsoft Foundry, and air-gapped `VPC` workloads require a **self-hosted** `claude-agent-sdk` harness; Managed Agents runs only on `1P` API and Bedrock AgentCore.
+3. **SDK entrypoint & hooks (`D1.2`):** Use `ClaudeSDKClient` with `HookMatcher(..., on_failure="block")` for stateful sessions, `permission_mode="dontAsk"` for unattended runs, and `setting_sources=["user", "project", "local"]` whenever `CLAUDE.md` rules must load.
+4. **Subagent isolation & bounded failures (`D1.3`):** Offload 10+ file reads to a read-only worker subagent, return structured recovery errors (`action` field) from tools, and enforce a repeated-call circuit breaker.
 
 ---
 
-## 4. Usage Flow 1: Choosing Workflow vs. Agent & Cloud Parity (`D1.1`)
+## 4. Scenario-Specific Deltas: Cloud Parity, Hooks & Recovery Isolation
 
-**Use Case:** Compare a deterministic Python workflow (for predictable invoice extraction) against a self-hosted `ClaudeSDKClient` inside a GCP `VPC` (for dynamic incident triage).
-
-### Cloud Runtime & Capability Matrix
-
-| Platform | Managed Agents (`managed-agents-2026-04-01`) | Files API / Agent Skills / Programmatic Tool Calling | Best Fit |
-|---|---|---|---|
-| **1P Anthropic API** | Supported | Supported | Zero-ops managed sandboxing (`ZDR` optional) |
-| **Amazon Bedrock** | Public Preview (AgentCore) | Check Bedrock parity | AWS-native AgentCore deployments |
-| **Google Vertex AI** | **Unavailable** | Standard Vertex parity | **Self-hosted** `claude-agent-sdk` inside GCP `VPC` |
-| **Microsoft Foundry** | **Unavailable** | Rejected with **`HTTP 400`** | **Self-hosted** harness without `1P`-only betas |
-
-### Raw Messages API vs. `claude-agent-sdk` (Tools, Parsing & Permissions)
-
-| Dimension | Raw Messages API (`Anthropic().messages.create`) | `claude-agent-sdk` (`query()` / `ClaudeSDKClient`) |
-|---|---|---|
-| **Default Tools** | **`0` built-in tools.** Declare every custom JSON-schema tool or server tool in `tools=[...]`. | **Built-in Claude Code toolset:** `Read`, `Write`, `Edit`, `MultiEdit`, `Bash`, `Glob`, `Grep`, `WebFetch`, `WebSearch`, `Agent`/`Task`, `TodoWrite`. |
-| **Tool Filtering** | Implement manual allow and block checks inside your Python `while` loop. | Use `allowed_tools` to auto-approve tools without prompting, `tools` to restrict which built-in tools exist, and `disallowed_tools` to block specific tools. Configure `permission_mode` (`dontAsk`, etc.), register custom tools with `@tool` and `create_sdk_mcp_server()` (referenced as **`mcp__<server>__<tool>`**), and pass **`setting_sources=["user","project","local"]`** whenever the SDK should load `CLAUDE.md`. |
-| **Response Parsing** | Single `Message` (`response.content`). **Never index `content[0].text`**—with `thinking` enabled, `content[0]` is `ThinkingBlock` (preserve `.thinking` + `.signature` verbatim!). Filter by `block.type`. | Async stream of `SystemMessage`, `AssistantMessage` (iterate `.content` with `isinstance(block, TextBlock)` / `ToolUseBlock`), and final **`ResultMessage`** (`.result`, `.is_error`, `.num_turns`, `.total_cost_usd`). |
-
----
-
-## 5. Usage Flow 2: `ClaudeSDKClient` with Hooks & `ResultMessage` (`D1.2`)
-
-**Use Case:** An incident-triage agent needs multi-turn state, a deterministic `PreToolUse` hook that blocks destructive `Bash` commands (`on_failure="block"`), and safe parsing of `AssistantMessage` and `ResultMessage`.
-
-### Step-by-Step Python 3.12+ Implementation
-
-```python
-import asyncio
-from typing import Any
-from claude_agent_sdk import (
-    AssistantMessage,
-    ClaudeAgentOptions,
-    ClaudeSDKClient,
-    HookMatcher,
-    ResultMessage,
-    TextBlock,
-)
-
-
-async def block_unsafe_bash(
-    hook_input: dict[str, Any],
-    _tool_use_id: str | None,
-    _context: Any,
-) -> dict[str, Any]:
-    """Deterministically block destructive shell commands before execution."""
-    command = str(hook_input.get("tool_input", {}).get("command", ""))
-    if "rm -rf" in command or "git push" in command:
-        # Return a structured PreToolUse denial so the model sees why it was blocked.
-        return {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": "Destructive shell commands are blocked in triage mode.",
-            }
-        }
-    return {}
-
-
-async def run_triage_session(prompt: str) -> str:
-    """Run a bounded, hook-guarded ClaudeSDKClient session."""
-    options = ClaudeAgentOptions(
-        # Bound turns so a stuck investigation fails fast rather than burning tokens.
-        max_turns=8,
-        tools=["Read", "Glob", "Grep", "Bash", "Agent"],
-        allowed_tools=["Read", "Glob", "Grep"],
-        # Fail unattended runs instead of hanging on an interactive permission prompt.
-        permission_mode="dontAsk",
-        # Explicitly pass setting_sources so the SDK loads project CLAUDE.md rules.
-        setting_sources=["project"],
-        hooks={
-            "PreToolUse": [
-                # on_failure="block" ensures the hook fails closed if it raises an exception.
-                HookMatcher(matcher="Bash", hooks=[block_unsafe_bash], on_failure="block")
-            ]
-        },
-    )
-
-    final_result = ""
-    # ClaudeSDKClient maintains multi-turn session state and active hooks across queries.
-    async with ClaudeSDKClient(options=options) as client:
-        await client.query(prompt)
-        async for message in client.receive_response():
-            if isinstance(message, AssistantMessage):
-                # Always filter by block type because ThinkingBlock may appear at index 0.
-                texts = [block.text for block in message.content if isinstance(block, TextBlock)]
-                if texts:
-                    print("Intermediate update:", "".join(texts))
-            elif isinstance(message, ResultMessage):
-                # ResultMessage is the terminal record for the run; always inspect is_error.
-                if message.is_error:
-                    raise RuntimeError(f"Agent failed after {message.num_turns} turns: {message.result}")
-                final_result = message.result or ""
-    return final_result
-```
-
-**Sample `ResultMessage` yielded at completion:**
-```python
-ResultMessage(
-    subtype="success",
-    is_error=False,
-    num_turns=3,
-    session_id="sess_01J9...",
-    result="Timeout traced to us-east-1 DB pool exhaustion.",
-)
-```
-
----
-
-## 6. Usage Flow 3: Subagent Isolation & Recovery Errors (`D1.3`)
-
-**Use Case:** An incident agent previously read 14 log files (`112K` tokens) into its main `messages` array, forgot the user's `"us-east-1"` filter by turn 16, and called `read_file("logs/missing.log")` six times in a row.
-
-### Step-by-Step Fix
-1. **Isolate noisy log reads in a read-only subagent:** The orchestrator delegates log inspection to a worker subagent that starts with empty memory `[]`, scans the 14 files in its own context window, and returns a 200-token structured summary.
-2. **Return structured recovery errors from tools:** Instead of returning `"Error: file not found"`, tell the agent *why* it failed and *what tool to call next*.
-3. **Enforce a repeated-call circuit breaker:** Track `(tool_name, args_hash)` in Python; if the agent repeats the exact same failing call twice, return a circuit-breaker message forcing escalation or a different approach.
+Rather than duplicating full SDK reference tables (see [D1 Study Guide](../Domain-Study-Guides/D1-Agents-and-Workflows.md) and [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md)), keep these high-frequency exam deltas in mind:
+- **Cloud parity trap:** `1P`-only betas (Files API, Agent Skills, Programmatic Tool Calling, Managed Agents) are rejected with **`HTTP 400`** on Microsoft Foundry and are unavailable on Vertex AI.
+- **SDK response parsing trap:** Never index `AssistantMessage.content[0].text` directly; with thinking enabled, `content[0]` is a `ThinkingBlock`. Filter by `isinstance(block, TextBlock)` and inspect `ResultMessage.is_error` at completion.
+- **Repeated-failure circuit breaker (`D1.3`):** When a tool fails repeatedly on the same arguments, trip a Python counter and return a structured recovery instruction instead of letting the agent burn `max_turns`:
 
 ```python
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
 
@@ -190,128 +80,52 @@ FAILED_CALL_COUNTS: dict[str, int] = {}
 
 
 def safe_read_log(path: str) -> dict[str, Any]:
-    """Read a log file with a repeated-call circuit breaker and structured recovery error."""
+    """Read a log tail with a repeated-call circuit breaker and structured recovery error."""
     call_key = hashlib.sha256(f"read_log:{path}".encode()).hexdigest()
-    # Trip the circuit breaker after 2 failed attempts so the agent cannot loop until max_turns.
     if FAILED_CALL_COUNTS.get(call_key, 0) >= 2:
         return {
             "error": "circuit_breaker_tripped",
-            "path": path,
-            "action": "Stop retrying this path. Ask the user or call list_logs_in_region.",
+            "action": "Stop retrying this path. Call list_logs_in_region or escalate.",
         }
-
     log_path = Path(path)
     if not log_path.exists():
         FAILED_CALL_COUNTS[call_key] = FAILED_CALL_COUNTS.get(call_key, 0) + 1
-        # Include a concrete next-step action so the model recovers instead of retrying blindly.
         return {
             "error": "file_not_found",
-            "path": path,
-            "action": "Call list_logs_in_region(region='us-east-1') to discover valid filenames.",
+            "action": "Call list_logs_in_region(region='us-east-1') to find valid filenames.",
         }
-
-    # Return only the tail so large log files do not flood the orchestrator's context window.
     return {"path": path, "tail": log_path.read_text(encoding="utf-8")[-2000:]}
 ```
 
 ---
 
-## 7. Decision Tree: Spotting the Exam Trap Fast
+## 5. Cross-Domain Practice Questions
 
-```mermaid
----
-config:
-  htmlLabels: false
-  fontFamily: "Arial, sans-serif"
-  flowchart:
-    padding: 16
----
-flowchart TD
-    Q{"What runtime bug\nappears in the stem?"} -->|"Fixed 4-step pipeline\nwrapped in ReAct loop"| D1["D1.1: Replace agent with\ndeterministic Python workflow"]
-    Q -->|"Managed Agents requested\non Vertex AI or Foundry"| D2["D1.1: Self-host harness in\nVPC (Managed unavailable)"]
-    Q -->|"Team claims ZDR satisfies\nGCP VPC residency"| D3["D1.1: ZDR is retention,\nnot VPC residency"]
-    Q -->|"Agent reads 14 logs,\nforgets original filter"| D4["D1.3: Delegate log reads to\nread-only worker subagent"]
-    Q -->|"Agent repeats missing\nfile read 6 times"| D5["D1.3: Structured recovery\nerror + circuit breaker"]
-```
+> 💡 For `S01` (workflow vs. agent), `S02` (GCP `VPC` vs. Managed Agents), `S03` (`PreToolUse` hooks), and `S04` (runaway log agent), practice directly in [`Scenarios.md`](./Scenarios.md). Below is a cross-domain synthesis question combining `D1.1`, `D1.2`, and `D1.3`.
 
----
+### Q1. Self-Hosted Vertex AI Agent With `CLAUDE.md` Rules & `PreToolUse` Gates
+A security team deploys an interactive multi-turn incident-triage agent inside a **Google Cloud Vertex AI `VPC`**. The agent must load project rules from `CLAUDE.md`, enforce a fail-closed `PreToolUse` hook blocking `git push`, and safely extract text from `AssistantMessage` when adaptive thinking is enabled. Which configuration is required?
 
-## 8. Practice Questions (Try Before Peeking!)
-
-### Q1. GCP `VPC` Residency vs. Managed Agents
-A healthcare team requires all inference to stay inside their **Google Cloud Vertex AI (`AnthropicVertex`)** private `VPC`. The platform lead wants **Claude Managed Agents** (`managed-agents-2026-04-01`) for zero-ops container sandboxing. What should you recommend?
-
-- **A)** Enable Claude Managed Agents and route it through Private Service Connect to Vertex AI.
-- **B)** Switch to the first-party Anthropic API with `ZDR` enabled and mark GCP `VPC` residency as satisfied.
-- **C)** Deploy a **self-hosted agent harness** (`claude-agent-sdk` / custom Python loop) inside a GCP `VPC` container calling `AnthropicVertex`.
-- **D)** Deploy Claude Managed Agents on Microsoft Foundry instead.
+- **A)** Deploy **Claude Managed Agents** (`managed-agents-2026-04-01`) with `query()` and read `AssistantMessage.content[0].text`.
+- **B)** Self-host `ClaudeSDKClient` inside a GCP `VPC` container calling `AnthropicVertex`, pass `setting_sources=["user", "project", "local"]`, attach `HookMatcher(matcher="Bash", ..., on_failure="block")`, and filter `AssistantMessage.content` by `isinstance(block, TextBlock)`.
+- **C)** Use the `1P` Anthropic API with `ZDR` enabled so GCP `VPC` residency is satisfied, and omit `setting_sources` so `CLAUDE.md` loads faster.
+- **D)** Use `allowed_tools=["Bash"]` to block `git push` and raise `max_turns=50` to handle failed commands.
 
 <details>
 <summary>Show Answer & Explanation</summary>
 
-- **Domain & Main Topic:** `D1.1` (Architecture and Runtime Selection)
-- **Why Correct (`C`):** Managed Agents is unavailable on Google Vertex AI, Microsoft Foundry, and air-gapped `VPC`s. A self-hosted harness inside your GCP `VPC` calling `AnthropicVertex` satisfies the binding `VPC` residency constraint.
+- **Domain & Main Topic:** `D1.1` (Cloud Residency), `D1.2` (`ClaudeSDKClient` & Hooks), & `D1.3` (Bounded Execution)
+- **Why Correct (`B`):** Managed Agents is unavailable on Vertex AI, so a self-hosted `ClaudeSDKClient` inside the GCP `VPC` is required. Passing `setting_sources` loads `CLAUDE.md`, `HookMatcher(..., on_failure="block")` enforces deterministic fail-closed `PreToolUse` gating, and filtering by `TextBlock` avoids crashing on `ThinkingBlock` at `content[0]`.
 - **Why Other Options Are Incorrect:**
-  - **A is wrong:** Managed Agents cannot run on Vertex AI.
-  - **B is wrong:** `ZDR` controls retention duration on Anthropic servers, not GCP `VPC` residency.
-  - **D is wrong:** Managed Agents is also unavailable on Microsoft Foundry.
-- **When to Pick Which (Exam Hint):** Choose a **self-hosted harness** for Vertex AI, Foundry, or air-gapped `VPC`s, and reserve **Managed Agents** for the `1P` API or Bedrock AgentCore.
+  - **A is wrong:** Managed Agents cannot run on Vertex AI, `query()` is stateless, and indexing `content[0].text` fails when `ThinkingBlock` is first.
+  - **C is wrong:** `ZDR` governs retention on Anthropic servers—not GCP `VPC` residency—and omitting `setting_sources` skips loading `CLAUDE.md`.
+  - **D is wrong:** `allowed_tools` auto-approves tools rather than blocking specific arguments, and raising `max_turns` worsens runaway loops.
+- **When to Pick Which (Exam Hint):** Self-host `ClaudeSDKClient` for Vertex AI / Foundry / air-gapped `VPC`s, always pass `setting_sources` for `CLAUDE.md`, use `HookMatcher(..., on_failure="block")` for deterministic gates, and filter `AssistantMessage.content` by block type.
 
 </details>
 
 ---
 
-### Q2. Fixing a Runaway Log-Triage Agent
-An incident agent reads 14 log files (`112K` tokens) into its main `messages` array, forgets the user's `"us-east-1"` filter by turn 16, and calls `read_file("logs/missing.log")` six times until `max_turns=22` kills it. What fixes the root cause?
+## 6. Self-Check & Exam-Day Memory Hook
 
-- **A)** Raise `max_turns` to `50` and switch to a `1M`-token context window.
-- **B)** Delegate log reading to a **read-only worker subagent** returning a concise summary, return a **structured recovery error** (`"Call list_dir instead"`), and add a repeated-call circuit breaker.
-- **C)** Raise `temperature=0.8` so the agent guesses different filenames.
-- **D)** Switch from `ClaudeSDKClient` to stateless `query()`.
-
-<details>
-<summary>Show Answer & Explanation</summary>
-
-- **Domain & Main Topic:** `D1.3` (Agent Pattern Diagnosis)
-- **Why Correct (`B`):** Subagent isolation keeps raw logs out of the orchestrator's context, while structured recovery errors and a circuit breaker stop blind retries.
-- **Why Other Options Are Incorrect:**
-  - **A is wrong:** More turns and a larger window worsen context pollution and cost.
-  - **C is wrong:** Higher temperature adds randomness (and `temperature` returns `HTTP 400` on `4.7+`/`5.x`).
-  - **D is wrong:** `query()` drops multi-turn state and hooks without fixing context pollution.
-- **When to Pick Which (Exam Hint):** Use **subagent isolation** when noisy file or log exploration causes constraint drift, and add a **structured recovery error plus circuit breaker** for repeated failing tool calls.
-
-</details>
-
----
-
-### Q3. Choosing `query()` vs. `ClaudeSDKClient` With `PreToolUse` Hooks
-A team needs an interactive multi-turn coding assistant that enforces a deterministic `PreToolUse` hook blocking `git push` (`on_failure="block"`) and loads project rules from `CLAUDE.md`. Which SDK configuration is required?
-
-- **A)** Call stateless `query()` without `setting_sources` and put the `git push` ban inside the prompt.
-- **B)** Use `ClaudeSDKClient` with `HookMatcher(matcher="Bash", ..., on_failure="block")` and `setting_sources=["user", "project", "local"]`.
-- **C)** Index `AssistantMessage.content[0].text` directly without checking block types.
-- **D)** Use `allowed_tools=["Bash"]` to block `git push`.
-
-<details>
-<summary>Show Answer & Explanation</summary>
-
-- **Domain & Main Topic:** `D1.2` (Claude Agent SDK & Deterministic Hooks)
-- **Why Correct (`B`):** `ClaudeSDKClient` supports multi-turn state and deterministic `HookMatcher` hooks (`on_failure="block"`), and `setting_sources` must be passed explicitly whenever the SDK should load `CLAUDE.md`.
-- **Why Other Options Are Incorrect:**
-  - **A is wrong:** Prompt-only bans are probabilistic, and omitting `setting_sources` skips `CLAUDE.md`.
-  - **C is wrong:** With thinking enabled, `content[0]` is a `ThinkingBlock`, not a `TextBlock`.
-  - **D is wrong:** `allowed_tools` auto-approves tools rather than blocking specific arguments.
-- **When to Pick Which (Exam Hint):** Use `ClaudeSDKClient` + `HookMatcher` for stateful sessions with deterministic gates, and always pass `setting_sources` when `CLAUDE.md` is needed.
-
-</details>
-
----
-
-## 9. Self-Check & Exam-Day Memory Hook
-
-- [ ] I choose a deterministic Python workflow over an agent whenever steps are fixed at design time.
-- [ ] I know Managed Agents works on `1P` API and Bedrock AgentCore (Preview), **not** Vertex AI, Foundry, or air-gapped `VPC`s.
-- [ ] I use `ClaudeSDKClient` + `HookMatcher` (`on_failure="block"`) for multi-turn stateful agents and pass `setting_sources` to load `CLAUDE.md`.
-- [ ] I fix context pollution with **subagent isolation** and repeated tool failures with **structured recovery errors** plus a circuit breaker.
-
-**Exam-Day Memory Hook:** *"Use a workflow when steps are fixed, self-host on Vertex AI or Microsoft Foundry, isolate noisy log reads in a subagent, and remember that `ZDR` does not satisfy `VPC` residency."*
+**Exam-Day Memory Hook:** *"Use a Python workflow for fixed steps, self-host `ClaudeSDKClient` on Vertex AI or Foundry (`ZDR` != `VPC` residency), pass `setting_sources` for `CLAUDE.md` with `on_failure="block"` hooks, isolate noisy log reads in a worker subagent, and pair structured recovery errors with a repeated-call circuit breaker."*

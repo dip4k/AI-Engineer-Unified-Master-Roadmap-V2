@@ -1,6 +1,6 @@
 # 🎬 Deep-Dive Scenario: Structured Data Extraction (`CCDV-F v1.1`)
 
-> 🔗 **Cross-Domain Synthesis:** In [`Scenarios.md`](./Scenarios.md), structured extraction invariants are split across `S01` (`D1.1`), `S06` (`D2.1`), `S14` (`D5.1`), and `S18` (`D6.2`–`D6.3`). This deep-dive weaves them into one end-to-end learning guide with minimal illustrative snippets.
+> 🔗 **Cross-Domain Synthesis:** Unifies `S01` (`D1.1`), `S06` (`D2.1`), `S14` (`D5.1`), and `S18` (`D6.2`–`D6.3`) in [`Scenarios.md`](./Scenarios.md) into one end-to-end extraction playbook.
 
 ---
 
@@ -28,7 +28,16 @@ If a customs form has a mandatory box asking for *"Serial Number of Secondary El
 
 ---
 
-## 2. How the System Works
+## 2. Core Terminology & Study-Guide Anchor
+
+For complete schema syntax, batch limits, and model-tier tables, see [D1 Study Guide](../Domain-Study-Guides/D1-Agents-and-Workflows.md), [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md), [D5 Study Guide](../Domain-Study-Guides/D5-Model-Selection-and-Optimization.md), and [D6 Study Guide](../Domain-Study-Guides/D6-Prompt-and-Context-Engineering.md). Key terms in this scenario:
+- **`output_config.format`:** Constrains token generation to a JSON Schema (or Pydantic model via `.parse()`), guaranteeing valid syntax without guaranteeing factual accuracy.
+- **Zero Data Retention (`ZDR`):** A contractual retention policy; Message Batches results are stored for `29` days and are **excluded** from `ZDR`.
+- **Haiku `5.5` `>100K` price cliff:** Requests exceeding `100,000` input tokens on `claude-haiku-5-5` trigger a `5x` price jump, making `claude-sonnet-5-5` the safer choice for large dossiers.
+
+---
+
+## 3. How the System Works (End-to-End Extraction Flow)
 
 ```mermaid
 ---
@@ -58,25 +67,10 @@ flowchart TD
     Conf -->|"Low (< 0.70)"| Human
 ```
 
-### Walkthrough of the Flow
-1. **Pick the right API lane & model tier (`D2.1`, `D5.2`):** Live or Zero Data Retention (`ZDR`) workloads must use the **Realtime Messages API** because Message Batches results are retained for 29 days and excluded from `ZDR`. Non-ZDR backlogs go to **Message Batches** (`50%` discount, `24h` window, `100,000` requests / `256 MB` per batch). Route `<= 100K`-token documents to `claude-haiku-5-5`, and keep `> 100K`-token documents on `claude-sonnet-5-5` to avoid Haiku `5.5`'s `5x` price cliff.
-2. **Avoid `400` API traps (`D5.1`, `D6.3`):** Use `output_config={"format": ...}` (or `.parse(output_format=PydanticModel)`) without assistant prefill or `temperature=0.0`. If you need span-level `citations={"enabled": True}`, split into a **2-step pipeline** (cite first, extract JSON second) because `output_config.format` and `citations` are incompatible in one call.
-3. **Validate deterministically in Python (`D1.1`, `D4.2`, `D6.3`):** Keep control flow in Python (a **workflow**, not an autonomous ReAct agent). Check `abs(subtotal + tax_amount - total_amount) < 0.02` (penny-rounding tolerance).
-4. **Retry only fixable errors (`D4.2`):** When math fails, send a 3-part retry (original document + failed JSON + exact mismatch). When an optional field is absent from the source, accept `null` and never retry.
-5. **Audit high-confidence outputs (`D4.1`):** Auto-commit high-confidence records while sampling **10% stratified** across vendors and document types to catch silent template drift.
-
----
-
-## 3. Core Design Rules (Why Naive Fixes Fail)
-
-1. **Enforce JSON shape at the schema layer—not by begging in the prompt:**
-   Asking *"Return ONLY raw JSON, no backticks"* is probabilistic and still leaks markdown fences or intro prose. Use `output_config={"format": {"type": "json_schema", "schema": ...}}` (or `.parse(output_format=PydanticModel)`) and wrap any free-text fallback in fence-stripping + Pydantic validation.
-2. **Mark missing-prone fields as nullable and give enums an escape hatch:**
-   If `tax_id` is declared as `{"type": "string"}` inside `required`, constrained decoding forbids `null` and forces Claude to invent a plausible string. Declare absent-prone fields as `["string", "null"]`, and add `"other"` + `"unclear"` (with a nullable `other_category_detail`) to enums.
-3. **Never carry `4.5`-era habits onto `4.6+` / `5.x`:**
-   Assistant prefill `"{"` (`4.6+`), manual `budget_tokens` (`4.7+`/`5.x`), `temperature=0.0` (`4.7+`/`5.x`), and combining `output_config.format` with `citations={"enabled": True}` in one request all return **`400 BadRequestError`**. Use `thinking={"type": "adaptive"}` + `output_config.effort`, and split Citations + JSON into a **2-step pipeline** (cite first, extract JSON second):
+### Four-Stage Extraction Flow
+1. **Pick the API lane & model tier (`D2.1`, `D5.2`):** Keep control flow in a deterministic Python **workflow** (`extract -> check math -> insert`), not an autonomous ReAct loop. Route live `< 2s` or `ZDR` workloads to **Realtime**; route non-`ZDR` `<= 24h` backlogs to **Message Batches** (`50%` off, `<= 100,000` requests and `<= 256 MB` per batch). Use `claude-haiku-5-5` for `<= 100K` tokens and `claude-sonnet-5-5` above `100K` to avoid Haiku's `5x` price cliff.
+2. **Build a `400`-safe schema & citations pipeline (`D5.1`, `D6.3`):** Declare absent-prone fields as `["string", "null"]` and add `"other"` / `"unclear"` escape hatches to enums. Never pass assistant prefill, `budget_tokens`, `temperature`/`top_p`/`top_k`, or `citations={"enabled": True}` alongside `output_config.format`—if you need both Citations and JSON, split into a **2-step pipeline** (cite first, extract JSON second):
    ```python
-   # Compliant v1.1 extraction request (no prefill, no temperature, no citations)
    response = client.messages.create(
        model="claude-haiku-5-5",
        max_tokens=1024,
@@ -84,109 +78,25 @@ flowchart TD
        messages=[{"role": "user", "content": doc_text}],
    )
    ```
-4. **Use 3-part closed-loop retries for fixable math—fast-fail on absent facts:**
-   When `abs(subtotal + tax_amount - total_amount) >= 0.02`, send back (1) the original document, (2) the failed JSON, and (3) the exact math delta. When `tax_id` is `None` and the receipt contains no tax marker, accept `null` immediately—retrying absent data only causes hallucination:
-   ```python
-   # Deterministic math check with penny-rounding tolerance (0.02)
-   delta = (record["subtotal"] + record["tax_amount"]) - record["total_amount"]
-   if abs(delta) >= 0.02:
-       retry_prompt = f"Doc:\n{doc_text}\nBad JSON:\n{raw_json}\nFix delta: {delta:.2f}"
-   ```
-   ```json
-   // Sample .parse() / output_config.format response: verify stop_reason == "end_turn" before reading parsed_output
-   {
-     "stop_reason": "end_turn",
-     "content": [
-       {"type": "thinking", "thinking": "..."},
-       {"type": "text", "text": "{\"vendor\":\"Acme\",\"tax_id\":null}"}
-     ],
-     "parsed_output": {
-       "vendor": "Acme",
-       "tax_id": null
-     }
-   }
-   ```
+3. **Validate deterministically & isolate retries (`D4.2`, `D6.3`):** Verify `stop_reason == "end_turn"`, strip any fallback markdown fences, and check `abs(subtotal + tax_amount - total_amount) < 0.02`. On fixable math mismatches, send a **3-part closed-loop retry** (document + bad JSON + exact math delta); on absent source fields (`tax_id: null`), accept `null` immediately.
+4. **Route & audit (`D4.1`):** Auto-commit `>= 0.90` confidence records while sampling **10% stratified** across vendors and document types to catch silent template drift.
 
-### Worked Trace: 50,000-Invoice Overnight Backlog vs. Live `ZDR` Intake
+### Worked Trace: Backlog Scale, `ZDR` & Price-Cliff Routing
 
-| Scenario Variant | Binding Constraint | Selected Lane & Model | Cost / Behavior Outcome |
+| Scenario Variant | Binding Constraint | Selected Lane & Model | Outcome |
 |---|---|---|---|
-| **50K archived PDFs (`45K` tok/doc, no `ZDR`)** | `12h` SLA, no `ZDR` | `message_batches` + `claude-haiku-5-5` + `cache_control` | `50%` Batch discount stacked with cache reads; fits `<= 100K` batch limit |
-| **120K archived PDFs (`45K` tok/doc, no `ZDR`)** | Exceeds `100K`/batch | 2 batches (`60K` each) on `claude-haiku-5-5` | Stays under `100K` requests / `256 MB` per-batch ceiling |
-| **50K medical intakes (`ZDR` required)** | Strict `0`-day `ZDR` | `realtime_messages` + `claude-haiku-5-5` | Batch API disqualified (29-day retention, excluded from `ZDR`) |
-| **130K-token multi-page dossier** | `>100K` tokens | `claude-sonnet-5-5` (instead of `haiku-5-5`) | Avoids `claude-haiku-5-5`'s `5x` price cliff above `100K` tokens |
+| **50K archived PDFs (`45K` tok, no `ZDR`)** | `12h` SLA, no `ZDR` | `message_batches` + `haiku-5-5` + `cache_control` | `50%` Batch discount stacked with cache reads |
+| **120K archived PDFs (`45K` tok, no `ZDR`)** | Exceeds `100K`/batch | 2 batches (`60K` each) on `haiku-5-5` | Respects `100K` requests / `256 MB` ceiling |
+| **50K medical intakes (`ZDR` required)** | Strict `0`-day `ZDR` | `realtime_messages` + `haiku-5-5` | Batch API disqualified (29-day retention) |
+| **130K-token multi-page dossier** | `>100K` tokens | `claude-sonnet-5-5` | Avoids `haiku-5-5`'s `5x` price cliff above `100K` |
 
 ---
 
-## 4. Decision Tree: Spotting the Exam Trap Fast
+## 4. Cross-Domain Practice Questions
 
-```mermaid
----
-config:
-  htmlLabels: false
-  fontFamily: "Arial, sans-serif"
-  flowchart:
-    padding: 16
----
-flowchart TD
-    Q{"What extraction bug\nappears in the stem?"} -->|"Junior proposes ReAct\nloop for fixed 5 fields"| W["D1.1: Fixed Python workflow\n+ output_config.format"]
-    Q -->|"400 after 5.x upgrade\nwith prefill or temp=0"| A["D5.1: Drop prefill, temp,\nbudget_tokens; use adaptive"]
-    Q -->|"400 with output_config\nand citations=True"| C["D6.3: 2-step pipeline\n(cite first, JSON second)"]
-    Q -->|"Model invents missing\ntax_id or PO number"| N["D6.3: Nullable schema\n+ other/unclear enum"]
-    Q -->|"130K-token docs routed\nto claude-haiku-5-5"| H["D5.2: Avoid >100K 5x\nHaiku cliff; use Sonnet 5.5"]
-    Q -->|"50K backlog with ZDR\nrequired by legal"| Z["D2.1: Cannot use Batch API\n(29d, no ZDR); use Realtime"]
-```
+> 💡 For `S01` (workflow vs. agent), `S06` (batch vs. `ZDR`), `S14` (`4.6+`/`5.x` `400` traps), and `S18` (citations + `output_config`), practice in [`Scenarios.md`](./Scenarios.md). Below are two targeted synthesis questions.
 
----
-
-## 5. What `CCDV-F v1.1` Tests Here (Objective Map)
-
-| Objective | How It Shows Up in Extraction | Tempting Wrong Answer |
-|---|---|---|
-| **D1.1 Workflow vs. Agent** | Fixed steps (`extract -> check math -> insert`) in Python | Autonomous `ClaudeSDKClient` ReAct loop deciding when to check math |
-| **D2.1 Realtime vs. Batch** | `50%` off for non-ZDR 24h backlogs (`100K` / `256 MB` ceiling) | Using Batch API for `< 2s` live UI or strict `ZDR` pipelines |
-| **D4.2 Failure Isolation** | 3-part closed-loop math retry; fast-fail on absent facts | Retrying `400` errors or retrying when `tax_id` is absent on paper |
-| **D5.1 Generation Mechanics** | `thinking={"type": "adaptive"}` + `output_config.effort`; no `temperature` or prefill on `5.x` | Setting `temperature=0.0` for "bitwise determinism" or keeping `"{"` prefill |
-| **D5.2 Tier & Price Cliff** | `claude-haiku-5-5` (`<= 100K`) vs. `claude-sonnet-5-5` (`> 100K`) | Sending `130K`-token PDFs to Haiku `5.5` (`5x` price cliff) |
-| **D6.3 Structured Output** | `output_config.format`, nullable fields, `"other"`/`"unclear"`, 2-step Citations-then-JSON | Combining `output_config.format` + `citations={"enabled": True}` in one call |
-
----
-
-## 6. Realistic End-to-End Walkthrough
-
-1. **Select the lane & model:** Check `ZDR` and SLA first. Archived non-ZDR PDFs (`<= 100K` tokens) go to **Message Batches** on `claude-haiku-5-5` in `<= 100K`-item chunks; `ZDR` or live `< 2s` requests use **Realtime**.
-2. **Build a `400`-safe request:** Pass `output_config.format` with nullable fields (`["string", "null"]`) and `"other"`/`"unclear"` enums—never `temperature`, prefill, or `citations` in the same call.
-3. **Validate deterministically in Python:** Strip any fallback markdown fences, check `abs(subtotal + tax_amount - total_amount) < 0.02`, retry only fixable math/format errors, and accept `null` when a field is absent from the source.
-4. **Route & audit:** Auto-commit `>= 0.90` confidence records while routing a **10% stratified sample** across vendors and document types to catch template drift.
-
----
-
-## 7. Practice Questions (Try Before Peeking!)
-
-### Q1. `400 BadRequestError` After Upgrading an Extraction Service
-A team upgrades their invoice extractor to `claude-sonnet-5-5` and enables `output_config={"format": {"type": "json_schema", "schema": ...}}` alongside `citations={"enabled": True}`, `temperature=0.0`, and an assistant prefill `"{"`. Every request fails with `400 BadRequestError`. Which change fixes all three causes of the `400`?
-
-- **A)** Lower `temperature` to `0.01`, keep the assistant prefill `"{"`, and set `stream=False`.
-- **B)** Remove `temperature=0.0` and the assistant prefill, and split Citations and structured JSON into a two-step pipeline (Step 1: `citations={"enabled": True}`; Step 2: `output_config.format`).
-- **C)** Replace `output_config.format` with `budget_tokens=2048` and retry the `400` errors with exponential backoff.
-- **D)** Keep `citations={"enabled": True}` and `output_config.format` together, and switch to `claude-haiku-5-5`.
-
-<details>
-<summary>Show Answer & Explanation</summary>
-
-- **Domain & Main Topic:** `D5.1` (Generation Mechanics) & `D6.3` (Structured Output and Defensive Parsing)
-- **Why Correct (`B`):** On Claude `4.6+` / `5.x`, assistant prefill returns `400`; on `4.7+` / `5.x`, `temperature` / `top_p` / `top_k` return `400`; and `output_config.format` is incompatible with `citations={"enabled": True}` in a single Messages API call. Splitting into a two-step pipeline (cite first, extract JSON second) while removing `temperature` and prefill resolves all three `400` triggers.
-- **Why Other Options Are Incorrect:**
-  - **A is wrong:** Both `temperature` (`4.7+`/`5.x`) and assistant prefill (`4.6+`) trigger `400` regardless of value, and `stream=False` does not resolve the `output_config.format` + `citations` conflict.
-  - **C is wrong:** Manual `budget_tokens` also returns `400` on `4.7+`/`5.x`, and `400` errors are non-retryable client errors.
-  - **D is wrong:** The `output_config.format` + `citations` incompatibility applies across `5.5` models, including `claude-haiku-5-5`.
-- **When to Pick Which (Exam Hint):** Whenever a `4.6+`/`5.x` question combines `output_config.format` with `citations`, `temperature`, `budget_tokens`, or assistant prefill, eliminate every option that keeps any of those conflicting parameters in the same call.
-
-</details>
-
----
-
-### Q2. Stopping Fabricated Tax IDs Without Dropping Schema Enforcement
+### Q1. Stopping Fabricated Tax IDs Without Dropping Schema Enforcement
 An accounts payable pipeline uses `output_config={"format": ...}` to extract vendor receipts. Cash receipts frequently omit a vendor Tax ID, yet the model keeps inventing strings like `"TAX-001928"`. In the schema, `tax_id` is declared as `{"type": "string"}` in `required`. What fixes the root cause?
 
 - **A)** Keep `"type": "string"` and add *"NEVER invent a Tax ID"* in uppercase to the `system` prompt.
@@ -209,7 +119,7 @@ An accounts payable pipeline uses `output_config={"format": ...}` to extract ven
 
 ---
 
-### Q3. Nightly 120,000-Document Backlog Under Strict `ZDR` vs. Non-`ZDR`
+### Q2. Nightly 120,000-Document Backlog Under Batch Limits & `ZDR`
 A compliance team must extract structured JSON from 120,000 archived contracts (`~45,000` tokens each) overnight within a 12-hour window. Legal confirms **Zero Data Retention (`ZDR`) is NOT required** for this archive. What is the most cost-effective compliant architecture?
 
 - **A)** Submit two batches of 60,000 requests each to the **Message Batches API** using `claude-haiku-5-5` with `cache_control` on the shared extraction instructions.
@@ -232,36 +142,6 @@ A compliance team must extract structured JSON from 120,000 archived contracts (
 
 ---
 
-### Q4. Deterministic Workflow vs. Autonomous Agent for Invoice Math
-Every incoming EDI invoice has the same 5 fields (`vendor`, `subtotal`, `tax_amount`, `total_amount`, `tax_id`). Compliance requires verifying `subtotal + tax_amount == total_amount` before inserting into PostgreSQL, with a `< 2s` SLA and an auditable control log. What architecture should you choose?
+## 5. Self-Check & Exam-Day Memory Hook
 
-- **A)** An autonomous `ClaudeSDKClient` ReAct agent with `max_turns=8` and tools for `extract`, `check_math`, and `insert_db`.
-- **B)** A deterministic Python workflow: one `output_config.format` extraction call, followed by deterministic Python arithmetic verification and a parameterized SQL insert.
-- **C)** Ask Claude in the `system` prompt to double-check its own math before returning JSON, then insert directly.
-- **D)** Run two separate LLM calls (extractor + critic) on every invoice to verify arithmetic.
-
-<details>
-<summary>Show Answer & Explanation</summary>
-
-- **Domain & Main Topic:** `D1.1` (Architecture and Runtime Selection)
-- **Why Correct (`B`):** When the step sequence is fixed and known at design time, a deterministic workflow outperforms an autonomous agent on latency, cost, and auditability—and arithmetic belongs in deterministic Python code, not LLM reasoning.
-- **Why Other Options Are Incorrect:**
-  - **A is wrong:** Over-agentification adds multiple LLM round-trips and risks non-deterministic tool ordering.
-  - **C is wrong:** Self-checked LLM arithmetic is probabilistic and not an auditable financial control.
-  - **D is wrong:** Doubles LLM cost and latency to check arithmetic that Python verifies in `< 1 ms`.
-- **When to Pick Which (Exam Hint):** Fixed steps with a strict SLA and deterministic arithmetic always call for a **Python workflow**, never an autonomous ReAct loop.
-
-</details>
-
----
-
-## 8. Self-Check & Exam-Day Memory Hook
-
-### Self-Check Checklist: Schema Validation, Citations, and Batch Trade-Offs
-- [ ] I can explain why `output_config.format` guarantees JSON syntax/types, not arithmetic truth.
-- [ ] I remember all `4.6+` / `5.x` `400` traps: assistant prefill, `budget_tokens`, `temperature`/`top_p`/`top_k`, and `output_config.format` + `citations` in one call.
-- [ ] I know when to use Message Batches (`50%` off, `<= 100K` / `256 MB`, `24h`, **no ZDR**) vs. Realtime.
-- [ ] I know Haiku `5.5` has a `5x` price cliff above `100K` tokens.
-- [ ] I know when to retry (fixable math/format error) vs. fast-fail (fact absent from source).
-
-**Exam-Day Memory Hook:** *"Use a workflow for fixed steps, `output_config` for strict JSON shape, Python for arithmetic, nullable fields for missing values, the Batches API for non-ZDR backlogs, and a two-step pipeline when you need both Citations and JSON."*
+**Exam-Day Memory Hook:** *"Use a Python workflow for fixed steps, `output_config.format` with nullable fields for missing data, deterministic Python for arithmetic (`< 0.02`), a two-step pipeline for Citations + JSON (never `temperature`/prefill/`budget_tokens` on `5.x`), and Message Batches (`<= 100K` / `256 MB`) for non-`ZDR` backlogs—while keeping `>100K`-token docs off Haiku `5.5`."*

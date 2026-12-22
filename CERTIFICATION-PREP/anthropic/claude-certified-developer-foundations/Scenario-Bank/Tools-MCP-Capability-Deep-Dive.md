@@ -1,6 +1,6 @@
 # 🛠️ Deep-Dive Scenario: Tools, MCP Servers & Capability Selection (`CCDV-F v1.1`)
 
-> 🔗 **Cross-Domain Synthesis:** Covers **Domain 8 (`D8.1`–`D8.3`, `10%`)**—unifying `S22` in [`Scenarios.md`](./Scenarios.md) with `MCPServer` v2 (`mcp>=2.0.0`), Streamable HTTP authentication (`OAuth 2.1` + `Origin`), tool response shaping, `isError` vs. `is_error`, `tool_search`, and choosing between Built-in Tools, Custom Tools, Skills, and Model Context Protocol (`MCP`) with complete Python 3.12+ examples.
+> 🔗 **Cross-Domain Synthesis:** Covers **Domain 8 (`D8.1`–`D8.3`, `10%`)**—unifying `S22` in [`Scenarios.md`](./Scenarios.md) with `MCPServer` v2 (`mcp>=2.0.0`), Streamable HTTP authentication (`OAuth 2.1` + `Origin`), tool response shaping, `isError` vs. `is_error`, `tool_search`, and choosing between Built-in Tools, Custom Tools, Skills, and Model Context Protocol (`MCP`) with Python 3.12+ examples.
 
 ---
 
@@ -11,8 +11,6 @@ When multiple Claude apps (web helpdesk, Slack bot, Claude Code) share one inter
 - **🌊 Bloated payloads:** Returning `45-KB` raw database rows that flood the context window.
 - **🕰️ Legacy imports:** Using deprecated `mcp 1.x` names (`FastMCP`, `streamablehttp_client`) on `mcp>=2.0.0`.
 
-`CCDV-F v1.1` tests **capability selection**, **tool craft**, and **`MCPServer` v2 standards**.
-
 **Everyday Analogy — A Shared Utility Socket vs. Re-Wiring Every Appliance:**
 A procedural checklist (`SKILL.md`) is a paper instruction manual. A custom tool inside one app is a hard-wired power cord. An **`MCPServer`** is a standardized wall outlet with a circuit breaker (`OAuth 2.1` + `Origin` validation) that any authorized Claude application can plug into cleanly.
 
@@ -21,12 +19,15 @@ A procedural checklist (`SKILL.md`) is a paper instruction manual. A custom tool
 
 ### Top 3 `CCDV-F v1.1` Mistakes to Watch Out For
 1. **Using legacy `mcp 1.x` imports on `mcp>=2.0.0`:** `FastMCP` was replaced by **`MCPServer`** (`from mcp.server import MCPServer`), and `streamablehttp_client` was replaced by **`streamable_http_client`** (with an underscore).
-2. **Returning `isError: True` when a valid search finds `0` rows:** An empty search result (`{"matches": []}`) is a **normal valid result** (`isError: False`), not a tool crash—marking it `isError: True` tricks the agent into retrying endlessly.
-3. **Dumping `45 KB` of raw JavaScript Object Notation (`JSON`) or `45+` unsearched tools into context:** Shape responses to minimal actionable fields, and enable **`tool_search`** when the tool catalog grows large (`45+` tools) so unused schemas stay out of the prompt-cache prefix.
+2. **Returning `isError: True` when a valid search finds `0` rows:** An empty search result (`{"matches": []}`) is a **normal valid result** (`isError: False` in `MCP`), not a tool crash—marking it `isError: True` triggers needless retries.
+3. **Dumping `45 KB` of raw JavaScript Object Notation (`JSON`) or `45+` unsearched tools into context:** Shape responses to minimal actionable fields, and enable **`tool_search`** when catalogs reach `45+` tools so unused schemas stay out of the prompt-cache prefix.
 
 ---
 
-> 📖 **Core Terminology:** See [D8 Study Guide](../Domain-Study-Guides/D8-Tools-and-MCP.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
+## 2. Core Terminology & Study-Guide Anchor
+
+- **Authoritative References:** See the [D8 Tools & MCP Study Guide](../Domain-Study-Guides/D8-Tools-and-MCP.md) for the complete Built-in vs. Custom vs. Skill vs. `MCP` decision matrix, `strict: true` (`additionalProperties: false`) schema rules, `isError` (`MCP`) vs. `is_error` (Messages API) details, and `OAuth 2.1` + `Origin` security requirements; and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for `mcp>=2.0.0` import updates.
+- **Related Scenarios:** See `S22` in [`Scenarios.md`](./Scenarios.md) for a focused single-domain drill.
 
 ---
 
@@ -41,29 +42,24 @@ config:
     padding: 16
 ---
 flowchart TD
-    Need["New Capability Needed"] --> Q1{"Procedural playbook\nwith no live external API?"}
+    Need["New Capability Needed"] --> Q1{"Procedural playbook\nwith no live API?"}
     Q1 -->|"Yes"| Skill["SKILL.md\n(Procedural Playbook)"]
     Q1 -->|"No (Live I/O)"| Q2{"Shared across multiple\nClaude apps / teams?"}
     Q2 -->|"No (Single local app)"| Custom["Custom Tool\n(in-process function)"]
-    Q2 -->|"Yes"| MCP["MCPServer\n(from mcp.server import MCPServer)"]
+    Q2 -->|"Yes"| MCP["MCPServer\n(mcp.server.MCPServer)"]
     MCP --> Trans{"Local CLI subprocess\nor shared remote service?"}
     Trans -->|"Local machine"| Stdio["stdio Transport"]
     Trans -->|"Shared remote HTTP"| HTTP["Streamable HTTP\n(streamable_http_client +\nOAuth 2.1 + Origin check)"]
 ```
 
-### Step-by-Step Walkthrough of Tool & `MCP` Design
-1. **Pick the right capability (`D8.3`):** Use `SKILL.md` for reusable procedural instructions, a custom in-process tool for a single app, and `MCPServer` when multiple Claude apps share live external input/output (`I/O`).
-2. **Pick the right transport (`D8.2`):** Use `stdio` for local single-user subprocesses; use Streamable HTTP (`streamable_http_client`) with `OAuth 2.1` and `Origin` header validation for shared remote services.
-3. **Fix parameter confusion in the schema (`D8.1`):** Instead of creating duplicate tools (`check_stock_by_name`), set `"strict": True` (requiring `additionalProperties: false`), include an explicit format example (`'SKU-1234'`), and return a structured recovery error on bad input.
-4. **Shape outputs & scale with `tool_search` (`D8.1`):** Return only minimal actionable fields, set `isError: False` for valid empty results, and enable `tool_search` when catalogs reach `45+` tools.
+1. **Pick the capability & transport (`D8.2`, `D8.3`):** Use `SKILL.md` for procedural checklists, custom in-process tools for single-app logic, and `MCPServer` over `stdio` (local) or Streamable HTTP with `OAuth 2.1` + `Origin` checks (shared remote).
+2. **Fix schema confusion & shape outputs (`D8.1`):** Clarify parameter formats with examples (`'SKU-1234'`), return structured recovery errors, trim `45-KB` rows to actionable fields, return `isError: False` on valid empty sets, and enable `tool_search` for `45+` tools.
 
 ---
 
 ## 4. Usage Flow 1: `MCPServer` v2 With Response Shaping & Recovery Errors (`D8.1`, `D8.2`)
 
-**Use Case:** A web desk, a Slack bot, and Claude Code all need live inventory lookups. Previously, Claude passed product names (`"Blue Widget"`) into `check_stock(sku_id)`, received a vague `"error"`, and raw calls returned `45-KB` JSON rows.
-
-### Complete Python 3.12+ `MCPServer` (`mcp>=2.0.0`) Implementation
+**Scenario Delta:** A web desk, Slack bot, and Claude Code share live inventory lookups. Replace legacy `FastMCP` with `MCPServer`, guide Claude away from passing product names via a structured recovery error, and shape `45-KB` warehouse records down to 3 fields (connecting remotely via `from mcp.client.streamable_http import streamable_http_client`).
 
 ```python
 import re
@@ -77,67 +73,19 @@ SKU_PATTERN = re.compile(r"^SKU-\d{4,}$")
 def check_stock(sku_id: str) -> dict[str, object]:
     """Look up live stock using exact SKU format, e.g. 'SKU-1234'. Never pass a product name."""
     if not SKU_PATTERN.match(sku_id):
-        # Structured recovery error guides Claude to ask or look up the SKU instead of guessing.
         return {
             "error": "invalid_sku_format",
             "received": sku_id,
             "hint": "Pass an exact SKU matching 'SKU-<digits>' (for example, 'SKU-1234').",
         }
-
-    # Shape the 45-KB warehouse record down to the 3 actionable fields Claude needs.
-    return {
-        "sku_id": sku_id,
-        "available_qty": 42,
-        "warehouse_code": "US-EAST-2",
-    }
+    return {"sku_id": sku_id, "available_qty": 42, "warehouse_code": "US-EAST-2"}
 ```
 
-### Connecting From a Remote Client (`streamable_http_client`)
-```python
-from mcp.client.streamable_http import streamable_http_client
-
-# Connect to the remote OAuth 2.1-protected MCPServer (note the underscore in streamable_http_client):
-# async with streamable_http_client("https://mcp.internal/mcp", http_client=oauth_httpx) as (read, write, _):
-#     ...
-```
-
-**Sample `MCP` `CallToolResult` for a valid search returning `0` items:**
-```json
-{
-  "isError": false,
-  "content": [
-    {
-      "type": "text",
-      "text": "{\"count\": 0, \"matches\": []}"
-    }
-  ]
-}
-```
-Remember: `0` matches is a valid empty set (`isError: false` in `MCP`), whereas `is_error` (snake_case) is used inside Messages API `tool_result` blocks.
+Remember: return `isError: false` in `MCP` `CallToolResult` for valid empty search results (`{"count": 0, "matches": []}`), whereas `is_error` (snake_case) belongs in Messages API `tool_result` blocks. See the [D8 Study Guide](../Domain-Study-Guides/D8-Tools-and-MCP.md) for the full `streamable_http_client` and `tool_search` setup.
 
 ---
 
-## 5. Decision Tree: Spotting the Exam Trap Fast
-
-```mermaid
----
-config:
-  htmlLabels: false
-  fontFamily: "Arial, sans-serif"
-  flowchart:
-    padding: 16
----
-flowchart TD
-    Q{"What tool or MCP bug\nappears in the stem?"} -->|"Code imports FastMCP or\nstreamablehttp_client"| S1["D8.2: Upgrade to MCPServer\n+ streamable_http_client\n(mcp >= 2.0.0)"]
-    Q -->|"Valid search with 0 hits\nsets isError: True"| S2["D8.1: Return isError: False\non valid empty result sets"]
-    Q -->|"Claude passes product name\ninstead of SKU-1234"| S3["D8.1: Clarify schema +\nexample + recovery error\n(no duplicate tool)"]
-    Q -->|"50+ tool schemas bloat\nprompt-cache prefix"| S4["D8.1: Enable tool_search\n(regex or bm25)"]
-    Q -->|"App trusts readOnlyHint\nin ToolAnnotations"| S5["D8.1: Treat ToolAnnotations\nas untrusted; enforce in\nPreToolUse / server auth"]
-```
-
----
-
-## 6. Practice Questions (Try Before Peeking!)
+## 5. Practice Questions (Try Before Peeking!)
 
 ### Q1. Shared Inventory REST API Across 3 Claude Apps
 A web desk, a Slack bot, and Claude Code all need live access to an internal inventory REST API. Currently Claude passes product names into `check_stock(sku_id)`, receives `"error"`, and raw calls return `45-KB` `JSON` rows. What is the right architecture on `mcp==2.3.0`?
@@ -185,10 +133,6 @@ An agent connects to an `MCPServer` exposing `55` enterprise tools, causing high
 
 ---
 
-## 7. Self-Check & Exam-Day Memory Hook
+## 6. Self-Check & Exam-Day Memory Hook
 
-- [ ] I know `MCPServer` + `streamable_http_client` (`mcp>=2.0.0`) replaced `FastMCP` + `streamablehttp_client`.
-- [ ] I know `isError: False` for empty search results, `isError` (`MCP`) vs. `is_error` (Messages API), and `tool_search` for `45+` tools.
-- [ ] I treat `ToolAnnotations` as untrusted hints, secure Streamable HTTP with `OAuth 2.1` + `Origin`, and choose cleanly between Built-in, Custom Tool, `SKILL.md`, and `MCPServer`.
-
-**Exam-Day Memory Hook:** *"Use Skills for portable recipes, custom tools for single-app logic, and `MCPServer` (`OAuth 2.1` + `Origin`) for shared external `I/O`; shape tool responses, return `isError: False` on valid empty sets, and enable `tool_search` once a catalog grows past 20–45+ tools."*
+**Exam-Day Memory Hook:** *"Use `SKILL.md` for portable recipes, custom tools for single-app logic, and `MCPServer` (`mcp>=2.0.0`, `streamable_http_client`, `OAuth 2.1` + `Origin`) for shared external `I/O`; shape tool responses, return `isError: False` on valid empty sets, treat `ToolAnnotations` as untrusted hints, and enable `tool_search` once a catalog grows past `20–45+` tools."*

@@ -1,12 +1,12 @@
 # 💰 Deep-Dive Scenario: Prompt Caching, Model Tiers & Cost Cliffs (`CCDV-F v1.1`)
 
-> 🔗 **Cross-Domain Synthesis:** Unifies `S15` (`D5.2`) and `S16` (`D5.3`) in [`Scenarios.md`](./Scenarios.md) with `D2.1` (Message Batches stacking) into a complete visual cost-optimization playbook with Python 3.12+ examples and worked token math.
+> 🔗 **Cross-Domain Synthesis:** Unifies `S15` (`D5.2`) and `S16` (`D5.3`) in [`Scenarios.md`](./Scenarios.md) with `D2.1` (Message Batches stacking) into a visual cost-optimization playbook with Python 3.12+ examples and worked token math.
 
 ---
 
 ## 1. The Big Picture (In Plain English)
 
-Teams often add `cache_control` breakpoints and still see `0%` cache hits—or switch long prompts to `claude-haiku-5-5` expecting lower bills only to watch costs surge. On the `CCDV-F v1.1` exam, cost optimization is never "guess the cheapest model"; it is checking **exact prefix order**, **model-specific minimum token floors**, **cache-busting parameters**, and **prompt-length price cliffs**.
+Teams often add `cache_control` breakpoints and still see `0%` cache hits—or switch long prompts to `claude-haiku-5-5` expecting lower bills only to watch costs surge. On `CCDV-F v1.1`, cost optimization requires checking **exact prefix order**, **model-specific minimum token floors**, **cache-busting parameters**, and **prompt-length price cliffs**.
 
 **Everyday Analogy — A Reusable Rubber Stamp vs. Re-Typing Every Form:**
 Prompt caching is like pre-inking a shared rubber stamp for the top of 1,000 forms. If you put today's date *above* the shared paragraph, or change the ink color (`output_config.effort`) on every form, the stamp never matches—so you pay a `1.25x`–`2.0x` setup fee for zero reuse.
@@ -22,7 +22,10 @@ Prompt caching is like pre-inking a shared rubber stamp for the top of 1,000 for
 
 ---
 
-> 📖 **Core Terminology:** See [D5 Study Guide](../Domain-Study-Guides/D5-Model-Selection-and-Optimization.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
+## 2. Core Terminology & Study-Guide Anchor
+
+- **Authoritative References:** See the [D5 Model Selection & Optimization Study Guide](../Domain-Study-Guides/D5-Model-Selection-and-Optimization.md) for the complete 4-tier cache token floor table (`512`, `1,024`, `2,048`, `4,096`), `5m` vs. `1h` Time-To-Live (`TTL`) multipliers, and invalidation rules; the [D2 Applications & Integration Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md) for Message Batches (`D2.1`); and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for exam-day token formulas.
+- **Related Scenarios:** See `S15` and `S16` in [`Scenarios.md`](./Scenarios.md) for focused single-domain drills.
 
 ---
 
@@ -40,28 +43,20 @@ flowchart TD
     Req["Incoming Request"] --> Tier{"Prompt > 100K\ntokens?"}
     Tier -->|"Yes"| Sonnet["Use claude-sonnet-5-5\n(Avoid Haiku 5x cliff)"]
     Tier -->|"No (<= 100K)"| Haiku["claude-haiku-5-5\nfor fast routing/QA"]
-    Sonnet --> Order["Verify Prefix Order:\nTools -> System -> Messages"]
+    Sonnet --> Order["Verify Prefix Order:\nTools -> System ->\nMessages"]
     Haiku --> Order
     Order --> Floor{"Static Prefix >=\nModel Token Floor?"}
-    Floor -->|"No"| Expand["Pad/Combine Static Context\nor Move to 5.5 (512)"]
+    Floor -->|"No"| Expand["Pad Static Context\nor Move to 5.5 (512)"]
     Floor -->|"Yes"| Params{"Toggling effort\nor citations?"}
     Params -->|"Yes"| Pin["Keep effort & citations\nconstant across turns"]
     Params -->|"No"| Hit["Cache Hit (0.1x / 0.05x)\n+ Optional 50% Batch"]
 ```
 
-### All 4 Model-Specific Cache Token Floors
-- **`512` tokens:** `5.2` / `5.5` (`claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`)
-- **`1,024` tokens:** `claude-sonnet-4-6`, `claude-sonnet-4-8`, `claude-sonnet-5`
-- **`2,048` tokens:** `claude-opus-4-7`
-- **`4,096` tokens:** `claude-opus-4-5`, `claude-opus-4-6`, `claude-haiku-4-5`
-
 ---
 
 ## 4. Usage Flow 1: Layered Breakpoints & Usage Verification (`D5.3`)
 
-**Use Case:** An internal support assistant sends `1,800` tokens of static tools and policy on every call, followed by a unique `200`-token user question.
-
-### Step-by-Step Python 3.12+ Implementation
+**Scenario Delta:** An assistant sends `1,800` tokens of static tools and policy before a unique `200`-token user query. Place `cache_control` in `Tools -> System -> Messages` order, keep `output_config.effort` constant, and sum all three input counters (`input_tokens + cache_creation_input_tokens + cache_read_input_tokens`) to verify `cache_read_input_tokens > 0`.
 
 ```python
 from typing import Any
@@ -69,73 +64,32 @@ from anthropic import Anthropic
 
 
 def query_with_layered_cache(
-    client: Anthropic,
-    static_tools: list[dict[str, Any]],
-    static_policy: str,
-    user_question: str,
+    client: Anthropic, static_tools: list[dict[str, Any]], static_policy: str, user_question: str
 ) -> dict[str, Any]:
     """Place cache_control breakpoints in exact Tools -> System -> Messages order."""
-    # Mark the final static tool so the entire tools block is breakpoint 1.
-    cached_tools = [
-        *static_tools[:-1],
-        {**static_tools[-1], "cache_control": {"type": "ephemeral"}},
-    ]
-
+    cached_tools = [*static_tools[:-1], {**static_tools[-1], "cache_control": {"type": "ephemeral"}}]
     response = client.messages.create(
-        model="claude-sonnet-5-5",  # 512-token cache floor; avoid Haiku >100K cliff
+        model="claude-sonnet-5-5",  # 512-token floor; avoids Haiku >100K 5x cliff
         max_tokens=1024,
-        # Keep effort constant across cached turns so the cache key never busts.
-        output_config={"effort": "low"},
+        output_config={"effort": "low"},  # Keep constant across turns or cache busts
         tools=cached_tools,
-        system=[
-            {
-                "type": "text",
-                "text": static_policy,
-                "cache_control": {"type": "ephemeral"},  # Breakpoint 2
-            }
-        ],
-        # Dynamic per-request query stays uncached at the very end.
+        system=[{"type": "text", "text": static_policy, "cache_control": {"type": "ephemeral"}}],
         messages=[{"role": "user", "content": user_question}],
     )
-
     usage = response.usage
-    # Sum all three input counters because Anthropic reports uncached, write, and read tokens separately.
-    total_input = (
-        usage.input_tokens
-        + getattr(usage, "cache_creation_input_tokens", 0)
-        + getattr(usage, "cache_read_input_tokens", 0)
-    )
-    return {
-        "text": "".join(block.text for block in response.content if block.type == "text"),
-        "total_input_tokens": total_input,
-        "cache_read_tokens": getattr(usage, "cache_read_input_tokens", 0),
-    }
+    cache_read = getattr(usage, "cache_read_input_tokens", 0)
+    total_in = usage.input_tokens + getattr(usage, "cache_creation_input_tokens", 0) + cache_read
+    return {"total_input_tokens": total_in, "cache_read_tokens": cache_read}
 ```
 
-**Sample Turn 2 cache-hit `usage` payload:**
-Always sum all three input counters (`input_tokens + cache_creation_input_tokens + cache_read_input_tokens`) for accurate token accounting and verify `cache_read_input_tokens > 0`:
-
-```json
-{
-  "stop_reason": "end_turn",
-  "usage": {
-    "input_tokens": 64,
-    "cache_creation_input_tokens": 0,
-    "cache_read_input_tokens": 1800,
-    "output_tokens": 79
-  }
-}
-```
+See the [D5 Study Guide](../Domain-Study-Guides/D5-Model-Selection-and-Optimization.md) for the full `usage` payload breakdown and all 4 model-specific token floors.
 
 ---
 
 ## 5. Usage Flow 2: Rolling Breakpoints & Batch Stacking (`D2.1`, `D5.3`)
 
-**Use Case 1 (25-Turn Agent):** Place a rolling `cache_control` breakpoint on the last content block of the latest stable turn in `messages` (moving it forward each turn, up to Anthropic's 4-breakpoint limit) so turns `1–24` are read from cache on turn `25`.
-
-**Use Case 2 (Overnight Non-ZDR Backlog):** Stack **Message Batches (`50%` discount)** with **5-minute prompt caching** (`0.1x` read) for 100+ archived documents sharing a `1,800`-token rubric:
-
-### Worked Cost Trace: 100 Requests (`1,800` Static + `200` Dynamic Tokens)
+- **25-Turn Agent (Rolling Breakpoint):** Move a single `cache_control` breakpoint onto the last content block of the latest stable turn in `messages` (up to Anthropic's 4-breakpoint limit) so turns `1–24` are read from cache on turn `25`.
+- **Overnight Non-Zero-Data-Retention (`Non-ZDR`) Backlog:** Stack **Message Batches (`50%` discount)** with **5-minute prompt caching (`0.1x` read)** for `100` requests sharing a `1,800`-token rubric + `200` dynamic tokens:
 
 | Configuration | Request 1 Cost Units | Requests 2–100 Cost Units | Total Cost Units |
 |---|---|---|---|
@@ -145,101 +99,54 @@ Always sum all three input counters (`input_tokens + cache_creation_input_tokens
 
 ---
 
-## 6. Decision Tree: Spotting the Exam Trap Fast
+## 6. Practice Questions (Try Before Peeking!)
 
-```mermaid
----
-config:
-  htmlLabels: false
-  fontFamily: "Arial, sans-serif"
-  flowchart:
-    padding: 16
----
-flowchart TD
-    Q{"What cost or cache bug\nappears in the stem?"} -->|"0 cache reads on\n1,500-tok prompt on opus-4-7"| S1["D5.3: Below 2,048 floor;\ncross floor or use 5.5 (512)"]
-    Q -->|"0 cache reads after\ndynamic user text"| S2["D5.3: Enforce exact order\nTools -> System -> Messages"]
-    Q -->|"Cache busts every turn\ndespite identical text"| S3["D5.3: Stop toggling effort,\ncitations, or tool_choice"]
-    Q -->|"Haiku 5.5 bill spikes\non 130K-token threads"| S4["D5.2: Avoid >100K 5x cliff;\nroute to claude-sonnet-5-5"]
-    Q -->|"Overnight non-ZDR job\nwith shared 2.5K rubric"| S5["D2.1+D5.3: Stack Message\nBatches (50%) + Cache"]
-```
+### Q1. Diagnosing `0` Cache Reads Across Token Floors and `effort` Toggling
+A `claude-opus-4-7` service has a `1,500`-token static `Tools + System` prefix with `cache_control` at the end of `system`, yet logs `0` cache reads. A team also plans to toggle `output_config.effort` between `"low"` and `"high"` per turn once caching works. What two issues must be fixed?
 
----
-
-## 7. Practice Questions (Try Before Peeking!)
-
-### Q1. Zero Cache Reads on `claude-opus-4-7`
-A service on `claude-opus-4-7` has a `400`-token static `tools` list followed by a `1,100`-token static `system` prompt (`1,500` tokens total) with `cache_control` at the end of `system`. Metrics show `0` cache reads across 5,000 requests. Why?
-
-- **A)** `tools` must come after `system` for caching to work.
-- **B)** `1,500` tokens is below `claude-opus-4-7`'s **`2,048`-token** minimum cacheable floor.
-- **C)** The 5-minute `TTL` is too short; switching to the 1-hour `TTL` activates caching.
-- **D)** Prompt caching is unsupported on `claude-opus-4-7`.
+- **A)** `1,500` tokens is below `claude-opus-4-7`'s **`2,048`-token** floor, and toggling **`output_config.effort`** invalidates cached blocks across turns.
+- **B)** `tools` must come after `system`, and `temperature=0.0` is required for caching.
+- **C)** Switching `TTL` from `5m` to `1h` lowers the floor to `512` tokens and ignores `effort` changes.
+- **D)** `claude-opus-4-7` does not support prompt caching on `system` blocks.
 
 <details>
 <summary>Show Answer & Explanation</summary>
 
-- **Domain & Main Topic:** `D5.3` (Cost Diagnosis and Optimization — Token Floors)
-- **Why Correct (`B`):** `claude-opus-4-7` requires at least **`2,048` tokens** before a breakpoint activates. `400 + 1,100 = 1,500 < 2,048`, so every request is processed uncached.
+- **Domain & Main Topic:** `D5.3` (Cost Diagnosis — Token Floors & Cache Invalidation)
+- **Why Correct (`A`):** `claude-opus-4-7` requires at least **`2,048` tokens** before caching activates (`1,500 < 2,048`), and `output_config.effort` is part of the cache key—toggling it invalidates the cache even when prompt text is identical.
 - **Why Other Options Are Incorrect:**
-  - **A is wrong:** The required order is `Tools -> System -> Messages`, which the service already follows.
-  - **C is wrong:** Changing `TTL` (`5m` vs. `1h`) never lowers the model's minimum token floor.
-  - **D is wrong:** `claude-opus-4-7` supports prompt caching once the `2,048`-token floor is met.
-- **When to Pick Which (Exam Hint):** Memorize the 4 floors: `512` (`5.2`/`5.5`), `1,024` (`sonnet-4-6`/`4-8`/`5`), `2,048` (`opus-4-7`), `4,096` (`opus-4-5`/`4-6`/`haiku-4-5`).
+  - **B is wrong:** Required order is `Tools -> System -> Messages`, and `temperature=0.0` returns `HTTP 400` on `4.7+`/`5.x`.
+  - **C is wrong:** Changing `TTL` never lowers a model's minimum token floor or bypasses `effort` invalidation.
+  - **D is wrong:** `claude-opus-4-7` supports caching once the `2,048`-token floor is met.
+- **When to Pick Which (Exam Hint):** Check the 4 floors (`512`, `1,024`, `2,048`, `4,096`) and keep `effort`, `citations`, and `tool_choice` constant across cached turns.
 
 </details>
 
 ---
 
-### Q2. Choosing Model Tier for `130K`-Token Support Escalations
-A router handles `150` req/s. Short tickets (`<= 20K` tokens) and long escalated threads (`130K` tokens) are both sent to `claude-haiku-5-5` to save money, yet total spend surges. What should change?
+### Q2. Routing `130K`-Token Threads & Stacking Batch Discounts
+A support platform routes both live `130K`-token escalations and an overnight `Non-ZDR` backlog of `10,000` archived tickets (sharing a `2,500`-token rubric) to `claude-haiku-5-5`, causing live spend to surge. What two changes optimize cost?
 
-- **A)** Keep `130K`-token threads on `claude-haiku-5-5` and raise `effort="max"`.
-- **B)** Route `<= 100K`-token tickets to `claude-haiku-5-5` (`effort="low"`) and trim/summarize or route `> 100K`-token escalations to `claude-sonnet-5-5`.
-- **C)** Move the `150` req/s live router to the Message Batches API.
-- **D)** Disable prompt caching so token counts stay smaller.
+- **A)** Keep `130K`-token live threads on `claude-haiku-5-5` with `effort="max"` and disable caching.
+- **B)** Route `> 100K`-token live escalations to **`claude-sonnet-5-5`** (avoiding Haiku's `5x` cliff), and process the overnight `Non-ZDR` backlog with **Message Batches (`50%`) + Prompt Caching**.
+- **C)** Move the live router to Message Batches (`24h` SLA) and keep `130K`-token threads on Haiku `5.5`.
+- **D)** Put per-ticket user text *before* the `2,500`-token rubric in `system`.
 
 <details>
 <summary>Show Answer & Explanation</summary>
 
-- **Domain & Main Topic:** `D5.2` (Model Tier Selection and Release Planning)
-- **Why Correct (`B`):** Prompts exceeding `100K` tokens on `claude-haiku-5-5` hit a **`5x` price cliff**. Keeping Haiku `5.5` below `100K` and routing `> 100K` / complex escalations to `claude-sonnet-5-5` avoids the cliff and improves escalation accuracy.
+- **Domain & Main Topic:** `D5.2`, `D5.3`, & `D2.1` (Model Tier Cliffs & Batch + Cache Stacking)
+- **Why Correct (`B`):** Crossing `100K` tokens on `claude-haiku-5-5` triggers a **`5x` price cliff**, making `claude-sonnet-5-5` cheaper and more accurate for `130K`-token escalations; meanwhile, asynchronous `Non-ZDR` backlogs stack Message Batches (`50%`) with prompt caching (`0.1x` read) for up to `90%` savings.
 - **Why Other Options Are Incorrect:**
   - **A is wrong:** Still hits the `>100K` `5x` price cliff and adds thinking token cost.
-  - **C is wrong:** Batch API is asynchronous (up to `24h`), violating a live `150` req/s router Service Level Agreement (`SLA`).
-  - **D is wrong:** Disabling caching increases input cost rather than fixing the `>100K` cliff.
-- **When to Pick Which (Exam Hint):** Any prompt `> 100K` tokens on `claude-haiku-5-5` is an immediate red flag for the `5x` price cliff.
+  - **C is wrong:** Message Batches is asynchronous (up to `24h`) and violates live routing latency.
+  - **D is wrong:** Placing dynamic text before the static rubric breaks prefix matching (`0%` cache hits).
+- **When to Pick Which (Exam Hint):** Never send `> 100K` tokens to `claude-haiku-5-5`, and stack **Batches + Caching** for async `Non-ZDR` workloads.
 
 </details>
 
 ---
 
-### Q3. Cache Invalidation Despite Identical Prompt Text
-A 20-turn coding agent keeps the exact same `Tools + System` prefix on every turn, yet `cache_read_input_tokens` drops to `0` on turns where the router dynamically switches `output_config.effort` from `"low"` to `"high"`. Why?
+## 7. Self-Check & Exam-Day Memory Hook
 
-- **A)** `output_config.effort` is part of the cache key; toggling it invalidates cached blocks.
-- **B)** Prompt caching only works on turn 1.
-- **C)** You must use `temperature=0.0` for prompt caching to match.
-- **D)** `cache_control` expires after 2 turns.
-
-<details>
-<summary>Show Answer & Explanation</summary>
-
-- **Domain & Main Topic:** `D5.3` (Cache Invalidation Rules)
-- **Why Correct (`A`):** Changing `output_config.effort`, toggling `citations`, or changing `tool_choice` mid-session invalidates cached blocks even when the prompt text is unchanged.
-- **Why Other Options Are Incorrect:**
-  - **B is wrong:** Prompt caching is designed for reuse across many turns.
-  - **C is wrong:** `temperature=0.0` returns `HTTP 400` on `4.7+`/`5.x`.
-  - **D is wrong:** Cache `TTL` is time-based (`5m` or `1h`), not turn-count-based.
-- **When to Pick Which (Exam Hint):** Keep `effort`, `citations`, and `tool_choice` constant across turns that share a cached prefix.
-
-</details>
-
----
-
-## 8. Self-Check & Exam-Day Memory Hook
-
-- [ ] I enforce exact prefix order (`Tools -> System -> Messages`) and know all 4 minimum token floors (`512`, `1,024`, `2,048`, `4,096`).
-- [ ] I know toggling `output_config.effort`, `citations`, or `tool_choice` invalidates cached blocks.
-- [ ] I know `claude-haiku-5-5` hits a `5x` price cliff above `100K` tokens, and Message Batches (`50%`) stacks with prompt caching for non-ZDR backlogs.
-
-**Exam-Day Memory Hook:** *"Cache prefixes hash in `Tools -> System -> Messages` order, require `512` / `1,024` / `2,048` / `4,096` token minimums by model, invalidate if you toggle `effort`, and never feed Haiku `5.5` more than `100K` tokens."*
+**Exam-Day Memory Hook:** *"Cache prefixes hash in `Tools -> System -> Messages` order, require `512` / `1,024` / `2,048` / `4,096` token minimums by model, invalidate if you toggle `effort`, `citations`, or `tool_choice`, and never feed `claude-haiku-5-5` more than `100K` tokens—route `>100K` to Sonnet `5.5` and stack Batches + Caching for async `Non-ZDR` backlogs."*

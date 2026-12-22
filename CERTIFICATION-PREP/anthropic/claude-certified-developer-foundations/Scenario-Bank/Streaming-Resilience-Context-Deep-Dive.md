@@ -1,12 +1,12 @@
 # 🌊 Deep-Dive Scenario: SSE Streaming, Error Semantics & Context Compaction (`CCDV-F v1.1`)
 
-> 🔗 **Cross-Domain Synthesis:** Unifies `S05` (`D2.1`) and `S17` (`D6.1`) in [`Scenarios.md`](./Scenarios.md) with `D2.4` (Integration Resilience) into one end-to-end streaming, recovery, and context-management playbook with runnable Python 3.12+ patterns.
+> 🔗 **Cross-Domain Synthesis:** Unifies `S05` (`D2.1`) and `S17` (`D6.1`) in [`Scenarios.md`](./Scenarios.md) with `D2.4` (Integration Resilience) into one end-to-end streaming, recovery, and context-management playbook.
 
 ---
 
 ## 1. The Big Picture (In Plain English)
 
-Long-running agents and streaming web apps rarely fail with syntax errors—they fail subtly in production:
+Long-running agents and streaming web applications rarely fail with syntax errors—they fail subtly in production:
 - **🫥 Blank UI:** Rendering stops when Claude emits a `thinking` block before a `text` block.
 - **🔁 Retry storm:** Loops hammer an account that already hit its hard billing cap.
 - **⛔ Compaction conflict:** Combining two incompatible context-compaction betas returns Hypertext Transfer Protocol (`HTTP`) `400`.
@@ -27,13 +27,19 @@ Treating `content_block_stop` as the end of a streamed response is like walking 
 
 ---
 
-> 📖 **Core Terminology:** See [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
+## 2. Core Terminology & Study-Guide Anchor
+
+For full wire-format event tables, error-code matrices, and compaction parameter references, see [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md), [D6 Study Guide](../Domain-Study-Guides/D6-Prompt-and-Context-Engineering.md), and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md). In this scenario, focus on four terms:
+- **`content_block_stop` vs. `message_stop`:** `content_block_stop` closes only a single indexed block (`thinking`, `text`, or `tool_use`), whereas `message_stop` is the only signal that the full turn is complete.
+- **`input_json_delta`:** Partial JSON string fragments for a `tool_use` block that must be buffered per `event.index` and parsed only when that block's `content_block_stop` fires.
+- **`enforced_spend_limit_reached`:** A non-retryable `HTTP 429` sub-type indicating a hard workspace billing cap, unlike transient `rate_limit_error`.
+- **Context rot & compaction compatibility:** Performance degrades as stale tool outputs bloat history; prune with `clear_tool_uses_20250919`, optionally pair with `compact-2026-09-04`, and never combine with `compact-2026-01-12`.
 
 ---
 
 ## 3. How the System Works (End-to-End Lifecycle)
 
-The diagram below traces a single streaming request from the moment the `SSE` stream opens until your application either commits a complete response, executes requested tools, or retries a transient failure.
+The diagram below traces a single streaming request from the moment the `SSE` stream opens until your application commits a complete response, executes requested tools, or retries a transient failure.
 
 ```mermaid
 ---
@@ -56,393 +62,101 @@ flowchart TD
 ```
 
 ### Step-by-Step Walkthrough of a Multi-Block Stream
-1. **Connection opens (`message_start`):** The API returns `HTTP 200 OK` and sends `message_start` containing the message ID (`msg_...`) and initial `input_tokens`. No answer text has arrived yet.
-2. **Block `0` streams (`thinking`):** With `thinking={"type": "adaptive"}`, Claude sends `content_block_start` (`index=0`, `type="thinking"`), followed by `thinking_delta` events, and finally `content_block_stop` (`index=0`). Your handler **must keep reading** here.
-3. **Block `1` streams (`text` or `tool_use`):** Claude sends `content_block_start` (`index=1`), streams `text_delta` (or `input_json_delta` fragments for a tool call), and closes block `1` with `content_block_stop` (`index=1`).
-4. **Stop metadata arrives (`message_delta`):** After all content blocks finish, `message_delta` delivers the authoritative `stop_reason` (such as `"end_turn"`, `"tool_use"`, or `"max_tokens"`) and final `output_tokens`.
-5. **Stream terminates (`message_stop`):** Only `message_stop` confirms the response is complete. If the stream closes without `message_stop` or emits `event: error` mid-stream, treat the partial buffer as corrupted and retry cleanly.
+1. **Connection opens (`message_start`):** The API returns `HTTP 200 OK` and sends `message_start` with the message ID and initial `input_tokens`.
+2. **Block `0` streams (`thinking`):** With adaptive thinking enabled, Claude emits `content_block_start` (`index=0`), `thinking_delta` events, and `content_block_stop` (`index=0`). Your handler **must keep reading** here.
+3. **Subsequent blocks stream (`text` or `tool_use`):** Claude opens `index=1` (and `index=2` for tools), streams `text_delta` or `input_json_delta` fragments, and closes each block with `content_block_stop`.
+4. **Stop metadata arrives (`message_delta`):** After all blocks close, `message_delta` delivers the authoritative `stop_reason` (`"end_turn"`, `"tool_use"`, or `"max_tokens"`) and final `output_tokens`.
+5. **Stream terminates (`message_stop`):** Only `message_stop` confirms the response is complete. If the stream closes early or emits `event: error`, discard the partial buffer and retry cleanly.
 
 ---
 
-## 4. Usage Flow 1: Multi-Block `SSE` Streaming & Tool-Use Loop (`D2.1`)
+## 4. Resilient Multi-Block Streaming Pattern (`D2.1` & `D2.4`)
 
-**Use Case:** You are building a live assistant endpoint that uses `thinking={"type": "adaptive"}` and tools (for example, `lookup_order`). You want to stream text to the user as it arrives, assemble tool arguments safely, and continue the conversation when `stop_reason == "tool_use"`.
-
-### Sample `SSE` Wire Sequence (What Actually Travels Over HTTP)
-
-Notice how block `0` (`thinking`), block `1` (`text`), and block `2` (`tool_use`) each have their own `content_block_start` and `content_block_stop`, while `message_delta` and `message_stop` appear only once at the end:
-
-```text
-event: message_start
-data: {"type":"message_start","message":{"id":"msg_01AbC","role":"assistant","usage":{"input_tokens":180}}}
-
-event: content_block_start
-data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"I should check order ORD-10492 first."}}
-event: content_block_stop
-data: {"type":"content_block_stop","index":0}
-
-event: content_block_start
-data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}
-event: content_block_delta
-data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Let me look up that order for you."}}
-event: content_block_stop
-data: {"type":"content_block_stop","index":1}
-
-event: content_block_start
-data: {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_01XyZ","name":"lookup_order","input":{}}}
-event: content_block_delta
-data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"order_id\": \"ORD-10492\"}"}}
-event: content_block_stop
-data: {"type":"content_block_stop","index":2}
-
-event: message_delta
-data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":64}}
-
-event: message_stop
-data: {"type":"message_stop"}
-```
-
-### Complete Python 3.12+ Streaming & Tool-Loop Sample
-
-Using the official `anthropic` Software Development Kit (`SDK`, `v2.14.0+`), `client.messages.stream(...)` gives you both raw `SSE` events and `stream.get_final_message()`, which preserves `ThinkingBlock` signatures verbatim when you append the assistant turn back into `messages`:
+The Python 3.12+ function below combines multi-block `SSE` parsing (`thinking`, `text`, and `tool_use` JSON buffering) with domain-accurate retry classification. For the raw `SSE` wire format, `tool_result` continuation, and full status-code reference, see [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md).
 
 ```python
-import json
-from typing import Any
-from anthropic import Anthropic
-
-
-def stream_one_turn(
-    client: Anthropic,
-    messages: list[dict[str, Any]],
-    tools: list[dict[str, Any]],
-) -> tuple[str, str | None, list[dict[str, Any]], Any]:
-    """Stream one Messages API turn across thinking, text, and tool_use blocks."""
-    text_chunks: list[str] = []
-    tool_json_buffers: dict[int, list[str]] = {}
-    tool_meta: dict[int, dict[str, str]] = {}
-    parsed_tools: list[dict[str, Any]] = []
-    stop_reason: str | None = None
-    saw_message_stop = False
-
-    with client.messages.stream(
-        model="claude-haiku-5-5",
-        max_tokens=2048,
-        thinking={"type": "adaptive"},
-        tools=tools,
-        messages=messages,
-    ) as stream:
-        for event in stream:
-            if event.type == "content_block_start":
-                block = event.content_block
-                if block.type == "tool_use":
-                    tool_meta[event.index] = {"id": block.id, "name": block.name}
-                    tool_json_buffers[event.index] = []
-
-            elif event.type == "content_block_delta":
-                if event.delta.type == "text_delta":
-                    text_chunks.append(event.delta.text)
-                elif event.delta.type == "input_json_delta":
-                    tool_json_buffers[event.index].append(event.delta.partial_json)
-                elif event.delta.type == "thinking_delta":
-                    # Optional: forward reasoning trace to an internal debug log.
-                    pass
-
-            elif event.type == "content_block_stop":
-                # Only finalize the block that just closed; NEVER break the loop here.
-                if event.index in tool_meta:
-                    raw_args = "".join(tool_json_buffers[event.index]) or "{}"
-                    meta = tool_meta[event.index]
-                    parsed_tools.append(
-                        {"id": meta["id"], "name": meta["name"], "input": json.loads(raw_args)}
-                    )
-
-            elif event.type == "message_delta":
-                stop_reason = getattr(event.delta, "stop_reason", None)
-
-            elif event.type == "error":
-                raise RuntimeError(f"Mid-stream SSE error: {event.error.type}")
-
-            elif event.type == "message_stop":
-                saw_message_stop = True
-
-        if not saw_message_stop:
-            raise RuntimeError("Stream ended before message_stop; discarding partial output.")
-
-        final_message = stream.get_final_message()
-
-    return "".join(text_chunks), stop_reason, parsed_tools, final_message
-```
-
-**How to handle `stop_reason == "tool_use"` cleanly:**
-1. Append `{"role": "assistant", "content": final_message.content}` **unchanged** so `ThinkingBlock` cryptographic signatures remain intact (stripping or modifying thinking blocks causes `HTTP 400`).
-2. Execute each tool in `parsed_tools` and append a single `user` message containing one `tool_result` block per `tool_use.id`.
-3. For asynchronous web backends (such as FastAPI), swap `Anthropic` for `AsyncAnthropic` and use `async with client.messages.stream(...) as stream:` with `async for event in stream:`.
-
-```python
-# Continuing the conversation after stop_reason == "tool_use"
-if stop_reason == "tool_use":
-    messages.append({"role": "assistant", "content": final_message.content})
-    tool_results = [
-        {
-            "type": "tool_result",
-            "tool_use_id": call["id"],
-            "content": run_tool(call["name"], call["input"]),
-        }
-        for call in parsed_tools
-    ]
-    messages.append({"role": "user", "content": tool_results})
-```
-
----
-
-## 5. Usage Flow 2: Error Classification & Mid-Stream Recovery (`D2.4`)
-
-**Use Case:** Your production service calls Claude under heavy traffic. Sometimes it hits a transient rate limit (`429`) or server overload (`529`), and occasionally a workspace hits its hard monthly spend limit (`429 enforced_spend_limit_reached`) or sends a malformed request (`400`). You need a retry wrapper that recovers from transient glitches without triggering a retry storm on permanent failures.
-
-### Retry Decision Table
-
-| Error Condition | Retryable? | Root Cause | Required Engineering Action |
-|---|---|---|---|
-| `429` (`rate_limit_error`) | **Yes** | Transient `RPM`, `ITPM`, or `OTPM` quota burst | Retry with exponential backoff plus random jitter; respect `Retry-After` if present |
-| `429` (`enforced_spend_limit_reached`) | **No (Fail Fast)** | Workspace hit its hard billing spend cap | Halt retries immediately, log `request-id`, and alert billing/operations |
-| `529` (`overloaded_error`) or `500`/`502`/`503` | **Yes** | Temporary Anthropic capacity or upstream server spike | Discard any partial stream buffer and retry with exponential backoff plus jitter |
-| Mid-stream `event: error` | **Yes** | Stream failed after `HTTP 200` headers were sent | Discard partial text/JSON (never parse truncated JSON), log `request-id`, and retry |
-| `400`, `401`, `403`, `404` | **No (Fail Fast)** | Invalid schema/beta combo, bad key, or missing model | Fix the request or credentials; retrying will fail every time |
-
-### Complete Python 3.12+ Resilient Retry Wrapper
-
-```python
-import logging
-import random
-import time
+import json, random, time
 from typing import Any
 from anthropic import Anthropic, APIStatusError, APITimeoutError, RateLimitError
 
-logger = logging.getLogger(__name__)
 
-
-def call_stream_with_resilience(
-    client: Anthropic,
-    messages: list[dict[str, Any]],
-    max_attempts: int = 4,
-) -> tuple[str, str | None]:
-    """Stream a Messages API response with domain-accurate retry classification."""
+def stream_turn_with_resilience(
+    client: Anthropic, messages: list[dict[str, Any]], tools: list[dict[str, Any]], max_attempts: int = 4
+) -> tuple[str, str | None, list[dict[str, Any]], Any]:
+    """Stream one multi-block turn with safe JSON buffering and retry classification."""
     for attempt in range(1, max_attempts + 1):
-        text_chunks: list[str] = []
-        stop_reason: str | None = None
-        saw_message_stop = False
-
+        text_chunks, json_bufs, tool_meta, parsed_tools = [], {}, {}, []
+        stop_reason, saw_stop = None, False
         try:
             with client.messages.stream(
-                model="claude-haiku-5-5",
-                max_tokens=1024,
-                messages=messages,
+                model="claude-haiku-5-5", max_tokens=2048,
+                thinking={"type": "adaptive"}, tools=tools, messages=messages,
             ) as stream:
-                for event in stream:
-                    if event.type == "content_block_delta" and event.delta.type == "text_delta":
-                        text_chunks.append(event.delta.text)
-                    elif event.type == "message_delta":
-                        stop_reason = getattr(event.delta, "stop_reason", None)
-                    elif event.type == "message_stop":
-                        saw_message_stop = True
-                    elif event.type == "error":
-                        raise RuntimeError(f"Mid-stream SSE error: {event.error.type}")
-
-            if not saw_message_stop:
-                raise RuntimeError("Stream ended before message_stop.")
-            return "".join(text_chunks), stop_reason
-
+                for ev in stream:
+                    if ev.type == "content_block_start" and ev.content_block.type == "tool_use":
+                        tool_meta[ev.index] = {"id": ev.content_block.id, "name": ev.content_block.name}
+                        json_bufs[ev.index] = []
+                    elif ev.type == "content_block_delta":
+                        if ev.delta.type == "text_delta":
+                            text_chunks.append(ev.delta.text)
+                        elif ev.delta.type == "input_json_delta":
+                            json_bufs[ev.index].append(ev.delta.partial_json)
+                    elif ev.type == "content_block_stop" and ev.index in tool_meta:
+                        meta = tool_meta[ev.index]
+                        parsed_tools.append({**meta, "input": json.loads("".join(json_bufs[ev.index]) or "{}")})
+                    elif ev.type == "message_delta":
+                        stop_reason = getattr(ev.delta, "stop_reason", None)
+                    elif ev.type == "error":
+                        raise RuntimeError(f"Mid-stream SSE error: {ev.error.type}")
+                    elif ev.type == "message_stop":
+                        saw_stop = True
+                if not saw_stop:
+                    raise RuntimeError("Stream truncated before message_stop.")
+                return "".join(text_chunks), stop_reason, parsed_tools, stream.get_final_message()
         except RateLimitError as exc:
-            # Inspect the 429 body: hard spend caps must NEVER be retried.
-            if "enforced_spend_limit_reached" in str(exc).lower():
-                logger.error("Spend cap reached; halting retries. request_id=%s", getattr(exc, "request_id", None))
-                raise RuntimeError("Workspace spend limit reached; halt retries and alert billing.") from exc
-            if attempt == max_attempts:
+            if "enforced_spend_limit_reached" in str(exc).lower() or attempt == max_attempts:
                 raise
-
-        except (APITimeoutError, RuntimeError) as exc:
-            # Handles socket timeouts and mid-stream SSE error/truncation events.
-            logger.warning("Transient stream failure on attempt %d: %s", attempt, exc)
-            if attempt == max_attempts:
-                raise
-
         except APIStatusError as exc:
-            # Retry only transient 5xx / 529 overloaded errors; fail fast on 400/401/403/404.
             if exc.status_code not in (500, 502, 503, 529) or attempt == max_attempts:
-                logger.error("Non-retryable API error %s: %s", exc.status_code, exc)
                 raise
-
-        # Exponential backoff with random jitter prevents synchronized retry storms.
-        delay = min(16.0, (2 ** (attempt - 1)) + random.uniform(0.0, 0.5))
-        time.sleep(delay)
-
+        except (APITimeoutError, RuntimeError):
+            if attempt == max_attempts:
+                raise
+        time.sleep(min(16.0, (2 ** (attempt - 1)) + random.uniform(0.0, 0.5)))
     raise RuntimeError("Exhausted retry attempts.")
 ```
 
+When `stop_reason == "tool_use"`, append `{"role": "assistant", "content": final_message.content}` **unchanged** (preserving `ThinkingBlock` cryptographic signatures) followed by a `user` turn containing one `tool_result` block per `tool_use.id`.
+
 ---
 
-## 6. Usage Flow 3: Long-Session Context Pruning & Compaction (`D6.1`)
+## 5. Long-Session Context Pruning & Compaction (`D6.1`)
 
-**Use Case:** A 30-turn coding agent runs `pytest` and `git diff` 20 times, bloating the conversation to `120K` tokens. Latency spikes, early architectural constraints start getting ignored (**context rot**), and an engineer tries to enable both `compact-2026-01-12` and `clear_tool_uses_20250919` in the same request, causing `HTTP 400`.
-
-### Step-by-Step Context Hygiene Playbook
-1. **Shape tool outputs first:** Return only the failing test names and last 20 lines of tracebacks from `run_tests` instead of dumping 50 KB of passing logs.
-2. **Isolate noisy work in subagents:** Run broad codebase searches or multi-file test suites in a subagent so only a concise summary enters the main orchestrator's context.
-3. **Prune stale tool results with `context-management-2025-06-27`:** Use `clear_tool_uses_20250919` to strip older tool payloads once input tokens cross a threshold (for example, `40_000`).
-4. **Add on-demand compaction (`compact-2026-09-04`) when needed—never `compact-2026-01-12` alongside tool clearing:** Combining `compact-2026-01-12` (threshold compaction) with `clear_tool_uses_20250919` returns `HTTP 400`. Pairing `clear_tool_uses_20250919` with `compact-2026-09-04` is valid and avoids the conflict.
-5. **Pin exact Case Facts outside rolling summaries:** Compaction can round exact values (turning `$149.99` into `~$150`). Keep critical identifiers, dollar amounts, and constraints in a pinned `<case_facts>` block in `system` or at the top of context.
-6. **Start fresh with `/clear` on task switches:** When a developer switches from debugging billing to an unrelated UI repository, run `/clear` instead of `/compact` so old billing context does not pollute the new task.
-
-### Complete Python 3.12+ Context Management Sample
+When multi-turn tool runs bloat history past `40K`–`120K` tokens, combine four defenses instead of letting context rot set in:
+1. **Shape tool outputs & isolate noisy runs:** Return concise failure summaries from tools, and run broad test suites in subagents.
+2. **Prune stale tool results safely:** Use `betas=["context-management-2025-06-27", "compact-2026-09-04"]` with `clear_tool_uses_20250919`—**never** pair `clear_tool_uses_20250919` with `compact-2026-01-12` (`HTTP 400`).
+3. **Pin exact Case Facts:** Keep critical IDs, dollar amounts, and constraints in a `<case_facts>` block in `system` so compaction never rounds `$149.99` to `~$150`.
+4. **Use `/clear` on task switches:** Start a fresh session instead of `/compact` when switching to an unrelated repository or task.
 
 ```python
-from typing import Any
-from anthropic import Anthropic
-
-client = Anthropic()
-
-# INVALID (returns HTTP 400): Never combine threshold compaction (compact-2026-01-12)
-# with context-management-2025-06-27 (clear_tool_uses_20250919) in the same request.
-# bad_response = client.beta.messages.create(
-#     model="claude-haiku-5-5",
-#     max_tokens=1024,
-#     betas=["context-management-2025-06-27", "compact-2026-01-12"],
-#     context_management={"edits": [{"type": "clear_tool_uses_20250919"}]},
-#     messages=messages,
-# )
-
-
-def call_with_pruning_and_pinned_facts(
-    messages: list[dict[str, Any]],
-    case_facts: str,
-) -> Any:
-    """Prune stale tool payloads safely while pinning exact Case Facts."""
-    response = client.beta.messages.create(
-        model="claude-haiku-5-5",
-        max_tokens=1024,
-        system=[
-            {
-                "type": "text",
-                "text": (
-                    "You are a senior debugging assistant.\n"
-                    f"<case_facts>\n{case_facts}\n</case_facts>"
-                ),
-            }
-        ],
-        # VALID: pair tool-output pruning with on-demand compaction (compact-2026-09-04).
-        betas=["context-management-2025-06-27", "compact-2026-09-04"],
-        context_management={
-            "edits": [
-                {
-                    "type": "clear_tool_uses_20250919",
-                    "trigger": {"type": "input_tokens", "value": 40_000},
-                }
-            ]
-        },
-        messages=messages,
-    )
-    return response
-```
-
-When the server applies `clear_tool_uses_20250919`, inspect `response.context_management` to verify how many tool payloads and tokens were cleared, and append `response.content` unchanged to your history:
-
-```json
-{
-  "stop_reason": "end_turn",
-  "content": [
-    {
-      "type": "text",
-      "text": "Summarized the 3 failing tests; order ORD-10492 ($149.99) remains pinned."
-    }
-  ],
-  "context_management": {
-    "applied_edits": [
-      {
-        "type": "clear_tool_uses_20250919",
-        "cleared_tool_uses": 4,
-        "cleared_input_tokens": 31200
-      }
-    ]
-  }
-}
+response = client.beta.messages.create(
+    model="claude-haiku-5-5",
+    max_tokens=1024,
+    system=[{"type": "text", "text": f"Senior debugger.\n<case_facts>\n{case_facts}\n</case_facts>"}],
+    betas=["context-management-2025-06-27", "compact-2026-09-04"],
+    context_management={"edits": [{"type": "clear_tool_uses_20250919", "trigger": {"type": "input_tokens", "value": 40_000}}]},
+    messages=messages,
+)
 ```
 
 ---
 
-## 7. Decision Tree: Spotting the Exam Trap Fast
+## 6. Cross-Domain Practice Questions
 
-```mermaid
----
-config:
-  htmlLabels: false
-  fontFamily: "Arial, sans-serif"
-  flowchart:
-    padding: 16
----
-flowchart TD
-    Q{"What bug appears\nin the exam stem?"} -->|"Blank UI with adaptive\nthinking and no errors"| S1["D2.1: Remove break on\ncontent_block_stop;\nread to message_stop"]
-    Q -->|"json.loads crashes on\nstreaming tool_use args"| S2["D2.1: Buffer input_json_delta\nby index; parse only on\ncontent_block_stop"]
-    Q -->|"Stream sends event: error\n(529) after HTTP 200"| S3["D2.4: Discard partial\nbuffer, log request-id,\nretry w/ backoff + jitter"]
-    Q -->|"429 retry storm on\nenforced_spend_limit"| S4["D2.4: Fail fast on\nenforced_spend_limit_reached\nand alert billing"]
-    Q -->|"400 with compact-2026-01-12\nand clear_tool_uses"| S5["D6.1: Use one strategy or\npair clear_tool_uses with\ncompact-2026-09-04"]
-    Q -->|"Switching to an unrelated\nrepo or task"| S6["D6.1: Run /clear for a\nfresh session instead\nof /compact"]
-```
+> 💡 For `S05` (blank UI with adaptive thinking) and `S17` (`compact-2026-01-12` + `clear_tool_uses_20250919` `HTTP 400`), practice directly in [`Scenarios.md`](./Scenarios.md). Below are two cross-domain synthesis questions.
 
----
-
-## 8. Practice Questions (Try Before Peeking!)
-
-### Q1. Blank Responses With `thinking={"type": "adaptive"}`
-A streaming handler loops over `SSE` events, appends `event.delta.text`, and executes `break` when `event.type == "content_block_stop"`. `30%` of responses render blank with zero logged errors. What is the fix?
-
-- **A)** Increase `max_tokens` to `128000` while keeping `break` on `content_block_stop`.
-- **B)** Remove the `break` on `content_block_stop`, consume until `message_stop`, capture `stop_reason` from `message_delta`, and handle mid-stream `error` events.
-- **C)** Break on `message_start` so response headers are checked first.
-- **D)** Set `temperature=0.0` so only one content block is emitted.
-
-<details>
-<summary>Show Answer & Explanation</summary>
-
-- **Domain & Main Topic:** `D2.1` & `D2.4` (`SSE` Lifecycle & Integration Resilience)
-- **Why Correct (`B`):** `content_block_stop` closes only the current block (such as `index=0` `thinking`), not the entire message. Consuming until `message_stop` ensures subsequent `text` and `tool_use` blocks are received, while `message_delta` delivers `stop_reason`.
-- **Why Other Options Are Incorrect:**
-  - **A is wrong:** A higher `max_tokens` limit does not prevent `break` from exiting the loop immediately after block `0`.
-  - **C is wrong:** `message_start` fires at the beginning of the stream before any content deltas arrive.
-  - **D is wrong:** `temperature=0.0` returns `HTTP 400` on Claude `4.7+`/`5.x` and does not prevent multi-block responses.
-- **When to Pick Which (Exam Hint):** Remember that `content_block_stop` closes **one block**, `message_delta` delivers **`stop_reason`**, and `message_stop` marks the **end of the message**.
-
-</details>
-
----
-
-### Q2. `HTTP 400` When Enabling Context Compaction & Tool Clearing
-After 20 `pytest` runs bloat context to `120K` tokens, an engineer enables **both** `compact-2026-01-12` and `clear_tool_uses_20250919` (`context-management-2025-06-27`) in the same request and gets `HTTP 400`. What is the right fix?
-
-- **A)** Retry the `400` error with `max_retries=3`.
-- **B)** Use **one** strategy (`clear_tool_uses_20250919` or `compact-2026-09-04`), isolate noisy test output in a subagent, and use `/clear` when switching to an unrelated task.
-- **C)** Switch to a `1M`-token window and disable all pruning.
-- **D)** Run `/compact` when switching to an unrelated repository.
-
-<details>
-<summary>Show Answer & Explanation</summary>
-
-- **Domain & Main Topic:** `D6.1` (Context Management for Long-Running Sessions)
-- **Why Correct (`B`):** `compact-2026-01-12` is `API`-incompatible with `clear_tool_uses_20250919` in the same request. Using a single strategy (or pairing tool clearing with `compact-2026-09-04`), isolating noisy test runs in subagents, and starting fresh on task switches resolves both the `400` error and the context bloat.
-- **Why Other Options Are Incorrect:**
-  - **A is wrong:** `400` parameter conflicts are deterministic client errors and never succeed on retry.
-  - **C is wrong:** Larger context windows still suffer from context rot and higher per-turn input costs.
-  - **D is wrong:** Unrelated tasks require a fresh session (`/clear`), not a rolling summary of the previous task.
-- **When to Pick Which (Exam Hint):** Never combine `compact-2026-01-12` with `clear_tool_uses_20250919` in the same request, and use `/clear` whenever the user switches to an unrelated task.
-
-</details>
-
----
-
-### Q3. Retry Storm on `429` vs. Mid-Stream `529`
-A production worker wraps `client.messages.stream()` in a retry loop that retries every `RateLimitError` (`429`) up to 5 times, and parses whatever JSON arrived before an `event: error` (`529 overloaded_error`) so the user still gets a partial result. During a billing incident, logs show thousands of failed retries. What two fixes are required?
+### Q1. Retry Storm on `429` vs. Mid-Stream `529`
+A production worker retries every `RateLimitError` (`429`) up to 5 times, and parses whatever JSON arrived before an `event: error` (`529 overloaded_error`) so the user still gets a partial result. During a billing incident, logs show thousands of failed retries. What two fixes are required?
 
 - **A)** Retry `400` errors as well, and pad truncated JSON with `"}"` before parsing.
 - **B)** Fail fast without retrying when `429` contains `enforced_spend_limit_reached`, and discard partial output on mid-stream `event: error` (`529`) before retrying with exponential backoff and jitter.
@@ -464,34 +178,29 @@ A production worker wraps `client.messages.stream()` in a retry loop that retrie
 
 ---
 
-### Q4. Streaming `tool_use` Arguments Fail `json.loads()`
-An engineer streams `tool_use` calls and runs `json.loads(event.delta.partial_json)` inside every `content_block_delta` event. Almost every tool call raises `json.JSONDecodeError`. What is the correct pattern?
+### Q2. Streaming `tool_use` Arguments & Long-Session History Preservation
+An agent streams `tool_use` calls with `thinking={"type": "adaptive"}` and `clear_tool_uses_20250919`. An engineer calls `json.loads(event.delta.partial_json)` inside `content_block_delta` and strips `ThinkingBlock` items before appending the assistant turn to `messages` to save tokens. Both tool parsing and the next API turn fail. What fixes both bugs?
 
-- **A)** Append `event.delta.partial_json` to a buffer keyed by `event.index` during `content_block_delta`, and call `json.loads()` only when `content_block_stop` fires for that block index.
-- **B)** Call `json.loads()` on `message_start` before deltas arrive.
+- **A)** Buffer `input_json_delta` per `event.index` and parse on `content_block_stop`, and append `final_message.content` unchanged so `ThinkingBlock` signatures stay intact while `clear_tool_uses_20250919` prunes old tool payloads.
+- **B)** Call `json.loads()` on `message_start` and add `compact-2026-01-12` to the `betas` list.
 - **C)** Set `tool_choice={"type": "any"}` alongside `thinking={"type": "adaptive"}` so JSON arrives in one chunk.
 - **D)** Skip `tool_result` blocks when `stop_reason == "tool_use"`.
 
 <details>
 <summary>Show Answer & Explanation</summary>
 
-- **Domain & Main Topic:** `D2.1` (Messages API Streaming & Tool-Use Continuation)
-- **Why Correct (`A`):** `input_json_delta` events deliver partial JSON string fragments across multiple deltas. Buffering by `event.index` and parsing on that block's `content_block_stop` guarantees a complete JSON string before `json.loads()` runs.
+- **Domain & Main Topic:** `D2.1` (`SSE` Tool-Use Streaming) & `D6.1` (Context Management)
+- **Why Correct (`A`):** `input_json_delta` delivers partial JSON fragments that must be buffered per `event.index` until `content_block_stop`. Preserving `ThinkingBlock` signatures verbatim avoids `HTTP 400` on the next turn, while `clear_tool_uses_20250919` safely prunes older tool payloads.
 - **Why Other Options Are Incorrect:**
-  - **B is wrong:** `message_start` contains no tool arguments.
-  - **C is wrong:** Forced `tool_choice={"type": "any"}` is rejected with `HTTP 400` when extended/adaptive thinking is enabled, and does not change delta chunking.
+  - **B is wrong:** `message_start` has no tool arguments, and combining `compact-2026-01-12` with `clear_tool_uses_20250919` returns `HTTP 400`.
+  - **C is wrong:** Forced `tool_choice={"type": "any"}` is rejected with `HTTP 400` when adaptive thinking is enabled.
   - **D is wrong:** Every `tool_use.id` must be answered by a matching `tool_result` in the next `user` turn.
-- **When to Pick Which (Exam Hint):** Buffer `input_json_delta` fragments per `event.index`, parse on `content_block_stop`, and still keep reading the stream until `message_stop`.
+- **When to Pick Which (Exam Hint):** Buffer `input_json_delta` per `event.index` until `content_block_stop`, keep `ThinkingBlock` signatures intact, and prune old tool outputs via `clear_tool_uses_20250919`.
 
 </details>
 
 ---
 
-## 9. Self-Check & Exam-Day Memory Hook
+## 7. Self-Check & Exam-Day Memory Hook
 
-- [ ] I consume `SSE` streams until `message_stop` (never `break` on `content_block_stop`), buffer `input_json_delta` per block `index`, and read `stop_reason` from `message_delta`.
-- [ ] I preserve `ThinkingBlock` signatures verbatim when appending `assistant` turns and pair every `tool_use.id` with a `tool_result` in the next `user` turn.
-- [ ] I discard partial output on mid-stream `event: error` (`529`), retry transient `429`/`529`/timeouts with exponential backoff plus jitter, and fail fast on `400` and `429 enforced_spend_limit_reached`.
-- [ ] I never combine `compact-2026-01-12` with `clear_tool_uses_20250919` (`HTTP 400`), I pin exact Case Facts outside rolling summaries, and I use `/clear` on unrelated task switches.
-
-**Exam-Day Memory Hook:** *"Stop on `message_stop` (not `content_block_stop`), buffer `input_json_delta` until block stop, never retry `enforced_spend_limit_reached`, never mix `compact-2026-01-12` with `clear_tool_uses_20250919`, and `/clear` on task switches."*
+**Exam-Day Memory Hook:** *"Consume `SSE` streams until `message_stop` (never `break` on `content_block_stop`), buffer `input_json_delta` per `index` until block stop, fail fast on `400` and `429 enforced_spend_limit_reached`, discard partial output on mid-stream `event: error`, never mix `compact-2026-01-12` with `clear_tool_uses_20250919`, pin `<case_facts>`, and `/clear` on unrelated task switches."*

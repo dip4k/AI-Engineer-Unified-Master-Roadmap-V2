@@ -1,12 +1,12 @@
 # 🔄 Deep-Dive Scenario: Multi-Turn Tool Loops, `stop_reason` & Escalation Handoffs (`CCDV-F v1.1`)
 
-> 🔗 **Cross-Domain Synthesis:** Covers **Domain 1 (`D1.1`, `D1.3`)**, **Domain 2 (`D2.1`)**, and **Domain 8 (`D8.1`)**—mastering the complete Messages Application Programming Interface (`API`) `tool_use` loop, all 5 `stop_reason` branches, parallel tool calls, and clean human escalation handoffs with runnable Python 3.12+ code.
+> 🔗 **Cross-Domain Synthesis:** Connects **Domain 1 (`D1.1`, `D1.3`)**, **Domain 2 (`D2.1`)**, and **Domain 8 (`D8.1`)**—combining the Messages Application Programming Interface (`API`) `tool_use` loop, all 5 `stop_reason` branches, parallel tool results, and deterministic human escalation handoffs.
 
 ---
 
 ## 1. The Big Picture (In Plain English)
 
-A large share of `CCDV-F v1.1` debugging questions center on the **multi-turn tool loop**: Claude asks for two tools at once and your code executes only one (or forgets to match `tool_use_id`), your loop hits `max_tokens` or `refusal` and tries to parse half-written JavaScript Object Notation (`JSON`), or a support agent keeps guessing instead of escalating an out-of-policy refund to a human.
+A large share of `CCDV-F v1.1` debugging questions center on the **multi-turn tool loop**: Claude requests two tools in one turn and your code returns only one `tool_result`, your loop hits `max_tokens` or `refusal` and tries to parse truncated JavaScript Object Notation (`JSON`), or an agent guesses on an out-of-policy refund instead of escalating to a human.
 
 **Everyday Analogy — A Drive-Thru Order Ticket with Matching Receipt Numbers:**
 If the kitchen (`Claude`) hands you two numbered tickets (`tool_use_id: "t1"` and `"t2"`), your runner (`Python loop`) must bring back **both** numbered bags (`tool_result` for `"t1"` and `"t2"`) in the very next handoff—never skip one, never insert a separate customer note in between, and never hand back an unnumbered bag.
@@ -16,14 +16,15 @@ If the kitchen (`Claude`) hands you two numbered tickets (`tool_use_id: "t1"` an
   - **Domain 2 (`20%`):** `D2.1` (All 5 `stop_reason` values & `tool_use` / `tool_result` message pairing)
   - **Domain 8 (`10%`):** `D8.1` (Parallel tool results, `is_error`, approval gates)
 
-### Top 3 `CCDV-F v1.1` Mistakes to Watch Out For
-1. **Orphaning a `tool_use_id` in multi-tool turns:** If Claude emits 2 `tool_use` blocks in one assistant message and you return only 1 `tool_result` (or insert a plain text `user` message before the `tool_result`s), the API returns **Hypertext Transfer Protocol (`HTTP`) `400`**.
-2. **Treating `stop_reason == "max_tokens"` as a finished answer:** Truncated output can leave broken `JSON` or an incomplete `tool_use` block—always check `stop_reason` before parsing or continuing.
-3. **Letting an agent guess on high-risk or out-of-policy actions:** Define explicit escalation rules (for example, refund `> $500` or missing customer record) and return a structured handoff payload to a human reviewer.
-
 ---
 
-> 📖 **Core Terminology:** See [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md) and [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) for foundational definitions.
+## 2. Core Terminology & Study-Guide Anchor
+
+Before diving into the synthesis flow, review the foundational `stop_reason` table, `tool_choice` constraints, and Model Context Protocol (`MCP`) error conventions in:
+- [D1 Study Guide](../Domain-Study-Guides/D1-Agents-and-Workflows.md) — Bounded loops (`max_turns`), escalation triggers, and approval boundaries.
+- [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md) — All 5 `stop_reason` values, `ThinkingBlock` preservation, and `tool_use` / `tool_result` pairing.
+- [D8 Study Guide](../Domain-Study-Guides/D8-Tools-and-MCP.md) — Parallel tool calls, `disable_parallel_tool_use`, and `is_error` vs. `MCP` `isError`.
+- [Quick-Reference.md](../Cheat-Sheets/Quick-Reference.md) & [Scenarios.md](./Scenarios.md) (`S01`, `S04`, `S05`, `S22`).
 
 ---
 
@@ -50,165 +51,48 @@ flowchart TD
     Cap -->|"No"| Esc["Escalate to Human\n(Structured Handoff)"]
 ```
 
-### Step-by-Step Walkthrough of One Complete Tool-Loop Turn
-1. **Call `client.messages.create()`:** Send `messages`, `tools`, and `max_tokens`.
-2. **Inspect `response.stop_reason` first:**
-   - `"end_turn"` or `"stop_sequence"`: Extract `TextBlock`s (`b.type == "text"`) and return the final answer.
-   - `"max_tokens"`: Output was cut off mid-generation. Never pass truncated text to `json.loads()`; raise `max_tokens` or split the input.
-   - `"refusal"`: The model declined for safety/policy reasons. Surface a safe fallback message without blindly retrying.
-   - `"tool_use"`: Proceed to Step 3.
-3. **Preserve the assistant turn verbatim:** Append `{"role": "assistant", "content": response.content}` unchanged so all `ThinkingBlock` signatures and `tool_use` blocks remain intact.
-4. **Execute every `tool_use` block & check escalation rules:** Run all requested tools, marking failures with `"is_error": True`, and escalate to a human if a policy boundary (such as refund `> $500`) is crossed.
-5. **Return all `tool_result` blocks in ONE `user` message:** Match every `tool_use.id` 1-to-1 before looping back to Step 1 (up to `max_turns`).
+1. **Inspect `response.stop_reason` before reading content (`D2.1`):** Return text on `"end_turn"` or `"stop_sequence"`, never parse partial `JSON` on `"max_tokens"`, and return a safe fallback on `"refusal"`.
+2. **Preserve `response.content` verbatim (`D2.1`):** Append `{"role": "assistant", "content": response.content}` unchanged so `ThinkingBlock` signatures and `tool_use` IDs stay intact.
+3. **Return every `tool_result` in one `user` message (`D2.1`, `D8.1`):** Execute all `tool_use` blocks from that turn (using snake_case `"is_error": True` on tool failures) and match every `tool_use.id` 1-to-1—omitting even one ID returns Hypertext Transfer Protocol (`HTTP`) `400`.
+4. **Enforce deterministic escalation and turn caps (`D1.1`, `D1.3`):** Intercept out-of-policy actions (such as refunds over `$500`) and cap iterations with `max_turns` to return a structured human handoff.
 
 ---
 
-## 4. Usage Flow 1: Complete Multi-Turn Loop With Parallel Tools & All 5 `stop_reason`s (`D2.1`, `D8.1`)
+## 4. Scenario-Specific Code Delta: Bounded Loop & Policy Escalation (`D1.1`, `D2.1`, `D8.1`)
 
-**Use Case:** A customer-support agent can look up orders (`lookup_order`), check policy (`get_policy`), or request a refund (`issue_refund`). Refunds over `$500` must escalate to a human supervisor instead of executing automatically.
-
-### Sample Parallel `tool_use` Response from Claude
-```json
-{
-  "stop_reason": "tool_use",
-  "content": [
-    {
-      "type": "tool_use",
-      "id": "toolu_1",
-      "name": "lookup_order",
-      "input": {"order_id": "ORD-101"}
-    },
-    {
-      "type": "tool_use",
-      "id": "toolu_2",
-      "name": "get_policy",
-      "input": {"topic": "refund"}
-    }
-  ]
-}
-```
-Notice that both `toolu_1` and `toolu_2` are in the same assistant response—your next `user` message **must** contain `tool_result` blocks for both `toolu_1` and `toolu_2`.
-
-### Complete Python 3.12+ Tool-Loop & Escalation Implementation
+For the full `Anthropic` client setup and tool schemas, see [D2 Study Guide](../Domain-Study-Guides/D2-Applications-and-Integration.md). The scenario-specific delta below shows the exact multi-turn loop combining all 5 `stop_reason` branches, 1-to-1 parallel `tool_result` pairing, and a deterministic `$500` escalation gate:
 
 ```python
-import json
-from typing import Any
-from anthropic import Anthropic
-
-
-def execute_tool_safely(name: str, tool_input: dict[str, Any]) -> tuple[str, bool, dict[str, Any] | None]:
-    """Execute a tool, returning (output_text, is_error, optional_escalation_handoff)."""
-    if name == "issue_refund":
-        amount = float(tool_input.get("amount", 0.0))
-        # Enforce deterministic policy boundary: refunds above $500 must escalate to a human.
-        if amount > 500.0:
-            handoff = {
-                "status": "escalated",
-                "reason": "Refund exceeds $500 autonomous limit.",
-                "order_id": tool_input.get("order_id"),
-                "requested_amount": amount,
-            }
-            return json.dumps(handoff), False, handoff
-        return json.dumps({"refunded": True, "amount": amount}), False, None
-
-    if name == "lookup_order":
-        return json.dumps({"order_id": tool_input.get("order_id"), "total": 620.00, "status": "delivered"}), False, None
-
-    if name == "get_policy":
-        return json.dumps({"topic": tool_input.get("topic"), "window_days": 30, "auto_limit": 500}), False, None
-
-    # Signal unknown tools with is_error=True so Claude can recover or ask for help.
-    return json.dumps({"error": f"Unknown tool: {name}"}), True, None
-
-
-def run_support_loop(
-    client: Anthropic,
-    user_query: str,
-    tools: list[dict[str, Any]],
-    max_turns: int = 6,
-) -> dict[str, Any]:
-    """Run a bounded Messages API tool loop handling all 5 stop_reason branches."""
-    messages: list[dict[str, Any]] = [{"role": "user", "content": user_query}]
-
-    # Cap turns deterministically so a stuck tool loop escalates instead of spinning forever.
+def run_support_loop(client, messages: list[dict], tools: list[dict], max_turns: int = 6) -> dict:
     for turn in range(1, max_turns + 1):
-        response = client.messages.create(
-            model="claude-haiku-5-5",
-            max_tokens=1024,
-            # Adaptive thinking emits ThinkingBlocks that must be preserved verbatim across tool turns.
-            thinking={"type": "adaptive"},
-            tools=tools,
-            messages=messages,
+        resp = client.messages.create(
+            model="claude-haiku-5-5", max_tokens=1024, thinking={"type": "adaptive"}, tools=tools, messages=messages
         )
+        if resp.stop_reason in ("end_turn", "stop_sequence"):
+            return {"status": "completed", "answer": "".join(b.text for b in resp.content if b.type == "text")}
+        if resp.stop_reason == "max_tokens":
+            return {"status": "truncated", "action": "Increase max_tokens or split input."}
+        if resp.stop_reason == "refusal":
+            return {"status": "refused", "answer": "Unable to fulfill this request safely."}
 
-        if response.stop_reason in ("end_turn", "stop_sequence"):
-            text = "".join(block.text for block in response.content if block.type == "text")
-            return {"status": "completed", "turns": turn, "answer": text}
-
-        if response.stop_reason == "max_tokens":
-            # Never parse truncated JSON or partial tool calls as valid.
-            return {"status": "truncated", "turns": turn, "action": "Increase max_tokens or split input."}
-
-        if response.stop_reason == "refusal":
-            return {"status": "refused", "turns": turn, "answer": "Unable to fulfill this request safely."}
-
-        if response.stop_reason == "tool_use":
-            # 1. Preserve assistant turn verbatim (keeps ThinkingBlock signatures intact).
-            messages.append({"role": "assistant", "content": response.content})
-
-            # 2. Execute EVERY tool_use block and pair 1-to-1 in ONE user message (missing IDs return 400).
-            tool_results: list[dict[str, Any]] = []
-            for block in response.content:
-                if block.type == "tool_use":
-                    output, is_error, handoff = execute_tool_safely(block.name, block.input)
-                    if handoff is not None:
-                        return {**handoff, "turns": turn, "attempted_tool": block.name}
-                    tool_results.append(
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": block.id,
-                            "content": output,
-                            "is_error": is_error,  # snake_case in Messages API (MCP uses isError)
-                        }
-                    )
-            messages.append({"role": "user", "content": tool_results})
-
-    return {"status": "escalated", "reason": f"Exceeded max_turns={max_turns}", "turns": max_turns}
+        messages.append({"role": "assistant", "content": resp.content})  # Preserves ThinkingBlock signatures verbatim
+        tool_results = []
+        for b in (blk for blk in resp.content if blk.type == "tool_use"):
+            if b.name == "issue_refund" and float(b.input.get("amount", 0)) > 500.0:
+                return {"status": "escalated", "reason": "Refund exceeds $500 limit.", "order_id": b.input.get("order_id")}
+            out, is_err = run_tool(b.name, b.input)  # Your deterministic dispatcher
+            tool_results.append({"type": "tool_result", "tool_use_id": b.id, "content": out, "is_error": is_err})
+        messages.append({"role": "user", "content": tool_results})  # ALL matching IDs in ONE user message
+    return {"status": "escalated", "reason": f"Exceeded max_turns={max_turns}"}
 ```
 
----
-
-## 5. Usage Flow 2: Sequential-Only Mode & `tool_choice` Rules (`D2.1`, `D8.1`)
-
-**Use Case:** Sometimes a legacy downstream system cannot handle parallel tool execution (for example, a single-threaded browser or serial database lock).
-
-- **How to force one tool per turn:** Pass `tool_choice={"type": "auto", "disable_parallel_tool_use": True}`.
-- **Thinking + `tool_choice` rule:** When `thinking={"type": "adaptive"}` is enabled, `tool_choice` only permits `"auto"` or `"none"`. Passing `"any"` or forcing a specific tool (`{"type": "tool", "name": "..."}`) returns **`HTTP 400`**.
+**Sequential & Thinking Constraint (`D2.1`, `D8.1`):** To force at most one tool call per turn for serial downstream systems, pass `tool_choice={"type": "auto", "disable_parallel_tool_use": True}`. When `thinking={"type": "adaptive"}` is enabled, `tool_choice` only permits `"auto"` or `"none"` (`"any"` or forced tool names return `HTTP 400`).
 
 ---
 
-## 6. Decision Tree: Spotting the Exam Trap Fast
+## 5. Cross-Domain Synthesis Practice Questions
 
-```mermaid
----
-config:
-  htmlLabels: false
-  fontFamily: "Arial, sans-serif"
-  flowchart:
-    padding: 16
----
-flowchart TD
-    Q{"What tool-loop bug\nappears in the stem?"} -->|"400 after turn with\n2 tool_use blocks"| S1["D2.1: Return ALL matching\ntool_result IDs in ONE\nuser message"]
-    Q -->|"json.loads fails when\nstop_reason is max_tokens"| S2["D2.1: Treat max_tokens as\ntruncated; raise max_tokens\nor chunk input"]
-    Q -->|"400 when editing or\ndropping ThinkingBlock"| S3["D2.1: Append response.content\nunchanged across tool turns"]
-    Q -->|"400 with thinking and\ntool_choice = any"| S4["D2.1: With thinking enabled,\nuse tool_choice auto or none"]
-    Q -->|"Agent guesses on > $500\nrefund or loops forever"| S5["D1.1: Cap max_turns +\nescalate with structured\nhandoff payload"]
-```
-
----
-
-## 7. Practice Questions (Try Before Peeking!)
+For single-domain `SSE` streaming and runaway-loop scenarios, see `S04` and `S05` in [Scenarios.md](./Scenarios.md). Try these cross-domain synthesis questions before peeking:
 
 ### Q1. `HTTP 400` on the Turn After Parallel Tool Calls
 In turn 1, Claude returns two `tool_use` blocks (`id="toolu_1"` and `id="toolu_2"`). Your loop executes `toolu_1`, appends a `user` message with only `toolu_1`'s `tool_result`, and calls `messages.create()`—receiving `HTTP 400`. Why?
@@ -233,30 +117,7 @@ In turn 1, Claude returns two `tool_use` blocks (`id="toolu_1"` and `id="toolu_2
 
 ---
 
-### Q2. Handling `stop_reason == "max_tokens"` in a `JSON` Extractor
-A non-streaming extraction call returns `stop_reason == "max_tokens"` with `{"vendor": "Acme", "items": [{"sku": "A1"`. What should your application do?
-
-- **A)** Run regular expressions to close the brackets and insert into the database.
-- **B)** Recognize `"max_tokens"` as truncated output, do **not** parse partial `JSON` as complete, and retry with a higher `max_tokens` (or split/summarize the input).
-- **C)** Treat `"max_tokens"` the same as `"end_turn"`.
-- **D)** Send a `tool_result` without a `tool_use` block.
-
-<details>
-<summary>Show Answer & Explanation</summary>
-
-- **Domain & Main Topic:** `D2.1` (Messages API `stop_reason` Semantics)
-- **Why Correct (`B`):** `"max_tokens"` means generation hit the token ceiling mid-response. Never patch or commit truncated `JSON`; adjust `max_tokens` or chunk the workload.
-- **Why Other Options Are Incorrect:**
-  - **A is wrong:** Closing brackets on truncated `JSON` fabricates or loses remaining line items.
-  - **C is wrong:** Only `"end_turn"` / `"stop_sequence"` indicate normal completion.
-  - **D is wrong:** Sending an orphaned `tool_result` triggers `HTTP 400`.
-- **When to Pick Which (Exam Hint):** Treat `stop_reason == "max_tokens"` as **truncated output**, and never parse or commit partial `JSON`.
-
-</details>
-
----
-
-### Q3. `HTTP 400` When Forcing a Tool With Adaptive Thinking
+### Q2. `HTTP 400` When Forcing a Tool With Adaptive Thinking
 An engineer enables `thinking={"type": "adaptive"}` alongside `tool_choice={"type": "any"}` to guarantee Claude calls a tool on turn 1, and receives `HTTP 400`. What is the fix?
 
 - **A)** Keep `tool_choice={"type": "any"}` and add `budget_tokens=2048`.
@@ -268,7 +129,7 @@ An engineer enables `thinking={"type": "adaptive"}` alongside `tool_choice={"typ
 <summary>Show Answer & Explanation</summary>
 
 - **Domain & Main Topic:** `D2.1` & `D5.1` (`tool_choice` + Thinking Constraints)
-- **Why Correct (`B`):** When extended/adaptive thinking is enabled, `tool_choice` only permits `"auto"` or `"none"`; forced tool modes (`"any"` or `"tool"`) return `HTTP 400`.
+- **Why Correct (`B`):** When extended or adaptive thinking is enabled, `tool_choice` only permits `"auto"` or `"none"`; forced tool modes (`"any"` or `"tool"`) return `HTTP 400`.
 - **Why Other Options Are Incorrect:**
   - **A is wrong:** `budget_tokens` also returns `HTTP 400` on `4.7+`/`5.x`, and `"any"` remains invalid with thinking.
   - **C is wrong:** `is_error` belongs in `tool_result`, not initial `tool_choice`.
@@ -279,10 +140,7 @@ An engineer enables `thinking={"type": "adaptive"}` alongside `tool_choice={"typ
 
 ---
 
-## 8. Self-Check & Exam-Day Memory Hook
+## 6. Self-Check & Exam-Day Memory Hook
 
-- [ ] I handle all 5 `stop_reason` values (`end_turn`, `tool_use`, `max_tokens`, `stop_sequence`, `refusal`).
-- [ ] I return **all** `tool_result`s for a parallel `tool_use` turn in **one** `user` message with exact `tool_use_id`s and snake_case `is_error`.
-- [ ] I preserve `response.content` unchanged across turns (keeping `ThinkingBlock` signatures intact) and cap `max_turns` with structured human escalation.
-
-**Exam-Day Memory Hook:** *"Every `tool_use.id` gets a `tool_result` in one `user` turn; `max_tokens` means truncated; preserve `ThinkingBlock`s verbatim; cap `max_turns` and escalate cleanly."*
+- **Pairing & Thinking (`D2.1`, `D8.1`):** Return **all** `tool_result`s for a parallel `tool_use` turn in **one** `user` message with exact `tool_use_id`s and snake_case `is_error`, preserve `response.content` unchanged, and only use `tool_choice="auto"` or `"none"` with thinking.
+- **Boundaries & Truncation (`D1.1`, `D1.3`, `D2.1`):** Never parse `JSON` on `stop_reason == "max_tokens"`, cap `max_turns`, and return a structured human escalation payload on out-of-policy actions.

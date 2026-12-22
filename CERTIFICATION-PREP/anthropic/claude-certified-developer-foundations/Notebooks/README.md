@@ -2,9 +2,9 @@
 
 This folder contains **8 domain-aligned Jupyter notebooks** (`.ipynb`) for hands-on code practice across every domain and all **24 named skills** of the **Claude Certified Developer – Foundations (`CCDV-F`)** exam (`v1.1`).
 
-All notebooks are `nbformat 4.5` JSON so they **render directly on GitHub**, and every notebook (`D1`–`D8`) is cleanly split into **two parts** using Python 3.12+ stdlib and [`../cert_diagnostics.py`](../cert_diagnostics.py):
+All notebooks are `nbformat 4.5` JSON so they **render directly on GitHub**, and every notebook (`D1`–`D8`) is cleanly split into **two parts** using Python 3.12+ stdlib, [`./_nb_common.py`](./_nb_common.py), and [`../cert_diagnostics.py`](../cert_diagnostics.py):
 1. 🧪 **Part 1 — Offline Simulation Mode (Zero API Key Required):** Runs deterministically out of the box with zero API spend—no `ANTHROPIC_API_KEY` required. All simulators, wire/config JSON schemas, `unittest`-verified labs, and "Try It Yourself" exercises live in Part 1.
-2. ⚡ **Part 2 — Live API Mode (`ANTHROPIC_API_KEY` Required):** Grouped cleanly after Part 1. Uses `load_dotenv(find_dotenv(), override=True)` + `Anthropic()` inside Cell 2 (ignoring `.env.example` template values). Editing `.env` and re-running Cell 2 enables every Live API cell without restarting the kernel.
+2. ⚡ **Part 2 — Live API Mode (`ANTHROPIC_API_KEY` Required):** Grouped cleanly after Part 1. Uses `_nb_common.init_notebook()` (`load_dotenv(find_dotenv(), override=True)` + `Anthropic()`) inside Cell 2 (ignoring `.env.example` template values). Editing `.env` and re-running Cell 2 enables every Live API cell without restarting the kernel.
 
 > 💡 **Practice Cost Tip:** Keep `ANTHROPIC_MODEL=claude-haiku-5-5` in `.env` while practicing so Live API Mode stays fast and inexpensive.
 
